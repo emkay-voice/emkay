@@ -506,6 +506,10 @@ async def test(row_json: str, timeout: float = 20.0) -> str:
     base = SessionManager.get_default_session().serialize()
     base["session_id"] = "emkay-dev-" + uuid.uuid4().hex[:8]
     base["lang"] = lang
+    # a fresh start: no skill is active or waiting for an answer, so the
+    # sentence is routed the way a newcomer's first sentence is
+    base["active_skills"] = []
+    base["utterance_states"] = {}
     sess = Session.deserialize(base)
     sid = sess.session_id
 
