@@ -498,6 +498,11 @@ def dev_lang() -> str:
     return dev.language()
 
 
+def dev_speak(text: str) -> str:
+    from . import dev
+    return dev.speak(text)
+
+
 def dev_skills() -> str:
     from . import dev
     return dev.skills()

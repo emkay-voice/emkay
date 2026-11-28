@@ -433,6 +433,16 @@ def language() -> str:
     return Configuration().get("lang", "en-US")
 
 
+def speak(text: str) -> str:
+    """Emkay says something of its own, in its own voice – Emkay Blocks
+    explaining the blocks as it puts them down (emkay-voice/blocks#12).
+    The page hears when it's done from the bus (recognizer_loop:audio_output_end)."""
+    from . import boot
+    from .browser import hand_over
+    hand_over(lambda: boot.emit("speak", {"utterance": text, "lang": language()}))
+    return "ok"
+
+
 def skills() -> str:
     """Every skill id Emkay runs (installed and dev), for the test judge."""
     manager = _manager()
