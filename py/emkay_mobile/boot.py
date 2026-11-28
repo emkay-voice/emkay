@@ -952,6 +952,12 @@ def start(on_message=None, user_config=None) -> dict:
             "skipped_threads": list(browser.STARTED)}
 
 
+# Emkay Dev: while a page listens for itself (dev.capture, Emkay Blocks'
+# "make it by talking", emkay-voice/blocks#12) what is said goes to the page
+# as emkay.dev.heard – not to the skills.
+dev_capture = False
+
+
 def utterance(text: str, lang: str = None, session=None, context: dict = None):
     """Put what the user said on the bus, the way ovos-dinkum-listener does
     (`context`: what the audio transformers found, as dinkum's stt_context)."""
@@ -959,6 +965,9 @@ def utterance(text: str, lang: str = None, session=None, context: dict = None):
     from ovos_bus_client.session import SessionManager
     from ovos_config import Configuration
     lang = lang or Configuration().get("lang", "en-US")
+    if dev_capture:
+        _bus.emit(Message("emkay.dev.heard", {"utterance": text, "lang": lang}))
+        return
     sess = session or SessionManager.get_default_session()
     _bus.emit(Message("recognizer_loop:utterance",
                       {"utterances": [text], "lang": lang},
