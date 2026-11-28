@@ -304,8 +304,10 @@ async function start() {
     if (!document.hidden && audioCtx.state !== "running") audioCtx.resume().catch(() => {});
   });
   // a phone is the device itself: full screen from the first tap (browsers
-  // allow it only after one; the installed app opens full screen anyway)
-  if (kiosk || phoneScreen.matches) enterKiosk();
+  // allow it only after one; the installed app opens full screen anyway) –
+  // not a dev Emkay, which is a small panel in Emkay Blocks or Emkay Code,
+  // nor an Emkay in someone else's page
+  if (kiosk || (phoneScreen.matches && !devMode && window === window.top)) enterKiosk();
   keepAwake();
   wake.start(bootInfo?.wake_word).catch((e) => { wake.state = `error: ${e.message || e}`; });
   warmingWatch();
