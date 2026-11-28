@@ -375,7 +375,8 @@ const commands = {
   dev_unload: ({ skillId, restore }) => promising(main.dev_unload, skillId, restore !== false),
   dev_skills: () => main.dev_skills(),
   dev_lang: () => main.dev_lang(),
-  dev_speak: ({ text }) => promising(main.dev_speak, text),
+  dev_speak: ({ text, listen }) => promising(main.dev_speak, text, !!listen),
+  dev_capture: ({ on }) => main.dev_capture(!!on),
   dev_test: async ({ row }) => await main.dev_test(JSON.stringify(row)),
   dev_translate: async ({ lang, files }) => await main.dev_translate(lang, JSON.stringify(files)),
   // skills from GitHub (?install=github:owner/repo, app.js; py/emkay_mobile/github.py)

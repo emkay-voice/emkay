@@ -12,8 +12,12 @@
 //                                   files is {"path/in/skill": base64}
 //     unload {skillId}              stop the dev copy (an installed copy returns)
 //     say    {text}                 an utterance, as if typed
-//     speak  {text}                 Emkay says this itself, in its voice (Emkay
-//                                   Blocks explaining its blocks, blocks#12)
+//     speak  {text, listen?}        Emkay says this itself, in its voice (Emkay
+//                                   Blocks explaining its blocks, blocks#12);
+//                                   listen: then it listens for an answer
+//     listen {on}                   what is said (or typed) goes to the page as
+//                                   the bus message emkay.dev.heard, not to the
+//                                   skills – making a skill by talking (blocks#12)
 //     test   {row}                  one golden utterance, judged (dev.py);
 //                                   skipped when not in Emkay's language
 //     lang                          the language Emkay speaks now
@@ -99,7 +103,8 @@ export function startDev({ call, ready, onMessage, on }) {
       return out;
     },
     say: async ({ text }) => { await ready; await call("say", { text }); return { ok: true }; },
-    speak: async ({ text }) => { await ready; await call("dev_speak", { text }); return { ok: true }; },
+    speak: async ({ text, listen }) => { await ready; await call("dev_speak", { text, listen: !!listen }); return { ok: true }; },
+    listen: async ({ on }) => { await ready; await call("dev_capture", { on: !!on }); return { ok: true }; },
     test: async ({ row }) => { await ready; return JSON.parse(await call("dev_test", { row })); },
     skills: async () => { await ready; return JSON.parse(await call("dev_skills")); },
     lang: async () => { await ready; return await call("dev_lang"); },

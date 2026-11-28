@@ -433,13 +433,23 @@ def language() -> str:
     return Configuration().get("lang", "en-US")
 
 
-def speak(text: str) -> str:
+def speak(text: str, listen: bool = False) -> str:
     """Emkay says something of its own, in its own voice – Emkay Blocks
     explaining the blocks as it puts them down (emkay-voice/blocks#12).
-    The page hears when it's done from the bus (recognizer_loop:audio_output_end)."""
+    The page hears when it's done from the bus (recognizer_loop:audio_output_end).
+    listen: and then it listens for an answer, as after a skill's question."""
     from . import boot
     from .browser import hand_over
-    hand_over(lambda: boot.emit("speak", {"utterance": text, "lang": language()}))
+    hand_over(lambda: boot.emit("speak", {"utterance": text, "lang": language(),
+                                          "expect_response": bool(listen)}))
+    return "ok"
+
+
+def capture(on: bool) -> str:
+    """While on, what is said (or typed) goes to the page as emkay.dev.heard
+    instead of to the skills – Emkay Blocks' "make it by talking" (blocks#12)."""
+    from . import boot
+    boot.dev_capture = bool(on)
     return "ok"
 
 
