@@ -498,9 +498,9 @@ def dev_lang() -> str:
     return dev.language()
 
 
-def dev_speak(text: str, listen: bool = False) -> str:
+def dev_speak(text: str, listen: bool = False, tag: str = "") -> str:
     from . import dev
-    return dev.speak(text, listen)
+    return dev.speak(text, listen, tag)
 
 
 def dev_capture(on: bool) -> str:

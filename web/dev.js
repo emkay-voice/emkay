@@ -12,9 +12,10 @@
 //                                   files is {"path/in/skill": base64}
 //     unload {skillId}              stop the dev copy (an installed copy returns)
 //     say    {text}                 an utterance, as if typed
-//     speak  {text, listen?}        Emkay says this itself, in its voice (Emkay
+//     speak  {text, listen?, tag?}  Emkay says this itself, in its voice (Emkay
 //                                   Blocks explaining its blocks, blocks#12);
-//                                   listen: then it listens for an answer
+//                                   listen: then it listens for an answer;
+//                                   tag: in the context of its audio_output_*
 //     listen {on}                   what is said (or typed) goes to the page as
 //                                   the bus message emkay.dev.heard, not to the
 //                                   skills – making a skill by talking (blocks#12)
@@ -103,7 +104,7 @@ export function startDev({ call, ready, onMessage, on }) {
       return out;
     },
     say: async ({ text }) => { await ready; await call("say", { text }); return { ok: true }; },
-    speak: async ({ text, listen }) => { await ready; await call("dev_speak", { text, listen: !!listen }); return { ok: true }; },
+    speak: async ({ text, listen, tag }) => { await ready; await call("dev_speak", { text, listen: !!listen, tag: tag || "" }); return { ok: true }; },
     listen: async ({ on }) => { await ready; await call("dev_capture", { on: !!on }); return { ok: true }; },
     test: async ({ row }) => { await ready; return JSON.parse(await call("dev_test", { row })); },
     skills: async () => { await ready; return JSON.parse(await call("dev_skills")); },
