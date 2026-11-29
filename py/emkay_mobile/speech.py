@@ -570,7 +570,7 @@ def playback_ended(ident: str):
     from ovos_bus_client.message import Message
     msg = _pending.pop(ident, None) or Message("speak")
     boot.bus().emit(msg.forward(_OUTPUT_ENDED))
-    if msg.data.get("expect_response"):
+    if msg.data.get("expect_response") or msg.data.get("listen"):   # a queued sound says "listen"
         boot.bus().emit(msg.forward("mycroft.mic.listen"))
 
 
@@ -671,6 +671,41 @@ def on_play_sound(message):
     boot.bus().emit(message.response({}))
 
 
+def on_queue_audio(message):
+    """ovos-audio's queued sound (mycroft.audio.queue / ovos.audio.queue): what
+    a skill's play_audio() sends unless instant=True. ovos-audio puts it in
+    the speech queue (service.py, handle_queue_audio), so it plays after the
+    speech before it and before the speech after it; here it goes into the
+    page's speech queue the same way, and the page reports when it starts
+    and ends like a sentence (audio_output_start/_end, and "listen")."""
+    import binascii
+    message = _as_message(message)
+    uri = message.data.get("uri") or message.data.get("filename")   # ovos-audio: backwards compat
+    hex_audio = message.data.get("binary_data")
+    key = ("queue", uri or hash(hex_audio), message.context.get("ident"))
+    now = time.time()
+    if now - _recent.get(key, 0) < 0.5:   # the bus mirrors the two topic names
+        return
+    _recent[key] = now
+    try:
+        if hex_audio:
+            data = binascii.unhexlify(hex_audio)
+        elif uri:
+            data = sound_bytes(uri[len("file://"):] if uri.startswith("file://") else uri)
+        else:
+            print(f"[emkay] audio queue: needs 'uri' or 'binary_data': {message.data}")
+            return
+    except Exception as e:
+        print(f"[emkay] audio queue: {e}")
+        return
+    if _post_audio is None:
+        return
+    ident = f"sound-{now:.6f}"
+    message.context = message.context or {}
+    _pending[ident] = message
+    _post_audio(data, {"ident": ident, "uri": uri, "queued": True})
+
+
 def start(bus, post_audio):
     global _post_audio, _bus
     _post_audio = post_audio
@@ -679,6 +714,8 @@ def start(bus, post_audio):
     bus.on("ovos.utterance.speak", _once)
     bus.on("mycroft.audio.play_sound", on_play_sound)
     bus.on("ovos.audio.play_sound", on_play_sound)
+    bus.on("mycroft.audio.queue", on_queue_audio)
+    bus.on("ovos.audio.queue", on_queue_audio)
     # the listener's microphone controls (ovos-dinkum-listener's messages)
     bus.on("mycroft.mic.get_status", _mic_status)
     bus.on("mycroft.mic.mute", _mic_mute)
