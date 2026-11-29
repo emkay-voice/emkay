@@ -115,8 +115,9 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 /* the wake word is listened for (app.js, wake): a quiet ring on the mic dot */
 .mic.wake { box-shadow: 0 0 0 3px #22a7f033; }
 
-/* version, build and commit under the boot progress bar (app.js) */
-.boot-version { opacity: 0.5; margin-top: 0.75em; font-variant-numeric: tabular-nums; }
+/* version, build and commit under the boot progress bar (app.js) – not at the
+   bottom with the other .small line, which .boot .small would put it on (#144) */
+.boot .boot-version { position: static; opacity: 0.5; margin-top: 0.75em; font-variant-numeric: tabular-nums; }
 
 /* the screen: ovos-gui-visage in a frame (app.js showVisage) */
 .visage2 { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #05070a; }
