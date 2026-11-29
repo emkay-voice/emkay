@@ -24,6 +24,7 @@ Python has them; the editor maps them back.
 import json
 import os
 import sys
+import time
 
 from . import browser, dev
 
@@ -78,7 +79,19 @@ def _on_start(code, offset):
         return MON.DISABLE
     if code not in S.watched:
         S.watched.add(code)
-        MON.set_local_events(TOOL, code, MON.events.LINE)
+        MON.set_local_events(TOOL, code, MON.events.LINE | MON.events.PY_RETURN)
+    return None
+
+
+def _on_return(code, offset, retval):
+    """A skill function returns: a step that leaves the skill's code ends there –
+    otherwise the next sentence would stop in the skill as if still stepping."""
+    if S.mode == "run" or S.paused is not None:
+        return None
+    frame = sys._getframe(1)
+    caller = frame.f_back
+    if _depth(frame) <= S.depth and (caller is None or not _mine(caller.f_code)):
+        S.mode = "run"
     return None
 
 
@@ -110,9 +123,11 @@ def _pause(frame, reason):
     S.refs.clear()
     S.frames.clear()
     _post("stopped", reason=reason, path=frame.f_code.co_filename, line=frame.f_lineno)
+    t0 = time.monotonic()
     try:
         browser._wait_until(lambda: S.go or not S.on)
     finally:
+        browser.PAUSED += time.monotonic() - t0   # not "slow on the event loop": it was stopped on purpose
         S.paused = None
         S.refs.clear()
         S.frames.clear()
@@ -133,6 +148,7 @@ def start(req):
             pass   # ours already (a second start)
         MON.register_callback(TOOL, MON.events.PY_START, _on_start)
         MON.register_callback(TOOL, MON.events.LINE, _on_line)
+        MON.register_callback(TOOL, MON.events.PY_RETURN, _on_return)
         MON.set_events(TOOL, MON.events.PY_START)
         MON.restart_events()   # functions left alone by an earlier session: look again
     S.on, S.skill, S.root, S.mode = True, skill, root, "run"
@@ -158,6 +174,7 @@ def stop(req=None):
             MON.set_local_events(TOOL, code, 0)
         MON.register_callback(TOOL, MON.events.PY_START, None)
         MON.register_callback(TOOL, MON.events.LINE, None)
+        MON.register_callback(TOOL, MON.events.PY_RETURN, None)
         MON.free_tool_id(TOOL)
     except ValueError:
         pass
