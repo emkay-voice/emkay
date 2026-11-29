@@ -518,6 +518,12 @@ async def dev_test(row_json: str) -> str:
     return await dev.test(row_json)
 
 
+def dev_code(request_json: str) -> str:
+    """What the editor asks about a skill's Python, answered by Jedi (code_help.py)."""
+    from . import code_help
+    return code_help.ask(request_json)
+
+
 async def dev_translate(lang: str, files_json: str) -> str:
     """Add language (Emkay Dev): a skill's en-US files translated here (translate.py)."""
     from . import translate

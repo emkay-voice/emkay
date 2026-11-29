@@ -53,7 +53,8 @@ def norm(n):
 #: Pyodide packages put on the site but not loaded at boot: loaded the first
 #: time something asks for them (sentencepiece: Emkay Dev's Add language,
 #: py/emkay_mobile/translate.py)
-PYODIDE_LAZY = ["sentencepiece"]
+PYODIDE_LAZY = ["sentencepiece",
+                "jedi"]   # only for Emkay Code's questions in a dev Emkay (code_help.py)
 
 
 def vendor_pyodide(packages, lazy=False):

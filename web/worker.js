@@ -135,6 +135,7 @@ globalThis.emkayMT = {
 
 let py = null;    // the Pyodide instance
 let main = null;  // the Python module emkay_mobile.worker_main
+let jediLoaded = false;   // Jedi, for Emkay Code's questions (dev_code): fetched the first time
 const build = fetch("build.json", { cache: "no-cache" }).then((r) => r.json());
 
 /** Tell the page how the boot is going (shown on the start screen). */
@@ -379,6 +380,15 @@ const commands = {
   dev_capture: ({ on }) => main.dev_capture(!!on),
   dev_test: async ({ row }) => await main.dev_test(JSON.stringify(row)),
   dev_translate: async ({ lang, files }) => await main.dev_translate(lang, JSON.stringify(files)),
+  // the editor's questions about the skill's Python (code_help.py); Jedi is a
+  // lazy package, fetched from the site the first time it is asked
+  dev_code: async ({ request }) => {
+    if (!jediLoaded) {
+      await py.loadPackage(["jedi"], { messageCallback: () => {} });
+      jediLoaded = true;
+    }
+    return main.dev_code(JSON.stringify(request));
+  },
   // skills from GitHub (?install=github:owner/repo, app.js; py/emkay_mobile/github.py)
   gh_installed: () => JSON.parse(main.gh_installed()),
   /** What GitHub says about a repo, for the page to show before installing (in the network log, as all this worker fetches). */
