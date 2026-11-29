@@ -32,12 +32,18 @@
 //                                   {op: complete|hover|definition|signature,
 //                                   skillId, path, source, line, column} or
 //                                   {op: source, path}
+//     debug  {request}              the debugger (debugger.py; code#13):
+//                                   {op: start|stop|setBreakpoints|continue|
+//                                   next|stepIn|stepOut|stackTrace|scopes|
+//                                   variables|evaluate, …}
 //
 //   from Emkay  {emkayDev: 1, op, ...}
 //     hello  {version, ready, lang} the answer to hello, and once OVOS is up
 //     result {id, ok, result|error} the answer to an op with an id
 //     bus    {raw}                  every bus message (JSON string)
 //     log    {record}               an OVOS log line (dev.py)
+//     debug  {event, …}             the debugger: stopped {reason, path, line},
+//                                   continued, passed {path, line, why}
 //
 // Only windows on the origins in ALLOWED may give orders. Emkay in such a
 // frame has its own storage (browsers keep a frame's storage apart per site),
@@ -85,6 +91,21 @@ export function startDev({ call, ready, onMessage, on }) {
 
   onMessage((raw) => send({ op: "bus", raw }));
   on("devlog", (d) => send({ op: "log", record: JSON.parse(d.payload) }));
+  // the debugger: the editor learns where the skill stopped; the badge says it,
+  // so a paused Emkay doesn't look frozen
+  let badgeBefore = "";
+  on("devdebug", (d) => {
+    const ev = JSON.parse(d.payload);
+    send({ op: "debug", ...ev });
+    if (ev.event === "stopped") {
+      badgeBefore = badge.textContent;
+      badge.textContent = `DEV · ⏸ ${String(ev.path).split("/").pop()}:${ev.line}`;
+      badge.classList.add("paused");
+    } else if (ev.event === "continued") {
+      badge.textContent = badgeBefore || badge.textContent;
+      badge.classList.remove("paused");
+    }
+  });
 
   ready.then(async () => {
     await call("dev_enable");
@@ -119,6 +140,13 @@ export function startDev({ call, ready, onMessage, on }) {
     translate: async ({ lang, files }) => { await ready; return JSON.parse(await call("dev_translate", { lang, files })); },
     // a line of Python in this Emkay's OVOS, for looking around while debugging
     python: async ({ code }) => { await ready; return await call("python_async", { code }); },
+    // the debugger (Emkay Code, code#13)
+    debug: async ({ request }) => {
+      await ready;
+      const out = JSON.parse(await call("dev_debug", { request }));
+      if (!out.ok) throw new Error(out.error);
+      return out.result;
+    },
     // go to definition, hover, completion for the skill's Python (Emkay Code, code#10)
     code: async ({ request }) => {
       await ready;

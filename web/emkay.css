@@ -197,6 +197,7 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   background: #22a7f0; border-radius: 999px; padding: 5px 10px; pointer-events: none; opacity: .9;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 140px); }
 .dev-badge.bad { background: #f0a022; }
+.dev-badge.paused { background: #f5d76e; }   /* stopped at a breakpoint (Emkay Code's debugger) */
 
 /* skills from GitHub (app.js: ?install=github:owner/repo, menu → From GitHub) */
 .github-card { max-width: 440px; max-height: 92vh; }
