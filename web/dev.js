@@ -26,6 +26,12 @@
 //                                   on this device (translate.py, mt.js)
 //     skills                        the skill ids Emkay runs
 //     python {code}                 run Python in Emkay's OVOS; its value as text
+//     code   {request}              the editor's question about the skill's
+//                                   Python, answered by Jedi with the packages
+//                                   Emkay has (code_help.py; code#10):
+//                                   {op: complete|hover|definition|signature,
+//                                   skillId, path, source, line, column} or
+//                                   {op: source, path}
 //
 //   from Emkay  {emkayDev: 1, op, ...}
 //     hello  {version, ready, lang} the answer to hello, and once OVOS is up
@@ -113,6 +119,13 @@ export function startDev({ call, ready, onMessage, on }) {
     translate: async ({ lang, files }) => { await ready; return JSON.parse(await call("dev_translate", { lang, files })); },
     // a line of Python in this Emkay's OVOS, for looking around while debugging
     python: async ({ code }) => { await ready; return await call("python_async", { code }); },
+    // go to definition, hover, completion for the skill's Python (Emkay Code, code#10)
+    code: async ({ request }) => {
+      await ready;
+      const out = JSON.parse(await call("dev_code", { request }));
+      if (!out.ok) throw new Error(out.error);
+      return out.result;
+    },
   };
 
   addEventListener("message", async (e) => {
