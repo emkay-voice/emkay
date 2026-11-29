@@ -380,6 +380,9 @@ const commands = {
   dev_capture: ({ on }) => main.dev_capture(!!on),
   dev_test: async ({ row }) => await main.dev_test(JSON.stringify(row)),
   dev_translate: async ({ lang, files }) => await main.dev_translate(lang, JSON.stringify(files)),
+  // Emkay Code's debugger (debugger.py): a plain call – it never waits itself,
+  // it tells a paused skill (waiting with JSPI) to go on
+  dev_debug: ({ request }) => main.dev_debug(JSON.stringify(request)),
   // the editor's questions about the skill's Python (code_help.py); Jedi is a
   // lazy package, fetched from the site the first time it is asked
   dev_code: async ({ request }) => {

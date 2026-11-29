@@ -518,6 +518,12 @@ async def dev_test(row_json: str) -> str:
     return await dev.test(row_json)
 
 
+def dev_debug(request_json: str) -> str:
+    """Emkay Code's debugger: breakpoints, steps, variables (debugger.py)."""
+    from . import debugger
+    return debugger.ask(request_json)
+
+
 def dev_code(request_json: str) -> str:
     """What the editor asks about a skill's Python, answered by Jedi (code_help.py)."""
     from . import code_help
