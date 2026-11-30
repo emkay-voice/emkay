@@ -15,6 +15,11 @@
 // A chosen device that is unplugged: the default is used and ⚙ says so; it
 // is picked again when it comes back (devicechange). Names show only once
 // the microphone has been allowed, so the lists are filled when ⚙ opens.
+//
+// The control panel's Browser device page shows and sets the same, also from
+// another device (a Pi on the wall has no keyboard): it asks over the bus
+// (ovos.sound.devices, .set – hardware-neutral, ovos-phal-plugin-browser's
+// sound.py), the plugin hands the question here, and this answers it.
 
 const KEY = "emkay-sound";
 const DEFAULTS = new Set(["", "default", "communications"]);   // the browser's own "default" entries
@@ -129,7 +134,44 @@ export function createSound({ t, $, micChanged, say }) {
     if (!$("menu").hidden) render();
   });
 
+  /** What the devices are and which are chosen, as the bus contract has it ("" is the default). */
+  async function state() {
+    const { mics, speakers } = await devices();
+    const list = (all, unnamed) => [{ value: "", label: t("sound.default") },
+      ...all.map((d, i) => ({ value: d.deviceId, label: d.label || t(unnamed, { n: i + 1 }) }))];
+    return {
+      mics: list(mics, "sound.mic.n"),
+      speakers: canChooseSpeaker ? list(speakers, "sound.speaker.n") : list([], ""),
+      mic: find(mics, chosen.mic)?.deviceId || "",
+      speaker: canChooseSpeaker ? find(speakers, chosen.speaker)?.deviceId || "" : "",
+      can_choose_speaker: canChooseSpeaker,
+    };
+  }
+
   return {
+    /**
+     * A question from the bus, handed over by the PHAL plugin: the devices
+     * (ovos.sound.devices) or a choice (….set {mic?, speaker?}); answered
+     * with <type>.response.
+     */
+    async answer({ type, data = {} }, send) {
+      if (type.endsWith(".set")) {
+        const { mics, speakers } = await devices();
+        const take = (kind, list) => {
+          if (!(kind in data)) return;
+          const d = list.find((x) => x.deviceId === data[kind]);
+          chosen = { ...chosen, [kind]: d ? { id: d.deviceId, label: d.label } : null };
+        };
+        const micBefore = chosen.mic?.id;
+        take("mic", mics);
+        if (canChooseSpeaker) take("speaker", speakers);
+        save();
+        if (chosen.mic?.id !== micBefore) micChanged();
+        await applySpeaker();
+        if (!$("menu").hidden) render();
+      }
+      send(`${type}.response`, await state());
+    },
     /** The AudioContext (speech, sounds, synth) and the music player, once there. */
     async attach({ audioCtx, player }) {
       ctx = audioCtx;

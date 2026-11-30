@@ -228,6 +228,60 @@ def activity_setup() -> str:
                        "lang": cfg.get("lang")})
 
 
+#: where Emkay can listen and speak, by Emkay's own menus (#151): the plugin
+#: for each place; one that isn't installed isn't offered
+SPEECH_PLACES = {
+    "stt": {"device": "ovos-stt-plugin-whisper-browser", "browser": "ovos-stt-plugin-browser",
+            "servers": "ovos-stt-plugin-server"},
+    "tts": {"device": "ovos-tts-plugin-piper-browser", "servers": "ovos-tts-plugin-server"},
+}
+
+
+def speech_options() -> str:
+    """Where Emkay listens and speaks now, and where it can (JSON), for
+    "Where should Emkay listen?" and "… speak?" (web/speech-choice.js):
+    {"stt": {"now": module, "places": {place: module}}, "tts": …}."""
+    from ovos_config import Configuration
+    from ovos_plugin_manager.stt import find_stt_plugins
+    from ovos_plugin_manager.tts import find_tts_plugins
+    have = {"stt": set(find_stt_plugins()), "tts": set(find_tts_plugins())}
+    cfg = Configuration()
+    return json.dumps({what: {"now": cfg.get(what, {}).get("module"),
+                              "places": {p: m for p, m in places.items() if m in have[what]}}
+                       for what, places in SPEECH_PLACES.items()})
+
+
+def set_speech(what: str, module: str) -> bool:
+    """Listen ("stt") or speak ("tts") with `module`, one of SPEECH_PLACES:
+    written to the user's mycroft.conf as the control panel does, and
+    announced the way it is (configuration.updated), so speech reloads and
+    the listening icon follows (_settings_changed, _post_lang)."""
+    if module not in SPEECH_PLACES.get(what, {}).values():
+        return False
+    from ovos_bus_client.message import Message
+    boot.write_user_config({what: {"module": module}})
+    boot.bus().emit(Message("configuration.updated"))
+    return True
+
+
+def _access_token() -> str:
+    from ovos_config import Configuration
+    return (Configuration().get("webui") or {}).get("access_token") or ""
+
+
+def lock_state() -> bool:
+    """Emkay's own settings are locked when the control panel has an access
+    token (#151): one code for both. Going offline and online never is."""
+    return bool(_access_token())
+
+
+def unlock(code: str) -> bool:
+    """Is `code` the control panel's access token? (compared in constant time)"""
+    import secrets
+    token = _access_token()
+    return bool(token and code) and secrets.compare_digest(str(code), token)
+
+
 def _local_file(uri):
     """The bytes of a file:// track (a skill's own audio, e.g. a song
     ovos-skill-karaoke made): it lives in Pyodide's file system, which the
