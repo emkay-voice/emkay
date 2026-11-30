@@ -83,6 +83,14 @@ ICONS = {
         face(256, 190, 44, 26, 262, 38, 20),
         '<g fill="none" stroke="#22a7f0" stroke-width="26" stroke-linejoin="round" stroke-linecap="round">'
         '<path d="M256 330 V430 M214 390 L256 432 L298 390"/></g>'),
+    # a microphone with the face in its head, sound waves at its sides: microphone and speaker (#128)
+    "sound": svg(
+        '<g fill="none" stroke="#fff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round">'
+        '<rect x="176" y="64" width="160" height="244" rx="80"/>'
+        '<path d="M130 250 a126 126 0 0 0 252 0 M256 376 V440 M196 444 H316"/></g>',
+        face(256, 170, 36, 22, 232, 30, 18),
+        '<g fill="none" stroke="#22a7f0" stroke-width="22" stroke-linecap="round">'
+        '<path d="M96 130 q-34 56 0 112 M416 130 q34 56 0 112"/></g>'),
     # a magnifying glass with the face in it: what is happening inside Emkay
     "activity": svg(
         '<g fill="none" stroke="#fff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round">'
@@ -91,7 +99,7 @@ ICONS = {
 }
 
 #: the ones Emkay's own menu shows (web/menu/), next to its logo (web/icon.svg)
-MENU = ("settings", "panel", "store", "kiosk", "install", "guardian", "github", "activity")
+MENU = ("settings", "panel", "store", "kiosk", "install", "guardian", "github", "activity", "sound")
 
 if __name__ == "__main__":
     repo = Path(__file__).resolve().parent.parent

@@ -64,9 +64,15 @@ try {
   await shot("1-rest");
 
   // speaking: the chip opens while the sentence plays
+  // a short sentence on the device keeps it open less than a second: the page
+  // itself notes when it opens, so polling can't miss it
+  await js(`(() => { const c = document.getElementById("privacy-chip"); window.__opened = "";
+    new MutationObserver(() => { if (!window.__opened && c.classList.contains("open"))
+      window.__opened = c.className + " | " + c.textContent.trim() + " | " + c.getAttribute("aria-label"); })
+      .observe(c, { attributes: true, childList: true, subtree: true }); return true; })()`);
   await js(`window.emkay.call("say", {text: "what time is it"}); true`);
-  await until(`document.getElementById("privacy-chip").classList.contains("open")`, 90, "the chip to open while speaking");
-  const speaking = await chip();
+  await until(`!!window.__opened`, 90, "the chip to open while speaking");
+  const speaking = await js(`window.__opened`);
   log(`speaking: ${speaking}`);
   // on this device – or, the first time, the fallback server while the
   // device's voice still downloads: then the chip must say so
@@ -114,9 +120,9 @@ try {
   await js(`window.emkay.privacy.ready("stt"); true`);
   check(/privacy-chip device/.test(await chip()), "model ready: on the device again");
 
-  // a tap: ⚙ → Settings, with the three lines at the top
+  // a tap: "Where does Emkay hear, speak and think?" with the three lines (#149)
   await js(`document.getElementById("privacy-chip").click(); true`);
-  await until(`!document.getElementById("menu").hidden && !!document.getElementById("privacy").offsetParent`, 5, "the menu at its three lines");
+  await until(`!document.getElementById("where").hidden && !!document.getElementById("privacy").offsetParent`, 5, "the three lines");
   const rows = await js(`document.getElementById("privacy").innerText.replace(/\\n+/g, " | ")`);
   log(`settings: ${rows}`);
   check(/Hears/.test(rows) && /Speaks/.test(rows) && /Thinks/.test(rows), "Settings shows hears/speaks/thinks");

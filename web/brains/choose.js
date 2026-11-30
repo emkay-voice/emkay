@@ -115,14 +115,4 @@ function houseSpeechRow(current) {
   return row;
 }
 
-/** The menu entry's line: what Emkay thinks with now. */
-export function brainHint(current) {
-  if (current === "hivemind") return t("menu.brain.hint.hivemind", { host: hivemindSettings()?.host || "" });
-  if (current === "homeassistant") return t("menu.brain.hint.homeassistant", { host: (haSettings().url || "").replace(/^https?:\/\//, "") });
-  if (current === "local" && haSettings().link) {
-    return t("menu.brain.hint.local_ha", { host: (haSettings().url || "").replace(/^https?:\/\//, "") });
-  }
-  return t(`menu.brain.hint.${current}`);
-}
-
 export { switchTo };
