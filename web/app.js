@@ -21,6 +21,7 @@ import { createHappened } from "./happened.js";
 import { createSound, micAudio } from "./sound.js";
 import { createLock } from "./lock.js";
 import { chooseSpeech } from "./speech-choice.js";
+import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 
 // the page's warnings and errors, and its workers' (brain.on("log")), kept
@@ -44,7 +45,8 @@ const privacy = createPrivacy({ t, $, openSettings: () => openWhere(),
     // where Emkay listens and speaks: Emkay's own menus, like where it thinks (#151);
     // a satellite hears and speaks with the house or itself, chosen with the house
     if (kind === "think" || !brain.can.panel) return chooseBrain(brain.kind, back, () => lock.allow());
-    chooseSpeech(kind === "hear" ? "stt" : "tts", { call, t, lock, browserCan: !!SpeechRecognitionAPI,
+    chooseSpeech(kind === "hear" ? "stt" : "tts", { call, t, lock,
+      browserCan: { stt: !!SpeechRecognitionAPI, tts: () => browserVoice.canSpeak(ovosLang) },
       more: () => openFromMenu("panel", () => openPanel("voice-all"), "where"), onClose: back });
   } });
 onLangChange(() => privacy.render());
@@ -454,6 +456,7 @@ opening.start();
     sttModule = info.stt_module;
     privacy.boot(info);
     privacy.room(info.room_listeners || []);
+    browserVoiceWhere();
     if (brain.kind === "local") localMedia.start().catch((e) => console.warn("[emkay] local media", e));
     ovosReady();
     showVisage();
@@ -1005,6 +1008,23 @@ const speaker = {
       console.warn("[emkay] sound", e);
     }
   },
+  /**
+   * A sentence for the browser's own voice (ovos-tts-plugin-browser, #152):
+   * the browser speaks it, and OVOS hears when it starts and ends, as for a
+   * WAV. No voice for the language: the sentence shows as text instead.
+   */
+  async speakInPage(item) {
+    const { ident, utterance, lang, in_page: settings, visemes } = item.meta;
+    const local = privacy.isLocalOnly;
+    privacy.voiceElsewhere(await browserVoice.voiceOnNet(lang, { ...settings, localOnly: local }));
+    const said = await browserVoice.speak(utterance, {
+      lang, settings, localOnly: local, volume: this.level.muted ? 0 : this.level.volume,
+      onStart: () => call("playback_started", { ident, visemes }),
+    }).catch((e) => { console.warn("[emkay] browser voice", e); return false; });
+    if (!said) caption(`“${utterance}”`, null, Math.max(6000, utterance.length * 90));
+    call("playback_ended", { ident });
+    this.next();
+  },
   async next() {
     const item = this.queue.shift();
     if (!item) { this.playing = false; privacy.active("voice", false); return; }
@@ -1016,6 +1036,7 @@ const speaker = {
     }
     this.playing = true;
     privacy.active("voice", true);
+    if (item.meta.in_page) return this.speakInPage(item);
     try {
       const buf = await audioCtx.decodeAudioData(item.wav);
       const src = audioCtx.createBufferSource();
@@ -1178,6 +1199,7 @@ const speechWait = {
       this.remember = "stt,tts";
       $("speech-wait-text").textContent = t("wait.browser");
       $("speech-wait-servers").textContent = t("wait.servers.browser");
+      this.offerBrowser();
       $("speech-wait").hidden = false;
       return;
     }
@@ -1190,7 +1212,26 @@ const speechWait = {
       : both ? "wait.both" : `wait.${what}`);
     if (!this.remember && this.failed.has(what)) $("speech-wait-text").textContent = this.failedText(what);
     $("speech-wait-servers").textContent = t(this.remember ? "wait.servers.always" : "wait.servers");
+    if (this.remember) this.offerBrowser(); else $("speech-wait-browser").hidden = true;
     $("speech-wait").hidden = false;
+  },
+  /**
+   * Where the device can't run Emkay's own speech (no JSPI, no model for the
+   * language): the browser's own speech first, before the servers – its
+   * voices are often on the device, and it doesn't load OpenVoiceOS' servers.
+   */
+  async offerBrowser() {
+    const can = { stt: !!SpeechRecognitionAPI && this.remember.includes("stt"),
+                  tts: this.remember.includes("tts") && await browserVoice.canSpeak(ovosLang) };
+    const options = await call("speech_options").catch(() => null);
+    const parts = ["stt", "tts"].filter((w) => can[w] && options?.[w]?.places?.browser);
+    $("speech-wait-browser").hidden = !parts.length;
+    $("speech-wait-browser").onclick = async () => {
+      $("speech-wait").hidden = true;
+      this.dismissed = true;
+      for (const w of parts) await call("set_speech", { what: w, module: options[w].places.browser });
+      caption(t("wait.browser.on"), null, 5000);
+    };
   },
   /** A model on the device is ready (modelStatus). */
   ready(what) {
@@ -1315,6 +1356,7 @@ function onBus(msg, data) {
     ovosLang = msg.data.lang || ovosLang;
     sttModule = msg.data.stt_module ?? sttModule;
     privacy.route(msg.data.speech_route);
+    browserVoiceWhere();
   }
   if (msg.type === "mycroft.mic.unmute") mic.setMuted(false);
 }
@@ -1535,6 +1577,12 @@ $("menu-button").onclick = () => {
   screenButtons();
 };
 $("menu-close").onclick = () => { $("menu").hidden = true; };
+
+/** The browser's voice in use is on the net (#152): the listening icon says so. */
+function browserVoiceWhere() {
+  browserVoice.voiceOnNet(ovosLang, { localOnly: privacy.isLocalOnly })
+    .then((onNet) => privacy.voiceElsewhere(onNet)).catch(() => {});
+}
 
 /** The listening icon's menu: where Emkay hears, speaks and thinks. */
 function openWhere() {

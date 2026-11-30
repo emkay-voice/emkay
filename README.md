@@ -31,7 +31,7 @@ device gets, on the **alpha** channel, compiled to WebAssembly with
 | Screen | `ovos-gui` + `ovos-skill-homescreen`, drawn by ovos-gui-visage (the Mark II face, Flutter web build) |
 | Setup | the stock `ovos-control-panel`, in the ⚙ menu |
 | Network | a log of everything Emkay contacts, by day and service, under the listening icon ([docs/network-log.md](docs/network-log.md)) |
-| Where it listens, speaks and thinks | Emkay's own menus under the listening icon: on the device, the browser's own recognition, OpenVoiceOS' servers, or the house; a plain `stt.module` / `tts.module` change, the same as in the control panel |
+| Where it listens, speaks and thinks | Emkay's own menus under the listening icon: on the device, the browser's own recognition and voices ([ovos-tts-plugin-browser](https://github.com/emkay-voice/ovos-tts-plugin-browser): a voice on the device keeps it there, one on the net shows amber), OpenVoiceOS' servers, or the house; a plain `stt.module` / `tts.module` change, the same as in the control panel |
 | One code | when the control panel has an access token, Emkay's own settings ask for the same code; going offline and online never does |
 | Local only | "go offline": speech and voice on the phone, nothing you say leaves it, a green shield on the listening icon ([docs/local-only.md](docs/local-only.md)) |
 | Settings | speech recognition, voice and wake word change without a restart, with the download shown on screen; a new language offers a restart for its skills ([docs/settings-live.md](docs/settings-live.md)) |
