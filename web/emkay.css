@@ -372,3 +372,6 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .speech-icon.external { color: #f0b429; }
 /* a quiet link-like button in a card (the control panel's voice settings, Show log) */
 .menu-card button.link { background: none; color: #9cd3f5; padding: 8px; font-size: 14px; }
+
+/* a newer Emkay is out (#17): above the line under the face, in the same style as the language restart */
+.restart-lang.update { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px); }
