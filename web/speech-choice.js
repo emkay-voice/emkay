@@ -7,7 +7,8 @@
 //   listen   here on the device (the language's model in this browser),
 //            the browser's own speech recognition (only where it has one),
 //            OpenVoiceOS' servers
-//   speak    here on the device (Piper), OpenVoiceOS' servers
+//   speak    here on the device (Piper), the browser's own voices (only where
+//            it has one for the language, #152), OpenVoiceOS' servers
 //
 // A choice is a plain OVOS configuration change (stt.module / tts.module,
 // worker_main.set_speech), so it is the same as choosing it in the control
@@ -27,7 +28,7 @@ const ICON = { device: "device", browser: "external", servers: "external" };
  * @param {(cmd: string, args?: object) => Promise<any>} o.call
  * @param {(key: string, vars?: object) => string} o.t
  * @param {{allow: () => Promise<boolean>, locked: boolean}} o.lock   the settings' code (lock.js)
- * @param {boolean} o.browserCan   the browser has its own speech recognition
+ * @param {{stt: boolean, tts: () => Promise<boolean>}} o.browserCan   the browser can listen / speak the language
  * @param {() => void} o.more      opens the control panel's voice settings
  * @param {() => void} o.onClose
  */
@@ -45,13 +46,14 @@ export async function chooseSpeech(what, { call, t, lock, browserCan, more, onCl
   card.append(h);
   const close = () => { box.remove(); onClose(); };
 
+  const browser = what === "stt" ? browserCan.stt : await browserCan.tts();
   const places = Object.entries(options?.places || {})
-    .filter(([place]) => place !== "browser" || browserCan);
+    .filter(([place]) => place !== "browser" || browser);
   for (const [place, module] of places) {
     const b = document.createElement("button");
     b.className = "menu-item" + (module === options.now ? " current" : "");
     b.innerHTML = `<span class="speech-icon ${ICON[place]}">${ICONS[ICON[place]]}</span><span><b></b><small></small></span>`;
-    b.querySelector("b").textContent = t(`speech.${place}`);
+    b.querySelector("b").textContent = t(place === "browser" ? `speech.browser.${what}` : `speech.${place}`);
     b.querySelector("small").textContent = t(`speech.${place}.${what}.hint`);
     b.onclick = async () => {
       if (module === options.now) return close();

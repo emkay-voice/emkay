@@ -233,7 +233,8 @@ def activity_setup() -> str:
 SPEECH_PLACES = {
     "stt": {"device": "ovos-stt-plugin-whisper-browser", "browser": "ovos-stt-plugin-browser",
             "servers": "ovos-stt-plugin-server"},
-    "tts": {"device": "ovos-tts-plugin-piper-browser", "servers": "ovos-tts-plugin-server"},
+    "tts": {"device": "ovos-tts-plugin-piper-browser", "browser": "ovos-tts-plugin-browser",
+            "servers": "ovos-tts-plugin-server"},
 }
 
 

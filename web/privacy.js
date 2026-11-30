@@ -46,6 +46,7 @@ export const ICONS = {
 };
 
 const RANK = { device: 0, house: 1, external: 2 };
+const BROWSER_TTS = "ovos-tts-plugin-browser";
 
 /** The small shield on the icon while nothing leaves the device. */
 const SHIELD = `<svg class="privacy-shield" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L54 13 V30
@@ -111,6 +112,7 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
   let closeTimer = null;
   let roomListeners = [];        // audio transformers listening to the room (on this device)
   let localOnly = false;         // nothing leaves this device (ovos.local_only)
+  let voiceNet = false;          // the browser's voice in use is on the net (#152)
   let switched = null;           // "Local only" / "Online again", shown a moment after a switch
 
   const label = (part) => {
@@ -124,6 +126,9 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
       default: return t("privacy.device");
     }
   };
+
+  /** The voice: the browser's own (ovos-tts-plugin-browser) is on the device or on the net, by the voice in use. */
+  const voicePart = (p) => (p?.module === BROWSER_TTS && voiceNet ? { what: "browser" } : speechPart(p));
 
   /** What is in use now: the configured part, or its fallback meanwhile. */
   const now = (k) => (k === "hear" && fallback.stt) || (k === "voice" && fallback.tts) || parts[k];
@@ -165,7 +170,7 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
       if (!r) return;
       route = r;
       delete fallback.stt; delete fallback.tts;
-      parts = { ...parts, hear: speechPart(r.stt) || parts.hear, voice: speechPart(r.tts) || parts.voice };
+      parts = { ...parts, hear: speechPart(r.stt) || parts.hear, voice: voicePart(r.tts) || parts.voice };
       render();
     },
     /** The audio transformers listening to the room (listener.py), at boot and after a change. */
@@ -185,6 +190,13 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
     ready(what) {
       if (!fallback[what]) return;
       delete fallback[what];
+      render();
+    },
+    /** The browser's voice in use is on the net (true) or on the device (#152). */
+    voiceElsewhere(on) {
+      if (on === voiceNet) return;
+      voiceNet = on;
+      if (route) parts = { ...parts, voice: voicePart(route.tts) || parts.voice };
       render();
     },
     /** Local only on or off (ovos.local_only, answered by the PHAL plugin). */

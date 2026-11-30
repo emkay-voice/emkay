@@ -484,6 +484,28 @@ def _wav_seconds(data: bytes) -> float:
         return 0.0
 
 
+def _speak_in_page(message, utterance: str, lang: str, ident: str) -> bool:
+    """A TTS that speaks in the page itself (ovos-tts-plugin-browser,
+    `speaks_in_page`, #152): no WAV is made; the sentence goes to the page,
+    which speaks it with the browser's voice (web/browser-voice.js) and
+    reports start and end as for any sentence. The mouth follows the text,
+    timed by an estimate of how long it takes to say. The TTS transformers
+    work on audio, so they have nothing to do here."""
+    try:
+        engine = tts()
+    except Exception:
+        return False
+    if not getattr(engine, "speaks_in_page", False):
+        return False
+    settings = engine.page_settings() if hasattr(engine, "page_settings") else {}
+    words = max(1, len(utterance.split()))
+    seconds = words / 2.6 / float(settings.get("rate") or 1)   # about 2.6 words a second
+    _pending[ident] = message
+    _post_audio(b"", {"ident": ident, "utterance": utterance, "lang": lang, "in_page": settings,
+                      "seconds": seconds, "visemes": text_visemes(utterance, seconds)})
+    return True
+
+
 def on_speak(message):
     """ovos-audio's speak handler, minus the playback queue.
 
@@ -510,6 +532,8 @@ def on_speak(message):
                 utterance = changed
     except Exception as e:   # as in ovos-audio: a transformer never stops speech
         print(f"[emkay] dialog transformers failed: {e!r}")
+    if _speak_in_page(message, utterance, lang, ident):
+        return
     try:
         fd, path = tempfile.mkstemp(suffix=".wav")
         os.close(fd)
