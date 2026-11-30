@@ -132,6 +132,8 @@ export function createMediaPlayer(send, { resolve } = {}) {
     },
     /** The PHAL plugin's {volume: 0..1, muted}, the same as for speech. */
     setLevel(l) { level = l; applyVolume(); },
+    /** The speaker chosen in Emkay's settings (sound.js); "" is the device's default. */
+    setSink: (id) => audio.setSinkId?.(id).catch((e) => console.warn("[emkay] music speaker", e)),
     /** What is playing, for debugging and the browser tests. */
     state: () => ({ uri, paused: audio.paused, ended: audio.ended,
                     volume: audio.volume, position_ms: ms(audio.currentTime) }),

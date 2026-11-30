@@ -15,8 +15,11 @@
 // elsewhere it is amber and stays a moment longer. The wake word itself is
 // always on the device and gets no marker of its own.
 //
-// A tap opens ⚙, where the same three lines sit at the top above
-// the settings that change them (where Emkay thinks, the control panel).
+// A tap opens "Where does Emkay hear, speak and think?" (#149): the same
+// three lines, each opening where it is changed (where Emkay thinks, the
+// control panel's voice pages), the "local only" switch and what was sent
+// out. Local only (ovos.local_only, ovos-skill-guardian) is a small green
+// shield on the icon, and "Local only" shows a moment when it is switched.
 //
 // Where things go comes from the brain: the local OVOS says which speech
 // plugins it uses and their servers (py/emkay_mobile/privacy.py,
@@ -43,6 +46,11 @@ export const ICONS = {
 };
 
 const RANK = { device: 0, house: 1, external: 2 };
+
+/** The small shield on the icon while nothing leaves the device. */
+const SHIELD = `<svg class="privacy-shield" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L54 13 V30
+  Q54 49 32 58 Q10 49 10 30 V13 Z" fill="currentColor"/><path d="M22 32 l7 7 l13 -14" fill="none" stroke="#000"
+  stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /** A host name or URL → its host name ("" when there is none). */
 function hostOf(s) {
@@ -89,9 +97,10 @@ export function whereOf(part) {
  * @param {object} o
  * @param {(key: string, vars?: object) => string} o.t
  * @param {(id: string) => HTMLElement} o.$
- * @param {() => void} o.openSettings   opens ⚙ at its three lines
+ * @param {() => void} o.openSettings   opens "Where does Emkay hear, speak and think?"
+ * @param {(kind: "hear"|"voice"|"think") => void} o.openRow   opens where that is changed
  */
-export function createPrivacy({ t, $, openSettings }) {
+export function createPrivacy({ t, $, openSettings, openRow }) {
   const chip = $("privacy-chip");
   const rows = $("privacy-rows");
   let parts = { hear: { what: "device" }, voice: { what: "device" }, think: { what: "device" } };
@@ -100,6 +109,8 @@ export function createPrivacy({ t, $, openSettings }) {
   let active = null;             // "hear" | "voice" while listening or speaking
   let closeTimer = null;
   let roomListeners = [];        // audio transformers listening to the room (on this device)
+  let localOnly = false;         // nothing leaves this device (ovos.local_only)
+  let switched = null;           // "Local only" / "Online again", shown a moment after a switch
 
   const label = (part) => {
     switch (part?.what) {
@@ -120,16 +131,17 @@ export function createPrivacy({ t, $, openSettings }) {
     const all = ["hear", "voice", "think"].map(now);
     const shown = active ? now(active) : all.reduce((a, b) => (RANK[whereOf(b)] > RANK[whereOf(a)] ? b : a));
     const where = whereOf(shown);
-    chip.innerHTML = `${ICONS[where]}<span class="privacy-label"></span>`;
-    chip.querySelector(".privacy-label").textContent = label(shown);
-    chip.className = `privacy-chip ${where}${active ? " open" : ""}`;
-    chip.setAttribute("aria-label", `${t("privacy.chip")}: ${label(shown)}`);
+    chip.innerHTML = `${ICONS[where]}${localOnly ? SHIELD : ""}<span class="privacy-label"></span>`;
+    chip.querySelector(".privacy-label").textContent = switched || label(shown);
+    chip.className = `corner privacy-chip ${where}${active || switched ? " open" : ""}${localOnly ? " local" : ""}`;
+    chip.setAttribute("aria-label", `${t("privacy.chip")}: ${label(shown)}${localOnly ? ` · ${t("local.title")}` : ""}`);
     rows.replaceChildren(...["hear", "voice", "think"].map((k) => {
-      const p = now(k), row = document.createElement("div");
+      const p = now(k), row = document.createElement("button");
       row.className = `privacy-row ${whereOf(p)}`;
-      row.innerHTML = `${ICONS[whereOf(p)]}<span><b></b><small></small></span>`;
+      row.innerHTML = `${ICONS[whereOf(p)]}<span><b></b><small></small></span><i class="chevron" aria-hidden="true">›</i>`;
       row.querySelector("b").textContent = t(`privacy.${k}`);
       row.querySelector("small").textContent = label(p);
+      row.onclick = () => openRow(k);
       return row;
     }), Object.assign(document.createElement("p"), { className: "small privacy-wake", textContent: t("privacy.wake") }),
     ...(roomListeners.length ? [Object.assign(document.createElement("p"), {
@@ -174,6 +186,15 @@ export function createPrivacy({ t, $, openSettings }) {
       delete fallback[what];
       render();
     },
+    /** Local only on or off (ovos.local_only, answered by the PHAL plugin). */
+    localOnly(on) {
+      if (on === localOnly) return;
+      localOnly = on;
+      switched = t(on ? "local.title" : "local.off");
+      render();
+      setTimeout(() => { switched = null; render(); }, 3000);
+    },
+    get isLocalOnly() { return localOnly; },
     /** Listening ("hear") or speaking ("voice") starts (true) or ends (false). */
     active(kind, on) {
       clearTimeout(closeTimer);

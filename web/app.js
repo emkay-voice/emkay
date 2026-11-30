@@ -14,9 +14,11 @@ import { createMediaPlayer } from "./media.js";
 import { createLocalMedia } from "./localmedia.js";
 import { createBrain, chosenBrain } from "./brains/brain.js";
 import { haLinkWanted, startHaDevice } from "./ha-device.js";
-import { chooseBrain, brainHint } from "./brains/choose.js";
+import { chooseBrain } from "./brains/choose.js";
 import { createActivity } from "./activity.js";
 import { createPrivacy } from "./privacy.js";
+import { createHappened } from "./happened.js";
+import { createSound, micAudio } from "./sound.js";
 import { capture, screen } from "./screenlog.js";
 
 // the page's warnings and errors, and its workers' (brain.on("log")), kept
@@ -27,14 +29,23 @@ const $ = (id) => document.getElementById(id);
 apply();                    // the phone's language until OVOS is up
 $("boot-text").textContent = t("boot.loading");   // bootStatus' own line from here on
 onLangChange(() => { apply(); bootStatus(lastStatus.key, undefined, lastStatus.vars); });
-/** The privacy chip by ⚙ (privacy.js); a tap opens ⚙ at its three lines, on top. */
-const privacy = createPrivacy({ t, $, openSettings: () => {
-  $("menu").hidden = false;
-  $("privacy").classList.remove("flash");
-  void $("privacy").offsetWidth;           // restart the animation
-  $("privacy").classList.add("flash");
-} });
+/**
+ * The three corners (#149). Right: the listening icon (privacy.js) opens
+ * "Where does Emkay hear, speak and think?", each line opening where it is
+ * changed; ⚙ is Emkay's settings. Left: what just happened (happened.js).
+ */
+const privacy = createPrivacy({ t, $, openSettings: () => openWhere(),
+  openRow: (kind) => {
+    $("where").hidden = true;
+    if (kind === "think") return chooseBrain(brain.kind, () => { $("where").hidden = false; });
+    // what hears and what speaks are OpenVoiceOS' voice settings, in the panel
+    if (brain.can.panel) return openFromMenu("panel", () => openPanel("voice"), "where");
+    if (housePanel) return openFromMenu("panel", () => openPanel(), "where");
+    $("where").hidden = false;
+  } });
 onLangChange(() => privacy.render());
+const happened = createHappened({ t, $, open: () => openActivity() });
+onLangChange(() => happened.render());
 const params = new URLSearchParams(location.search);
 let kiosk = params.has("kiosk");
 
@@ -103,7 +114,7 @@ const call = brain.call;   // worker.js commands (local brain)
 brain.on("log", (d) => screen.add(d.line));
 if (params.has("log")) screen.show();
 // … or from the menu, also after the fact: the lines are kept from the start
-$("menu-log").onclick = () => { $("menu").hidden = true; if (!screen.el) screen.show(); };
+$("menu-log").onclick = () => { $("about").hidden = true; returnTo.delete("about"); if (!screen.el) screen.show(); };
 
 const guiSockets = new Set();
 brain.on("status", (d) => bootStatus(d.key, d.progress, d.vars));
@@ -113,28 +124,21 @@ brain.on("audio", (d) => d.payload.sound ? speaker.playSound(d.data) : speaker.e
 brain.on("phal", (d) => onPhal(JSON.parse(d.payload)));
 brain.on("model", (d) => modelStatus.show(d.payload));   // whisper.js / piper.js downloads
 brain.on("bus", (d) => onBus(JSON.parse(d.payload), d.data));
-// the menu shows what this brain has: the control panel, the skill store and
+// the menus show what this brain has: the control panel, the skill store and
 // the network log belong to the OVOS in this browser
 $("menu-panel").hidden = !brain.can.panel;
 $("menu-store").hidden = !brain.can.store;
 $("menu-network").hidden = !brain.can.netlog;
+$("local-only").hidden = !brain.can.netlog;     // the PHAL plugin of the OVOS in this browser
 $("storage-state").hidden = !brain.can.panel;   // "take a backup (Settings → Backup)" is the panel's
-// full screen is the kiosk page of Emkay's own panel (and "go full screen"
-// by voice); a satellite's panel is the house's, which can't reach this
-// screen, so it keeps the entry in the menu
-$("menu-kiosk").hidden = brain.can.panel;
-// "Where should Emkay think?" – on top of the menu, in every brain
-const showBrainHint = () => { $("menu-brain-hint").textContent = brainHint(brain.kind); };
-showBrainHint();
-onLangChange(showBrainHint);
-$("menu-brain").onclick = () => { $("menu").hidden = true; chooseBrain(brain.kind, () => { $("menu").hidden = false; }); };
 
 let ovosReady;
 const ready = new Promise((r) => (ovosReady = r));
 
+let emitHappened = null;   // a question is done: to the page driving a dev Emkay (afterQuestion)
 if (devMode) {
   import("./dev.js").then(({ startDev }) => startDev({
-    call, ready,
+    call, ready, onHappened: (fn) => { emitHappened = fn; },
     onMessage: (fn) => brain.onMessage(fn), on: (k, fn) => brain.on(k, fn),
   }));
 }
@@ -294,6 +298,7 @@ async function start() {
   try { if (navigator.audioSession) navigator.audioSession.type = "play-and-record"; } catch {}
   audioCtx = new AudioContext();
   speaker.attach(audioCtx);
+  await sound.attach({ audioCtx, player: media });   // the speaker chosen in ⚙ (#128)
   await audioCtx.resume();
   // iOS suspends ("interrupted") the context after a call, Siri, the lock
   // screen or another app's sound, and does not resume it by itself
@@ -319,6 +324,7 @@ async function start() {
   }
   $("boot").hidden = true;
   for (const id of ["mic", "keyboard", "menu-button"]) $(id).hidden = false;
+  happened.start();
   started = true;
   // installing as an app is offered once, a little after the face is up
   setTimeout(offerInstall, 20000);
@@ -503,8 +509,8 @@ const mic = {
         if (!text) caption(t("mic.nothing"), null, 4000);
         else {
           caption(`“${text}”`, null, 6000);
-          const before = speaker.spoken, handled = utterancesHandled;
-          if (await call("heard_text", { text })) unanswered(before, handled);
+          const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
+          if (await call("heard_text", { text })) afterQuestion(text, before, handled, asked);
         }
         return;
       }
@@ -520,12 +526,12 @@ const mic = {
         caption(t("mic.nothing"), null, 4000);
       } else {
         caption(t("mic.thinking"));
-        const before = speaker.spoken, handled = utterancesHandled;
+        const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
         const text = await call("heard", { pcm: pcm.buffer, rate: 16000 }, [pcm.buffer]);
         // nothing heard because the device's ears aren't there yet (speechWait): say that
         caption(text ? `“${text}”` : t(speechWait.has("stt") ? "wait.stt.short" : "mic.unclear"),
           null, text ? 6000 : 4000);
-        if (text) unanswered(before, handled);
+        if (text) afterQuestion(text, before, handled, asked);
       }
     } catch (e) {
       console.warn("[emkay] mic", e);
@@ -590,16 +596,16 @@ let utterancesHandled = 0;   // ovos.utterance.handled seen (unanswered() waits 
  * speaker.spoken when the question went in. The question is done when
  * OVOS says so (ovos.utterance.handled; the worker may hand the question
  * over and return before that, JSPI #20), and speech may follow by a moment,
- * so it waits for both.
+ * so it waits for both. True when nothing was said.
  */
 async function unanswered(before, handledBefore = utterancesHandled - 1) {
   for (let i = 0; i < 1200 && utterancesHandled <= handledBefore; i++) {
     await new Promise((r) => setTimeout(r, 100));   // at most 2 minutes
   }
   await new Promise((r) => setTimeout(r, 1500));
-  if (speaker.spoken !== before || speaker.playing) return;
+  if (speaker.spoken !== before || speaker.playing) return false;
   // answered, but as text: the voice isn't on the device yet (speechWait)
-  if (speechWait.shownAt && Date.now() - speechWait.shownAt < 30000) return;
+  if (speechWait.shownAt && Date.now() - speechWait.shownAt < 30000) return false;
   caption(t("noanswer"), null, 6000);
   if (!mic.errorSound && bootInfo?.error_sound) {
     try {
@@ -607,6 +613,22 @@ async function unanswered(before, handledBefore = utterancesHandled - 1) {
     } catch { mic.errorSound = null; }
   }
   if (mic.errorSound) speaker.playSound(mic.errorSound);
+  return true;
+}
+
+/**
+ * A question is done: the top left corner says what was heard and how it
+ * went (happened.js), and a page driving a dev Emkay gets it too (dev.js).
+ * The local OVOS says how it went (activity.js); any other brain: answered
+ * or not, by whether something was said.
+ */
+async function afterQuestion(text, before, handled, asked) {
+  const silent = await unanswered(before, handled);
+  const s = brain.can.netlog ? activity.since(asked - 1000) : {};
+  const outcome = s.outcome || (silent ? "unmatched" : "answered");
+  happened.show({ text: s.text || text, outcome });
+  emitHappened?.({ text: s.text || text, outcome, by: s.by || null, by_text: activity.byLine(s.by),
+    seconds: s.seconds ?? null });
 }
 
 /**
@@ -694,7 +716,7 @@ function releaseMic() {
  */
 async function micStream() {
   stream ??= await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: false },
+    audio: await micAudio({ channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: false }),
   });
   return stream;
 }
@@ -1193,7 +1215,7 @@ $("speech-wait-close").onclick = () => { $("speech-wait").hidden = true; speechW
 function onPhal(msg) {
   if (msg.request === "location") return locate();
   if (msg.request === "kiosk") return onKiosk(msg.message);   // ovos-skill-kiosk
-  if (msg.request === "local_only") { $("offline-shield").hidden = !msg.enabled; return; }
+  if (msg.request === "local_only") { privacy.localOnly(!!msg.enabled); localOnlySwitch(); return; }
   if (deviceRequest(msg)) return;   // power, camera (device.js)
   speaker.setVolume(msg);
   media.setLevel(msg);               // music follows the same volume
@@ -1299,9 +1321,9 @@ $("type").onsubmit = (e) => {
   e.preventDefault();
   const text = $("type-text").value.trim();
   if (text) {
-    const before = speaker.spoken, handled = utterancesHandled;
+    const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
     questionsAsked++;
-    call("say", { text }).then(() => unanswered(before, handled));
+    call("say", { text }).then(() => afterQuestion(text, before, handled, asked));
   }
   $("type-text").value = "";
 };
@@ -1389,18 +1411,22 @@ function languageChanged(lang) {
 }
 
 /**
- * What the menu opened over the face (settings, store, Guardian, about):
- * closing it goes back to the menu, as in an app. Opened another way (the
- * setup on first start, a skill), closing just closes.
+ * What a menu opened over the face (the panel, the store, what was sent
+ * out, about): closing it goes back to that menu (⚙, or the listening
+ * icon's), as in an app. Opened another way (the setup on first start, a
+ * skill), closing just closes.
  */
-const fromMenu = new Set();
-function openFromMenu(id, open) {
-  fromMenu.add(id);
+const returnTo = new Map();   // view -> the menu it was opened from
+function openFromMenu(id, open, from = "menu") {
+  returnTo.set(id, from);
+  $(from).hidden = true;
   open();
 }
 function closeView(id) {
   $(id).hidden = true;
-  if (fromMenu.delete(id)) $("menu").hidden = false;
+  const back = returnTo.get(id);
+  returnTo.delete(id);
+  if (back) $(back).hidden = false;
 }
 
 /**
@@ -1425,7 +1451,7 @@ function installFromStore(pkg = params.get("install")) {
   }
   if (!pkg || !PACKAGE_NAME.test(pkg)) return;
   $("store").hidden = true;
-  if (fromMenu.delete("store")) fromMenu.add("panel");   // closing the panel goes back to the menu
+  if (returnTo.has("store")) { returnTo.set("panel", returnTo.get("store")); returnTo.delete("store"); }   // closing the panel goes back to the menu
   const frame = $("panel-frame");
   frame.addEventListener("load", () => {
     try {
@@ -1490,11 +1516,68 @@ function openPanel(page = "") {
 }
 $("panel-close").onclick = () => closeView("panel");
 
-// ------------------------------------------------------------------ menu
+// ------------------------------------------------------------------ menus
 $("menu-panel").onclick = () => openFromMenu("panel", () => openPanel());
-$("menu-button").onclick = () => { $("menu").hidden = !$("menu").hidden; };
+/** ⚙: Emkay's settings (the device, and the way on). */
+$("menu-button").onclick = () => {
+  if (!$("menu").hidden) { $("menu").hidden = true; return; }
+  $("where").hidden = true;
+  $("menu").hidden = false;
+  sound.render();
+  screenButtons();
+};
 $("menu-close").onclick = () => { $("menu").hidden = true; };
-$("menu-kiosk").onclick = () => { kiosk = true; enterKiosk(); $("menu").hidden = true; };
+
+/** The listening icon's menu: where Emkay hears, speaks and thinks. */
+function openWhere() {
+  $("menu").hidden = true;
+  localOnlySwitch();
+  $("where").hidden = false;
+}
+$("where-close").onclick = () => { $("where").hidden = true; };
+
+/** Local only: the same bus message as "go offline" by voice (ovos-skill-guardian),
+ * answered by the PHAL plugin; the switch follows its answer. */
+function localOnlySwitch() {
+  const on = privacy.isLocalOnly;
+  $("local-only").setAttribute("aria-checked", String(on));
+  $("local-only").classList.toggle("on", on);
+  $("local-only-hint").textContent = t(on ? "local.hint.on" : "local.hint.off");
+}
+$("local-only").onclick = () => busSend("ovos.local_only", { enabled: !privacy.isLocalOnly });
+onLangChange(localOnlySwitch);
+
+/** Microphone and speaker (sound.js, #128): a new microphone opens the listener's again. */
+const sound = createSound({ t, $,
+  micChanged: () => {
+    if (!stream) return;               // not opened yet: the next micStream() takes the new one
+    const wakeOn = !!wake.source;
+    releaseMic();
+    if (wakeOn) wake.attach().catch((e) => console.warn("[emkay] mic", e));
+  },
+  say: (text) => caption(text, null, 5000),
+});
+
+/** The screen, in ⚙: full screen, keep it on, install as an app (also by voice, ovos-skill-kiosk). */
+function screenButtons() {
+  const full = !!document.fullscreenElement;
+  $("screen-full").hidden = !document.documentElement.requestFullscreen || devMode;
+  $("screen-full").textContent = t(full ? "screen.full.off" : "menu.kiosk");
+  $("screen-awake").hidden = !("wakeLock" in navigator);
+  $("screen-awake").textContent = t(wakeLockOn ? "screen.awake.off" : "screen.awake.on");
+  $("screen-install").hidden = installed() || !installPrompt;
+  $("screen-settings").hidden = [...$("screen-settings").querySelectorAll("button")].every((b) => b.hidden);
+}
+$("screen-full").onclick = () => {
+  if (document.fullscreenElement) { kiosk = false; document.exitFullscreen?.().catch(() => {}); }
+  else { kiosk = true; enterKiosk(); }
+  setTimeout(screenButtons, 300);
+};
+$("screen-awake").onclick = () => {
+  if (wakeLockOn) letSleep(); else { wakeLockOn = true; keepAwake(); }
+  screenButtons();
+};
+$("screen-install").onclick = async () => { await installApp(); screenButtons(); };
 
 // ------------------------------------------------------- install as an app
 // Chrome, Edge and Android offer installing a site with a manifest
@@ -1558,7 +1641,7 @@ release.then((b) => { $("boot-version").textContent = releaseLine(b); });
 
 /** About: who made Emkay and what it stands on; version, build and date. */
 $("menu-about").onclick = async () => {
-  fromMenu.add("about");
+  returnTo.set("about", "menu");
   $("menu").hidden = true;
   $("about").hidden = false;
   const b = await release;
@@ -1699,10 +1782,9 @@ function download(name, type, text) {
 
 let networkEntries = [];
 $("menu-network").onclick = async () => {
-  fromMenu.add("network");
-  $("menu").hidden = true;
+  returnTo.set("network", "where");
+  $("where").hidden = true;
   $("network").hidden = false;
-  guardianButton();
   networkEntries = await call("net_log").catch(() => []);
   renderNetwork(networkEntries);
 };
@@ -1728,21 +1810,6 @@ $("network-clear").onclick = async () => {
   renderNetwork(networkEntries);
 };
 $("network-close").onclick = () => closeView("network");
-
-/**
- * The offline switch in Guardian: the same bus message as "go offline" by
- * voice (ovos-skill-guardian), answered by the PHAL plugin, which shows the
- * shield; the button follows the shield.
- */
-function guardianButton() {
-  const on = !$("offline-shield").hidden;
-  $("guardian-offline").textContent = t(on ? "guardian.go_online" : "guardian.go_offline");
-  $("guardian-offline").classList.toggle("on", on);
-}
-$("guardian-offline").onclick = () => {
-  busSend("ovos.local_only", { enabled: $("offline-shield").hidden });
-};
-new MutationObserver(guardianButton).observe($("offline-shield"), { attributes: true });
 
 // ------------------------------------------------------- skills from GitHub
 /**
@@ -1875,29 +1942,30 @@ $("gh-link-text").oninput = () => $("gh-link-text").setCustomValidity("");
 $("menu-dev").hidden = !brain.can.install;
 $("menu-github").onclick = () => {
   $("about").hidden = true;
-  fromMenu.delete("about");
-  fromMenu.add("github");
+  returnTo.set("github", returnTo.get("about") ? "about" : "menu");
+  returnTo.delete("about");
   $("gh-install").hidden = false;
   openGithub();
 };
 $("github-close").onclick = () => { ghOffered = null; closeView("github"); };
 
-// ------------------------------------------------------- what's happening
-// What Emkay heard, understood, answered and sent, live (activity.js, #50);
-// it follows the bus from the start, so the last questions are there
+// --------------------------------------------------------- what happened
+// What Emkay heard, who answered, what it said and sent, live (activity.js,
+// #50); it follows the bus from the start, so the last questions are there.
+// Opened from the top left corner, or by a tap on the line under the face.
 const activity = createActivity({ on: (k, fn) => brain.on(k, fn), call, t, $, el });
-$("menu-activity").hidden = !brain.can.netlog;   // the OVOS in this browser
-// opened from Guardian's card, it goes back there
-$("menu-activity").onclick = () => {
-  $("network").hidden = true;
-  $("menu").hidden = true;
+function openActivity() {
+  if (!brain.can.netlog) return;   // the OVOS in this browser says what happened
+  for (const id of ["menu", "where"]) $(id).hidden = true;
   $("activity").hidden = false;
   activity.show();
-};
+}
 $("activity-close").onclick = () => {
   activity.hide();
   $("activity").hidden = true;
-  $("network").hidden = false;
 };
+$("caption").classList.toggle("tappable", brain.can.netlog);
+$("caption").onclick = () => openActivity();
 
-window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, releaseMic, stt: () => sttModule };
+window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, sound, releaseMic,
+  stt: () => sttModule };

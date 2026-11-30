@@ -1,6 +1,9 @@
-// Emkay – "What's happening?" (#50): what Emkay heard, which skill understood
-// it, what it answered, and what left this device, live, one question at a
-// time. A web version of ovos-tui-client's activity pane: the same bus
+// Emkay – "What happened?" (#50, #149): what Emkay heard, who answered it,
+// what it said, and what left this device, live, one question at a time.
+// Each question says in plain words who answered – a skill, an answer to a
+// question (common query), Emkay's personality (persona), the last resort
+// (fallback), something to play, Home Assistant – and how long it took, with
+// the details under it. A web version of ovos-tui-client's activity pane: the same bus
 // messages, read the same way (ovos_tui_client/activity.py), plus what only
 // Emkay knows – which speech plugin ran where, and the network log.
 //
@@ -20,6 +23,59 @@ export const place = (module) => (module ? PLACES.find(([re]) => re.test(module)
 
 const MAX = 400;           // events kept
 const TURN_GAP = 20000;    // ms of quiet that ends a question
+const FALLBACK = "ovos.skills.fallback.";
+
+/** A skill's id as a name: "ovos-skill-weather.openvoiceos" → "Weather". */
+export function skillName(id) {
+  const s = String(id || "").replace(/\.[^.]+$/, "").replace(/^(ovos-skill-|skill-|ovos-)/, "").replace(/[-_]+/g, " ").trim();
+  return s ? s[0].toUpperCase() + s.slice(1) : "";
+}
+
+/** The kind of answer, from the intent's pipeline stage (ovos-core's pipeline ids). */
+function kindOf(pipeline) {
+  const p = String(pipeline || "");
+  if (/common.?query/.test(p)) return "query";
+  if (/persona/.test(p)) return "persona";
+  if (/fallback/.test(p)) return "fallback";
+  if (/ocp|common.?play/.test(p)) return "media";
+  if (/converse/.test(p)) return "converse";
+  if (/stop/.test(p)) return "stop";
+  if (/assist|homeassistant/.test(p)) return "ha";
+  return "skill";
+}
+
+/**
+ * One question's events ([{t, msg}]) in short: what was heard, how it went,
+ * who answered ({kind, skill}) and how long the answer took (s).
+ */
+export function summarize(list) {
+  const heard = list.find((e) => e.msg.type === "recognizer_loop:utterance");
+  const said = list.find((e) => e.msg.type === "speak");
+  const has = (re) => list.some((e) => re.test(e.msg.type));
+  const error = has(/^mycroft\.skill\.handler\.error$/);
+  const outcome = said ? "answered" : error ? "error" : has(/^(complete_intent_failure|ovos\.intent\.unmatched)$/)
+    ? "unmatched" : null;
+  const msgs = list.map((e) => e.msg);
+  const won = msgs.find((m) => m.type === "question:action");
+  const fallback = msgs.find((m) => m.type.startsWith(FALLBACK) && m.type.endsWith(".response") && m.data?.result);
+  const matched = msgs.find((m) => m.type === "ovos.intent.matched" && !m.data?.intent_name?.startsWith?.(FALLBACK));
+  const speaker = said && (said.msg.data?.meta?.skill || said.msg.skill_id);
+  // a fallback that tried and the one that spoke: the last resort answered
+  const tried = new Set(msgs.filter((m) => m.type.startsWith(FALLBACK) && m.type.endsWith(".start"))
+    .map((m) => m.type.slice(FALLBACK.length).replace(/\.start$/, "")));
+  const by = won ? { kind: "query", skill: won.data?.skill_id }
+    : fallback ? { kind: "fallback", skill: fallback.type.slice(FALLBACK.length).replace(/\.response$/, "") }
+    : speaker && tried.has(speaker) ? { kind: "fallback", skill: speaker }
+    : matched ? { kind: kindOf(matched.data?.pipeline_id), skill: matched.data?.skill_id || speaker }
+    : speaker ? { kind: "skill", skill: speaker } : null;
+  // "I don't know what that means" (ovos-skill-fallback-unknown) is said, but nobody understood it
+  const unknown = by?.kind === "fallback" && /fallback[-_.]unknown/.test(by.skill || "");
+  return {
+    text: heard ? (heard.msg.data?.utterances || [""])[0] : "",
+    outcome: unknown ? "unmatched" : outcome, by,
+    seconds: heard && said ? Math.max(0, (said.t - heard.t) / 1000) : null,
+  };
+}
 
 /**
  * @param {object} o
@@ -60,7 +116,11 @@ export function createActivity({ on, call, t, $, el }) {
 
   const where = (module) => (module ? t(`act.where.${place(module)}`) : "");
   const nice = (module) => String(module || "?").replace(/^ovos-(stt|tts|ww)-plugin-/, "").replace(/^ovos-/, "");
-  const skill = (id) => String(id || "?").replace(/\.[^.]+$/, "").replace(/^ovos-skill-/, "");
+  const skill = (id) => skillName(id) || "?";
+  /** Who answered, in words: act.by.<kind>. */
+  const byLine = (by) => (by ? t(`act.by.${by.kind}`, { skill: skillName(by.skill) }) : "");
+  const secs = (s) => t("act.seconds", { s: s.toLocaleString(document.documentElement.lang || undefined,
+    { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
 
   /** One bus message as [lane, icon, text, sub] (or null: not shown). */
   function line(msg) {
@@ -133,7 +193,7 @@ export function createActivity({ on, call, t, $, el }) {
   function render() {
     const list = $("activity-list");
     const items = [
-      ...events.map((e) => ({ t: e.t, l: line(e.msg), starts: /wakeword|record_begin/.test(e.msg.type)
+      ...events.map((e) => ({ t: e.t, l: line(e.msg), msg: e.msg, starts: /wakeword|record_begin/.test(e.msg.type)
         || (e.msg.type === "recognizer_loop:utterance" && !e.msg.spoken) })),
       ...net.map((e) => ({ t: e.t, l: netLine(e), starts: false })),
     ].filter((x) => x.l).sort((a, b) => a.t - b.t);
@@ -157,6 +217,15 @@ export function createActivity({ on, call, t, $, el }) {
     for (const turn of turns.reverse().slice(0, 40)) {
       const box = el("div", { className: "act-turn" },
         el("div", { className: "act-time", textContent: new Date(turn.t).toLocaleTimeString() }));
+      // the question in short: what was heard, who answered and how long it took
+      const s = summarize(turn.items.filter((i) => i.msg).map((i) => ({ t: i.t, msg: i.msg })));
+      if (s.text) {
+        box.append(el("div", { className: `act-head ${s.outcome || ""}` },
+          el("b", { textContent: `“${s.text}”` }),
+          el("span", { className: "act-by", textContent: [s.outcome && s.outcome !== "answered"
+            ? t(`happened.${s.outcome}`) : byLine(s.by), s.seconds !== null ? secs(s.seconds) : ""]
+            .filter(Boolean).join(" · ") })));
+      }
       // a fallback that "could not answer" while something did answer is noise
       const answered = turn.items.some((i) => i.l[0] === "answered");
       for (const { l: [lane, icon, text, sub] } of turn.items) {
@@ -189,6 +258,10 @@ export function createActivity({ on, call, t, $, el }) {
   }
 
   return {
+    /** The question asked at `since` (ms) in short (summarize), from the events since. */
+    since: (since) => summarize(events.filter((e) => e.t >= since)),
+    /** Who answered, in words (for Emkay Blocks and Emkay Code, dev.js). */
+    byLine,
     /** The message types seen so far (for the probe, tools/probes/activity_browser.mjs). */
     types: () => events.map((e) => e.msg.type),
     async show() {

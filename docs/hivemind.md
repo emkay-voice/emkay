@@ -78,7 +78,7 @@ Emkay always starts on its own first, with nothing to choose: OpenVoiceOS
 here on the device. To use the house instead:
 
 - the first start's **"Already have an assistant in the house?"**, or
-- **⚙ → "Where should Emkay think?"** any time later,
+- **The listening icon → Thinks** ("Where should Emkay think?") any time later,
 
 then **"The OpenVoiceOS in your house"**: host, port, the access key and the
 password. Emkay remembers the choice and starts as a satellite from then on.
@@ -121,7 +121,7 @@ does it itself, as before.
 turns it off for this phone (`houseSpeech: false`). With speech in the house
 the phone's own Whisper and Piper are not downloaded until they are needed.
 
-In this mode the ⚙ menu has no skill store or network log: those belong to
+In this mode the menus have no skill store or network log: those belong to
 the OVOS in the browser. Skills are installed on the OVOS in the house. With
 an Emkay Home, ⚙ → Control panel opens the house's own control panel (`panel` in
 the pairing link and at `/api/house-info`), behind the house's password.

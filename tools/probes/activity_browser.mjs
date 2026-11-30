@@ -51,20 +51,25 @@ try {
     ? ["hvad er klokken", "hvad er hovedstaden i Frankrig", "blorp zorp quux"]
     : ["what time is it", "what is the capital of France", "blorp zorp quux"];
   for (const q of questions) {
-    await js(`window.emkay.call("say", {text: ${JSON.stringify(q)}})`);
+    // the last one typed, as a person would: the corner follows the questions asked on the page
+    if (q === questions.at(-1)) {
+      await js(`document.getElementById("type").hidden = false; document.getElementById("type-text").value = ${JSON.stringify(q)};
+        document.getElementById("type").requestSubmit(); true`);
+    } else await js(`window.emkay.call("say", {text: ${JSON.stringify(q)}})`);
     log(`asked "${q}"`);
     await sleep(14000);
   }
-  await js(`document.getElementById("menu-button").click(); true`);
-  await until(`!document.getElementById("menu").hidden`, 10, "the menu");
-  log(`menu entry: "${await js(`document.querySelector("#menu-activity b").textContent`)}" shown=${await js(`!document.getElementById("menu-activity").hidden`)}`);
-  await js(`document.getElementById("menu-activity").click(); true`);
+  // the top left corner says what was heard last and how it went (#149); a tap opens the view
+  log(`corner: ${await js(`document.getElementById("happened").className + " " + document.getElementById("happened").textContent.trim()`)}`);
+  await js(`document.getElementById("happened").click(); true`);
   await until(`document.querySelectorAll("#activity-list .act-turn").length > 0`, 20, "the view");
   await sleep(3000);
+  await js(`document.querySelector(".activity-more").open = true; true`);   // folded away under the questions
   log(`setup: ${await js(`document.getElementById("activity-setup").innerText.replace(/\\n/g, " | ")`)}`);
   const turns = await js(`[...document.querySelectorAll("#activity-list .act-turn")].map((b) =>
     [...b.querySelectorAll(".act-line")].map((l) => l.className.replace("act-line act-", "") + ": " +
       l.querySelector(".act-text").textContent + (l.querySelector(".act-sub") ? " [" + l.querySelector(".act-sub").textContent + "]" : "")).join("\\n    "))`);
+  log(`heads: ${JSON.stringify(await js(`[...document.querySelectorAll("#activity-list .act-head")].map((h) => h.innerText.replace(/\\n/g, " | "))`))}`);
   log(`types seen: ${JSON.stringify(await js(`[...new Set(window.emkay.activity.types())]`))}`);
   log(`turns: ${turns.length}`);
   for (const tn of turns) console.log(`  - ${tn}`);

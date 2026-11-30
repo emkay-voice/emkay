@@ -42,6 +42,14 @@
 //     result {id, ok, result|error} the answer to an op with an id
 //     bus    {raw}                  every bus message (JSON string)
 //     log    {record}               an OVOS log line (dev.py)
+//     activity {event}              what happened, as it happens: the bus
+//                                   messages What happened? is made of
+//                                   ({type, data, skill_id}, activity.js)
+//     happened {text, outcome, by, by_text, seconds}
+//                                   a question is done: what was heard, how it
+//                                   went (answered, unmatched, error), who
+//                                   answered ({kind, skill}, and in words in
+//                                   Emkay's language) and how long it took (#149)
 //     debug  {event, …}             the debugger: stopped {reason, path, line},
 //                                   continued, passed {path, line, why}
 //
@@ -68,8 +76,9 @@ const ALLOWED = [
  * @param {Promise<void>} emkay.ready  resolves once OVOS is up
  * @param {(fn: (raw: string) => void) => void} emkay.onMessage  every bus message
  * @param {(kind: string, fn: (d: object) => void) => void} emkay.on  the brain's events
+ * @param {(fn: (q: object) => void) => void} emkay.onHappened  a question is done (app.js afterQuestion)
  */
-export function startDev({ call, ready, onMessage, on }) {
+export function startDev({ call, ready, onMessage, on, onHappened }) {
   // Emkay's build (build.json, tools/build_site.py), for the extension to show
   let version = "";
   fetch("build.json", { cache: "no-cache" }).then((r) => r.json())
@@ -91,6 +100,8 @@ export function startDev({ call, ready, onMessage, on }) {
 
   onMessage((raw) => send({ op: "bus", raw }));
   on("devlog", (d) => send({ op: "log", record: JSON.parse(d.payload) }));
+  on("activity", (d) => { try { send({ op: "activity", event: JSON.parse(d.payload) }); } catch {} });
+  onHappened((q) => send({ op: "happened", ...q }));
   // the debugger: the editor learns where the skill stopped; the badge says it,
   // so a paused Emkay doesn't look frozen
   let badgeBefore = "";

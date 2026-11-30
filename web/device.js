@@ -18,6 +18,7 @@
 // "Tap to allow" on the screen, since a browser asks only after a tap.
 
 import { t } from "./i18n.js";
+import { micAudio } from "./sound.js";
 
 let call = null;               // app.js' call() into the worker
 // the PHAL plugin can ask (camera_check) before startDevice() has run: keep
@@ -209,8 +210,9 @@ async function startPresence(tapped) {
 
 /** How loud the room is: the microphone's level in dBFS, every 5 s. */
 async function startMicLevel() {
+  // the microphone chosen in ⚙ (sound.js, #128)
   const mic = await navigator.mediaDevices.getUserMedia(
-    { audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    { audio: await micAudio({ echoCancellation: true, noiseSuppression: false, autoGainControl: false }) });
   const ctx = new AudioContext();
   const analyser = Object.assign(ctx.createAnalyser(), { fftSize: 2048 });
   ctx.createMediaStreamSource(mic).connect(analyser);

@@ -2,7 +2,7 @@
 
 Say "go offline" ("gå offline") and Emkay runs *local only*: nothing you say
 leaves the phone. "Go online" switches back, and "are you online?" tells you
-which it is. A small shield on the screen shows it while it is on. The
+which it is. A small green shield on the listening icon (top right) shows it while it is on. The
 state is kept, so it lasts across restarts. (#23)
 
 ## What changes
@@ -51,7 +51,7 @@ part that depends on the hardware, so other devices can offer the same.
 - [`web/netlog.js`](../web/netlog.js) refuses the requests
   (`setLocalOnly`, reached from Python as `js.emkayNet`): `fetch` fails with a
   `TypeError` and XHR with a network error, as when the phone is offline.
-- [`web/app.js`](../web/app.js) shows `#offline-shield`.
+- [`web/privacy.js`](../web/privacy.js) puts the shield on the listening icon, and its menu has the switch.
 
 The kiosk commands (ovos-skill-kiosk: full screen, keep the screen on,
 install as an app) go the same way through the PHAL plugin.

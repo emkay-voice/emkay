@@ -30,8 +30,8 @@ device gets, on the **alpha** channel, compiled to WebAssembly with
 | Speech | on the device: `ovos-stt-plugin-whisper-browser` (Whisper, Røst for Danish) and `ovos-tts-plugin-piper-browser` (Piper), with OpenVoiceOS' public servers (`ovos-stt-plugin-server`, `ovos-tts-plugin-server`) as the fallback while the models download the first time; "Hey Emkay" as the wake word. Emkay's choice as a device (defaults v13, `boot.py`): what is said stays on the device, and the public servers are not used for every sentence. All of it can be changed in the settings. |
 | Screen | `ovos-gui` + `ovos-skill-homescreen`, drawn by ovos-gui-visage (the Mark II face, Flutter web build) |
 | Setup | the stock `ovos-control-panel`, in the ⚙ menu |
-| Network | a log of everything Emkay contacts, by day and service, in the ⚙ menu ([docs/network-log.md](docs/network-log.md)) |
-| Local only | "go offline": speech and voice on the phone, nothing you say leaves it, a shield on the screen ([docs/local-only.md](docs/local-only.md)) |
+| Network | a log of everything Emkay contacts, by day and service, under the listening icon ([docs/network-log.md](docs/network-log.md)) |
+| Local only | "go offline": speech and voice on the phone, nothing you say leaves it, a green shield on the listening icon ([docs/local-only.md](docs/local-only.md)) |
 | Settings | speech recognition, voice and wake word change without a restart, with the download shown on screen; a new language offers a restart for its skills ([docs/settings-live.md](docs/settings-live.md)) |
 
 See [`requirements/`](requirements) for the exact lists.
@@ -49,7 +49,8 @@ page (web/app.js)                 Web Worker (web/worker.js + Pyodide)
  │   core + gui websockets       (and every bus message)       │
  ├─ microphone → 16 kHz PCM  ───► speech.heard → STT plugin    ├─ FakeBus ─ ovos-core
  ├─ speaker ◄─ WAV + visemes ◄─── speech.on_speak → TTS plugin ┘            + skills
- └─ menu (⚙): where Emkay hears, speaks and thinks; Guardian; the store; the control panel (the stock OpenVoiceOS one, in Emkay's look); about
+ ├─ corners: what happened (top left); where Emkay hears, speaks and thinks, local only and what was sent out (the listening icon)
+ └─ menu (⚙): microphone and speaker, the screen, the store, the control panel (the stock OpenVoiceOS one, in Emkay's look), about
 ```
 
 - `py/emkay_mobile/boot.py` starts OVOS the way `ovos_core.__main__` does.

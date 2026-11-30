@@ -66,13 +66,17 @@ PROBES = [
         r'update: gh-status ok',
         r"after remove: skill gone=true listed=0",
     ]),
-    # What's happening? (#50): heard, understood with skill and pipeline,
-    # answered, from the bus as it happens
+    # What happened? (#50, #149): the corner says how the last question
+    # went; heard, understood with skill and pipeline, answered, and who
+    # answered in words, from the bus as it happens
     ("activity_browser.mjs", {}, [], [
+        r"corner: corner happened .*(unmatched|answered)",
         r"setup: Hears with: \S+ – ",
-        r"understood: date-time: what_time_is_it \[via ovos-",
-        r"understood: geography: capital_of",
+        r"understood: Date time: what_time_is_it \[via ovos-",
+        r"understood: Geography: capital_of",
         r"answered: “[^”]+” \[",
+        r"heads: .*Date time answered · \d",
+        r"heads: .*Not understood",
     ]),
     ("tx_browser.mjs", {}, [], [
         r"enable: \['ovos-dialog-normalizer-plugin'\]",
