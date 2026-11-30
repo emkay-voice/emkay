@@ -99,8 +99,9 @@ export function whereOf(part) {
  * @param {(id: string) => HTMLElement} o.$
  * @param {() => void} o.openSettings   opens "Where does Emkay hear, speak and think?"
  * @param {(kind: "hear"|"voice"|"think") => void} o.openRow   opens where that is changed
+ * @param {() => boolean} [o.isLocked]   the settings are locked (lock.js): a lock instead of ›
  */
-export function createPrivacy({ t, $, openSettings, openRow }) {
+export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => false }) {
   const chip = $("privacy-chip");
   const rows = $("privacy-rows");
   let parts = { hear: { what: "device" }, voice: { what: "device" }, think: { what: "device" } };
@@ -138,7 +139,7 @@ export function createPrivacy({ t, $, openSettings, openRow }) {
     rows.replaceChildren(...["hear", "voice", "think"].map((k) => {
       const p = now(k), row = document.createElement("button");
       row.className = `privacy-row ${whereOf(p)}`;
-      row.innerHTML = `${ICONS[whereOf(p)]}<span><b></b><small></small></span><i class="chevron" aria-hidden="true">›</i>`;
+      row.innerHTML = `${ICONS[whereOf(p)]}<span><b></b><small></small></span><i class="chevron" aria-hidden="true">${isLocked() ? "🔒" : "›"}</i>`;
       row.querySelector("b").textContent = t(`privacy.${k}`);
       row.querySelector("small").textContent = label(p);
       row.onclick = () => openRow(k);

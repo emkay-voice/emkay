@@ -27,8 +27,9 @@ function switchTo(kind) {
  * Show the choice over whatever is on screen.
  * @param {string} current  the brain this page runs
  * @param {() => void} [onClose]  called when closed without a change
+ * @param {() => Promise<boolean>} [allow]  may it be changed? (the settings' code, lock.js)
  */
-export function chooseBrain(current, onClose = () => {}) {
+export function chooseBrain(current, onClose = () => {}, allow = async () => true) {
   document.getElementById("brain-choice")?.remove();
   const box = document.createElement("div");
   box.id = "brain-choice";
@@ -43,6 +44,9 @@ export function chooseBrain(current, onClose = () => {}) {
     b.innerHTML = `<img src="${o.icon}" alt=""><span><b data-i18n="brain.${o.kind}"></b>` +
       `<small data-i18n="brain.${o.kind}.hint"></small></span>`;
     b.onclick = async () => {
+      // the brain in use: nothing to change (the house's settings can be, below)
+      if (o.kind === current && o.kind !== "hivemind") { box.remove(); return onClose(); }
+      if (!(await allow())) return;
       if (o.kind === "hivemind") {
         box.hidden = true;
         const s = await askHivemindSettings(hivemindSettings() || {}, "", { back: true });
@@ -63,8 +67,8 @@ export function chooseBrain(current, onClose = () => {}) {
       switchTo(o.kind);
     };
     card.append(b);
-    if (o.kind === "local") card.append(haLinkRow(box));
-    if (o.kind === "hivemind" && hivemindSettings()?.speech) card.append(houseSpeechRow(current));
+    if (o.kind === "local") card.append(haLinkRow(box, allow));
+    if (o.kind === "hivemind" && hivemindSettings()?.speech) card.append(houseSpeechRow(current, allow));
   }
   const close = document.createElement("button");
   close.className = "secondary";
@@ -81,13 +85,14 @@ export function chooseBrain(current, onClose = () => {}) {
  * login with the Home Assistant brain, ha-link.js): Emkay shows up in HA,
  * and what HA's Assist recognizes – lights, heating – goes to HA.
  */
-function haLinkRow(box) {
+function haLinkRow(box, allow) {
   const row = document.createElement("label");
   row.className = "check brain-sub";
   const on = !!haSettings().link;
   row.innerHTML = `<input type="checkbox" ${on ? "checked" : ""}>` +
     `<span><b data-i18n="ha.link"></b><small data-i18n="ha.link.hint"></small></span>`;
   row.querySelector("input").onchange = async (e) => {
+    if (!(await allow())) { e.target.checked = !e.target.checked; return; }
     if (!e.target.checked) return dropHaLink();
     box.hidden = true;
     const url = await askHaUrl(haSettings().url || "", "", { back: true });
@@ -102,13 +107,14 @@ function haLinkRow(box) {
  * Under "the house": hear and speak with the house (emkay-home#13), when it
  * offers it – on by default. Off keeps speech on this phone.
  */
-function houseSpeechRow(current) {
+function houseSpeechRow(current, allow) {
   const row = document.createElement("label");
   row.className = "check brain-sub";
   const s = hivemindSettings() || {};
   row.innerHTML = `<input type="checkbox" ${s.houseSpeech !== false ? "checked" : ""}>` +
     `<span><b data-i18n="hivemind.speech"></b><small data-i18n="hivemind.speech.hint"></small></span>`;
-  row.querySelector("input").onchange = (e) => {
+  row.querySelector("input").onchange = async (e) => {
+    if (!(await allow())) { e.target.checked = !e.target.checked; return; }
     saveHivemindSettings({ ...(hivemindSettings() || {}), houseSpeech: e.target.checked });
     if (current === "hivemind") switchTo("hivemind");   // the brain reads it when it starts
   };

@@ -73,6 +73,9 @@
   <div id="menu" class="menu" hidden>
     <div class="menu-card">
       <h2 class="card-title" data-i18n="menu.title"></h2>
+      <!-- locked with the control panel's code (lock.js, #151) -->
+      <p id="menu-lock" class="lock-bar" hidden><span data-i18n="lock.locked"></span>
+        <button id="menu-lock-open" class="link" data-i18n="lock.unlock"></button></p>
       <!-- microphone and speaker (sound.js, #128) -->
       <section id="sound" class="menu-section" hidden>
         <p class="menu-section-title with-icon"><img src="menu/sound.svg" alt=""><span data-i18n="sound.title"></span></p>
@@ -111,6 +114,9 @@
   <div id="where" class="menu" hidden>
     <div class="menu-card">
       <h2 class="card-title" data-i18n="privacy.title"></h2>
+      <!-- locked: what is chosen shows; going offline and online never needs the code -->
+      <p id="where-lock" class="lock-bar" hidden><span data-i18n="lock.locked"></span>
+        <button id="where-lock-open" class="link" data-i18n="lock.unlock"></button></p>
       <section id="privacy" class="privacy">
         <div id="privacy-rows" class="privacy-rows"></div>
       </section>

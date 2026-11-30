@@ -19,6 +19,8 @@ import { createActivity } from "./activity.js";
 import { createPrivacy } from "./privacy.js";
 import { createHappened } from "./happened.js";
 import { createSound, micAudio } from "./sound.js";
+import { createLock } from "./lock.js";
+import { chooseSpeech } from "./speech-choice.js";
 import { capture, screen } from "./screenlog.js";
 
 // the page's warnings and errors, and its workers' (brain.on("log")), kept
@@ -35,13 +37,15 @@ onLangChange(() => { apply(); bootStatus(lastStatus.key, undefined, lastStatus.v
  * changed; ⚙ is Emkay's settings. Left: what just happened (happened.js).
  */
 const privacy = createPrivacy({ t, $, openSettings: () => openWhere(),
+  isLocked: () => { try { return lock.locked; } catch { return false; } },   // lock: made with the brain, below
   openRow: (kind) => {
     $("where").hidden = true;
-    if (kind === "think") return chooseBrain(brain.kind, () => { $("where").hidden = false; });
-    // what hears and what speaks are OpenVoiceOS' voice settings, in the panel
-    if (brain.can.panel) return openFromMenu("panel", () => openPanel("voice"), "where");
-    if (housePanel) return openFromMenu("panel", () => openPanel(), "where");
-    $("where").hidden = false;
+    const back = () => { $("where").hidden = false; privacy.render(); };
+    // where Emkay listens and speaks: Emkay's own menus, like where it thinks (#151);
+    // a satellite hears and speaks with the house or itself, chosen with the house
+    if (kind === "think" || !brain.can.panel) return chooseBrain(brain.kind, back, () => lock.allow());
+    chooseSpeech(kind === "hear" ? "stt" : "tts", { call, t, lock, browserCan: !!SpeechRecognitionAPI,
+      more: () => openFromMenu("panel", () => openPanel("voice-all"), "where"), onClose: back });
   } });
 onLangChange(() => privacy.render());
 const happened = createHappened({ t, $, open: () => openActivity() });
@@ -111,6 +115,8 @@ const devMode = params.has("dev");
 const devLang = devMode ? params.get("lang") : null;
 const brain = createBrain(devMode ? "local" : chosenBrain(params));
 const call = brain.call;   // worker.js commands (local brain)
+// the control panel's code locks Emkay's own settings too (lock.js, #151)
+const lock = createLock({ call, t, can: !!brain.can.panel });
 brain.on("log", (d) => screen.add(d.line));
 if (params.has("log")) screen.show();
 // … or from the menu, also after the fact: the lines are kept from the start
@@ -1215,6 +1221,7 @@ $("speech-wait-close").onclick = () => { $("speech-wait").hidden = true; speechW
 function onPhal(msg) {
   if (msg.request === "location") return locate();
   if (msg.request === "kiosk") return onKiosk(msg.message);   // ovos-skill-kiosk
+  if (msg.request === "sound") return sound.answer(msg.message, busSend);   // the panel's microphone and speaker (#128)
   if (msg.request === "local_only") { privacy.localOnly(!!msg.enabled); localOnlySwitch(); return; }
   if (deviceRequest(msg)) return;   // power, camera (device.js)
   speaker.setVolume(msg);
@@ -1523,6 +1530,7 @@ $("menu-button").onclick = () => {
   if (!$("menu").hidden) { $("menu").hidden = true; return; }
   $("where").hidden = true;
   $("menu").hidden = false;
+  lock.refresh().then(lockBars);
   sound.render();
   screenButtons();
 };
@@ -1533,7 +1541,16 @@ function openWhere() {
   $("menu").hidden = true;
   localOnlySwitch();
   $("where").hidden = false;
+  lock.refresh().then(() => { lockBars(); privacy.render(); });
 }
+
+/** Locked (lock.js): the menus say so, with a way to unlock; what is chosen still shows. */
+function lockBars() {
+  for (const id of ["menu-lock", "where-lock"]) $(id).hidden = !lock.locked;
+  for (const id of ["sound-mic", "sound-speaker"]) $(id).disabled = lock.locked;
+}
+for (const id of ["menu-lock", "where-lock"]) $(`${id}-open`).onclick = async () => { await lock.unlock(); lockBars(); privacy.render(); };
+lock.onChange(() => { lockBars(); privacy.render(); });
 $("where-close").onclick = () => { $("where").hidden = true; };
 
 /** Local only: the same bus message as "go offline" by voice (ovos-skill-guardian),
@@ -1568,16 +1585,18 @@ function screenButtons() {
   $("screen-install").hidden = installed() || !installPrompt;
   $("screen-settings").hidden = [...$("screen-settings").querySelectorAll("button")].every((b) => b.hidden);
 }
-$("screen-full").onclick = () => {
+$("screen-full").onclick = async () => {
+  if (!(await lock.allow())) return;
   if (document.fullscreenElement) { kiosk = false; document.exitFullscreen?.().catch(() => {}); }
   else { kiosk = true; enterKiosk(); }
   setTimeout(screenButtons, 300);
 };
-$("screen-awake").onclick = () => {
+$("screen-awake").onclick = async () => {
+  if (!(await lock.allow())) return;
   if (wakeLockOn) letSleep(); else { wakeLockOn = true; keepAwake(); }
   screenButtons();
 };
-$("screen-install").onclick = async () => { await installApp(); screenButtons(); };
+$("screen-install").onclick = async () => { if (await lock.allow()) await installApp(); screenButtons(); };
 
 // ------------------------------------------------------- install as an app
 // Chrome, Edge and Android offer installing a site with a manifest

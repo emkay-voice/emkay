@@ -360,6 +360,16 @@ const commands = {
   net_clear: () => netlog.clear(),
   /** How Emkay hears and speaks now, for "What's happening?" (activity.js). */
   activity_setup: () => JSON.parse(main.activity_setup()),
+  /** Where Emkay listens and speaks, now and can (#151, web/speech-choice.js). */
+  speech_options: () => JSON.parse(main.speech_options()),
+  set_speech: ({ what, module }) => {
+    const ok = main.set_speech(what, module);
+    if (ok) syncfs(false);   // kept in mycroft.conf for the next start
+    return ok;
+  },
+  /** The control panel's code locks Emkay's own settings too (#151). */
+  lock_state: () => main.lock_state(),
+  unlock: ({ code }) => main.unlock(String(code ?? "")),
   /** OpenVoiceOS' servers until the device's speech is ready – chosen, this start only (speech.py). */
   servers_meanwhile: ({ remember } = {}) => {
     main.servers_meanwhile(remember || "");

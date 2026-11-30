@@ -354,3 +354,21 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   background: #22a7f0; color: #fff; }
 .install-tip button.link { background: none; color: #9ab; padding: 4px; }
 .install-tip button[hidden] { display: none; }
+
+/* locked with the control panel's code (lock.js, #151) */
+.lock-bar { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 13px; color: #f0c674; background: #2a2210; border: 1px solid #4a3a10; border-radius: 12px; padding: 8px 12px; }
+.lock-bar[hidden] { display: none; }
+.menu-card .lock-bar button.link { background: none; padding: 4px 6px; color: #9cd3f5; font-size: 13px; }
+.menu-card select:disabled { opacity: .6; }
+.lock-ask { z-index: 90; }
+.lock-ask input { font-size: 18px; padding: 12px; border-radius: 12px; border: 1px solid #2d3a48; background: #0c1016; color: #fff; }
+.lock-note { color: #f0c674 !important; }
+/* where Emkay listens and speaks (speech-choice.js): the corner icons' pictures */
+.speech-choice { z-index: 65; }
+.speech-icon { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center;
+  border-radius: 9px; background: #000; color: #ddd; }
+.speech-icon svg { width: 30px; height: 30px; }
+.speech-icon.external { color: #f0b429; }
+/* a quiet link-like button in a card (the control panel's voice settings, Show log) */
+.menu-card button.link { background: none; color: #9cd3f5; padding: 8px; font-size: 14px; }
