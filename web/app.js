@@ -146,7 +146,7 @@ const ready = new Promise((r) => (ovosReady = r));
 let emitHappened = null;   // a question is done: to the page driving a dev Emkay (afterQuestion)
 if (devMode) {
   import("./dev.js").then(({ startDev }) => startDev({
-    call, ready, onHappened: (fn) => { emitHappened = fn; },
+    call, ready, onHappened: (fn) => { emitHappened = fn; }, ask: (text) => askTyped(text),
     onMessage: (fn) => brain.onMessage(fn), on: (k, fn) => brain.on(k, fn),
   }));
 }
@@ -1368,14 +1368,16 @@ $("keyboard").onclick = () => {
   $("type").hidden = !$("type").hidden;
   if (!$("type").hidden) $("type-text").focus();
 };
+/** A typed question (here, or from the page driving a dev Emkay): asked, and how it went told (afterQuestion). */
+function askTyped(text) {
+  const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
+  questionsAsked++;
+  return call("say", { text }).then(() => { afterQuestion(text, before, handled, asked); });
+}
 $("type").onsubmit = (e) => {
   e.preventDefault();
   const text = $("type-text").value.trim();
-  if (text) {
-    const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
-    questionsAsked++;
-    call("say", { text }).then(() => afterQuestion(text, before, handled, asked));
-  }
+  if (text) askTyped(text);
   $("type-text").value = "";
 };
 
