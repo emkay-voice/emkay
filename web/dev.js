@@ -77,14 +77,16 @@ const ALLOWED = [
  * @param {(fn: (raw: string) => void) => void} emkay.onMessage  every bus message
  * @param {(kind: string, fn: (d: object) => void) => void} emkay.on  the brain's events
  * @param {(fn: (q: object) => void) => void} emkay.onHappened  a question is done (app.js afterQuestion)
+ * @param {(text: string) => Promise<void>} emkay.ask  a typed question, as from Emkay's own keyboard (so `happened` follows)
  */
-export function startDev({ call, ready, onMessage, on, onHappened }) {
+export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
   // Emkay's build (build.json, tools/build_site.py), for the extension to show
   let version = "";
   fetch("build.json", { cache: "no-cache" }).then((r) => r.json())
     .then((b) => { version = [b.version, b.commit && String(b.commit).slice(0, 7)].filter(Boolean).join(" "); })
     .catch(() => {});
   let parent = null;   // {source, origin} of the window that said hello
+  let capturing = false;   // what is said goes to the page (listen), not to the skills
   let up = false;
   const send = (msg) => {
     if (!parent) return;
@@ -141,9 +143,10 @@ export function startDev({ call, ready, onMessage, on, onHappened }) {
       badge.classList.remove("bad");
       return out;
     },
-    say: async ({ text }) => { await ready; await call("say", { text }); return { ok: true }; },
+    // while the page listens itself (listen), a sentence is the page's, not a question to tell about
+    say: async ({ text }) => { await ready; await (capturing ? call("say", { text }) : ask(text)); return { ok: true }; },
     speak: async ({ text, listen, tag }) => { await ready; await call("dev_speak", { text, listen: !!listen, tag: tag || "" }); return { ok: true }; },
-    listen: async ({ on }) => { await ready; await call("dev_capture", { on: !!on }); return { ok: true }; },
+    listen: async ({ on }) => { await ready; await call("dev_capture", { on: !!on }); capturing = !!on; return { ok: true }; },
     test: async ({ row }) => { await ready; return JSON.parse(await call("dev_test", { row })); },
     skills: async () => { await ready; return JSON.parse(await call("dev_skills")); },
     lang: async () => { await ready; return await call("dev_lang"); },
