@@ -165,6 +165,8 @@ window.emkayVisage2 = {
   call,
   /** A tap on the visage (visage2-shim.js): listen; the whole screen is the talk button. */
   tap: () => mic.listen(),
+  /** A swipe sideways (visage2-shim.js, #8): back – the page before, or the homescreen. */
+  back: () => brain.emit("mycroft.gui.screen.close", {}),
   subscribe(route, fn) {
     if (route === "core") return void coreListeners.add(fn);
     const entry = { deliver: fn };
@@ -1705,6 +1707,31 @@ addEventListener("appinstalled", () => { installPrompt = null; $("install-tip").
 const release = fetch("build.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => ({}));
 const releaseLine = (b) => b.version ? `Emkay ${b.version} · build ${b.build} · ${b.commit}` : "";
 release.then((b) => { $("boot-version").textContent = releaseLine(b); });
+
+/**
+ * A newer Emkay is out (#17): a phone or tablet left running as an
+ * assistant only updates when the page is loaded again, so it can stay on an
+ * old version for days. build.json is asked again every hour and when the
+ * screen comes back; a newer build shows "New version – restart". An Emkay
+ * running as a kiosk (full screen, or the installed app) restarts by itself
+ * at night, when nobody is using it. Not in a dev Emkay (Blocks and Code
+ * load it fresh).
+ */
+const UPDATE_EVERY = 60 * 60 * 1000;
+async function checkUpdate() {
+  if (devMode || !started) return;
+  const now = await release;
+  const fresh = await fetch("build.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => null);
+  if (!fresh?.commit || !now?.commit || fresh.commit === now.commit) return;
+  $("update").hidden = false;
+  const restart = async () => { await call("sync").catch(() => {}); location.reload(); };
+  $("update").onclick = restart;
+  const night = new Date().getHours() >= 3 && new Date().getHours() < 5;
+  const busy = mic.busy || speaker.playing || !$("menu").hidden || !$("where").hidden || !$("panel").hidden;
+  if (night && !busy && (kiosk || installed())) restart();
+}
+setInterval(checkUpdate, UPDATE_EVERY);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
 
 /** About: who made Emkay and what it stands on; version, build and date. */
 $("menu-about").onclick = async () => {

@@ -43,6 +43,26 @@ class BrowserGuiClient:
         GUIWebsocketHandler.on_message(self, json.dumps(msg))
 
 
+#: how long a skill's screen stays when the skill doesn't say (#8): ovos-gui
+#: keeps it 30 s, as a Mark II does; on a phone that feels slow, and a swipe
+#: goes back sooner (web/visage2-shim.js)
+PAGE_SECONDS = 15
+
+
+def _shorter_pages(ns_module):
+    """ovos-gui's default for a page shown with no `__idle` (30 s, hard-coded
+    in NamespaceManager._parse_persistence) becomes PAGE_SECONDS. A skill
+    that asks for a time or to stay gets what it asks for."""
+    stock = ns_module.NamespaceManager._parse_persistence
+
+    def parse(persistence):
+        if persistence is None:
+            return False, PAGE_SECONDS
+        return stock(persistence)
+
+    ns_module.NamespaceManager._parse_persistence = staticmethod(parse)
+
+
 def start(bus, post):
     """Boot the namespace manager on the core bus and attach the browser."""
     global _client
@@ -54,6 +74,7 @@ def start(bus, post):
     ns_module.create_gui_service = lambda _ns_manager: None
     # the stock page-list sender; it only uses .framework and .send()
     BrowserGuiClient.send_gui_pages = GUIWebsocketHandler.send_gui_pages
+    _shorter_pages(ns_module)
     ns = ns_module.NamespaceManager(bus)
     _client = BrowserGuiClient(ns, post)
     GUIWebsocketHandler.clients.append(_client)

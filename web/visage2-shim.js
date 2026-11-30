@@ -80,12 +80,17 @@
   // (app.js). The frame gets the taps now, so it hands them on. ovos-gui-visage
   // has no "listen" action of its own yet; until it has, a tap on one of its
   // own controls also starts listening.
+  // A swipe sideways goes back, like a phone's back gesture (#8): a page of
+  // the skill before, or the homescreen (ovos-gui's global back).
   let down = null;
   addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: e.timeStamp }; }, true);
   addEventListener("pointerup", (e) => {
     const d = down;
     down = null;
-    if (!d || e.timeStamp - d.t > 500 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;  // a drag
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (Math.abs(dx) > 80 && Math.abs(dy) < Math.abs(dx) / 2 && e.timeStamp - d.t < 800) { host.back?.(); return; }
+    if (e.timeStamp - d.t > 500 || Math.hypot(dx, dy) > 12) return;  // a drag
     host.tap?.();
   }, true);
 
