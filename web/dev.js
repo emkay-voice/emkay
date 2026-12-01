@@ -53,9 +53,10 @@
 //     debug  {event, …}             the debugger: stopped {reason, path, line},
 //                                   continued, passed {path, line, why}
 //
-// Only windows on the origins in ALLOWED may give orders. Emkay in such a
-// frame has its own storage (browsers keep a frame's storage apart per site),
-// so a dev Emkay never touches the one you use day to day.
+// Only windows on the origins in ALLOWED (or Emkay's own) may give orders.
+// A dev Emkay keeps its OVOS apart from the Emkay you use day to day: in a
+// frame on another site the browser keeps its storage apart, and on Emkay's
+// own address (Blocks from the house) it has a disk of its own (worker.js).
 
 /** Who may drive a dev Emkay: VS Code's webviews (web and desktop), dev.emkay.ai, Emkay Blocks, and a local page. */
 const ALLOWED = [
@@ -68,6 +69,9 @@ const ALLOWED = [
   // whose webviews are on <hash>.localhost
   /^http:\/\/(([a-z0-9-]+\.)?localhost|127\.0\.0\.1)(:\d+)?$/,
 ];
+// …and a page on Emkay's own address: Emkay Blocks served from an Emkay Home,
+// at https://<house>/blocks/ beside Emkay at /emkay/ (emkay-voice/blocks#51)
+const allowed = (origin) => origin === location.origin || ALLOWED.some((re) => re.test(origin));
 
 /**
  * Start the bridge.
@@ -153,7 +157,8 @@ export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
     // the home of the house this Emkay is a satellite of, by name – for
     // ready-made home blocks in Emkay Blocks (emkay-voice/blocks#51); null
     // when Emkay thinks for itself or the house has none
-    home: async () => { await ready; try { return await call("home"); } catch { return null; } },
+    // the rooms, devices and scenes of the house this Emkay is paired with (Emkay Home's /api/home)
+    home: async () => (await import("./brains/hivemind-brain.js")).houseHome(),
     // Add language: {lang, files: {path in locale/en-US: text}} -> translate.py's answer
     translate: async ({ lang, files }) => { await ready; return JSON.parse(await call("dev_translate", { lang, files })); },
     // a line of Python in this Emkay's OVOS, for looking around while debugging
@@ -177,7 +182,7 @@ export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
   addEventListener("message", async (e) => {
     const data = e.data;
     if (!data || data.emkayDev !== 1 || typeof data.op !== "string") return;
-    if (!ALLOWED.some((re) => re.test(e.origin))) {
+    if (!allowed(e.origin)) {
       console.warn("[emkay dev] ignored a message from", e.origin);
       return;
     }

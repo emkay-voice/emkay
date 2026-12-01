@@ -114,6 +114,29 @@ export function hivemindSettings() {
   try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; }
 }
 
+/**
+ * The home of the house this device is paired with, by name – rooms,
+ * devices, scenes (Emkay Home's /api/home) – or null: not paired, not an
+ * Emkay Home, or it didn't answer. For Emkay Blocks and Code (dev.js), whose
+ * dev Emkay runs on its own brain but shares this page's pairing when it is
+ * served from the house too (https://<house>/blocks/).
+ */
+export async function houseHome(s = hivemindSettings()) {
+  if (!s?.ssl || !s.key) return null;
+  const port = s.port && +s.port !== 443 ? `:${s.port}` : "";
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 5000);
+  try {
+    const r = await fetch(`https://${s.host}${port}/api/home`, { cache: "no-store", signal: ac.signal,
+                                                                  headers: { Authorization: `Bearer ${s.key}` } });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function saveHivemindSettings(s) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
 }
@@ -501,17 +524,6 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
   }
 
   const commands = {
-    /** The house's home by name (rooms, devices, scenes), for Emkay Blocks –
-     * an Emkay Home answers /api/home; any other HiveMind: null. */
-    async home() {
-      if (!settings?.ssl) return null;
-      const port = settings.port && +settings.port !== 443 ? `:${settings.port}` : "";
-      try {
-        return await (await house(`https://${settings.host}${port}/api/home`, {}, 5000)).json();
-      } catch {
-        return null;
-      }
-    },
     async boot() {
       fire("status", { key: "boot.loading" });
       await connect();
