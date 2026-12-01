@@ -24,6 +24,13 @@
 //     lang                          the language Emkay speaks now
 //     translate {lang, files}       a skill's en-US files translated into lang,
 //                                   on this device (translate.py, mt.js)
+//     house  {on}                   the home's questions (ovos.home.*) go to the
+//                                   window: Emkay Code connected to a house asks
+//                                   the house and answers (emkay.dev.house.ask on
+//                                   the bus, {id, type, data})
+//     house_answer {id, data}       the house's answer to one of them
+//     house_event  {type, data}     something that happened in the house's home
+//                                   (ovos.home.event, ovos.home.changed), onto the bus
 //     skills                        the skill ids Emkay runs
 //     python {code}                 run Python in Emkay's OVOS; its value as text
 //     code   {request}              the editor's question about the skill's
@@ -174,6 +181,10 @@ export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
     listen: async ({ on }) => { await ready; await call("dev_capture", { on: !!on }); capturing = !!on; return { ok: true }; },
     test: async ({ row }) => { await ready; return JSON.parse(await call("dev_test", { row })); },
     skills: async () => { await ready; return JSON.parse(await call("dev_skills")); },
+    // Emkay Code connected to a house: the home is the house's, asked through the window
+    house: async ({ on }) => { await ready; if (on) await call("dev_house", { base: "parent", key: "" }); return { ok: true }; },
+    house_answer: async ({ id, data }) => { await ready; return JSON.parse(await call("dev_house_answer", { id, data })); },
+    house_event: async ({ type, data }) => { await ready; return JSON.parse(await call("dev_house_event", { type, data })); },
     lang: async () => { await ready; return await call("dev_lang"); },
     // the home of the house this Emkay is a satellite of, by name – for
     // ready-made home blocks in Emkay Blocks (emkay-voice/blocks#51); null
