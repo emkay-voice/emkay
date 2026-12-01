@@ -604,7 +604,9 @@ async def test(row_json: str, timeout: float = 20.0) -> str:
 # ovos-PHAL-plugin-home (ovos.home.get, find, set …) on this bus go to the
 # house's /api/home/bus (the house page's login, its cookie on this address,
 # or this browser's pairing) and the answer comes back on this bus as the
-# plugin's would. The home's events (ovos.home.event) don't come this way yet.
+# plugin's would. What happens in the home comes too (house_event): the page
+# follows the house's /api/home/events, so a "when the door opens" skill tried
+# here hears the house's door.
 
 #: what a skill may ask the home (ovos-PHAL-plugin-home, SPEC.md) – no settings, no pairing
 HOME_ASKS = ("get", "find", "set", "scene.activate", "device.get", "room.get")
@@ -646,3 +648,17 @@ async def _relay(message):
         data = {"ok": False, "error": "house_unreachable"}
         logging.getLogger("emkay").warning("the house's home: %s", e)
     boot.bus().emit(message.response(data))
+
+
+#: what happens in the home, as the house tells it (/api/home/events)
+HOME_EVENTS = ("ovos.home.event", "ovos.home.changed")
+
+
+def house_event(msg_type: str, data_json: str) -> str:
+    """Something that happened in the house's home: on this bus, as the plugin says it."""
+    from ovos_bus_client.message import Message
+    from . import boot
+    if msg_type not in HOME_EVENTS:
+        return "false"
+    boot.bus().emit(Message(msg_type, json.loads(data_json or "{}")))
+    return "true"
