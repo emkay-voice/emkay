@@ -46,7 +46,9 @@ const privacy = createPrivacy({ t, $, openSettings: () => openWhere(),
     // a satellite hears and speaks with the house or itself, chosen with the house
     if (kind === "think" || !brain.can.panel) return chooseBrain(brain.kind, back, () => lock.allow());
     chooseSpeech(kind === "hear" ? "stt" : "tts", { call, t, lock,
-      browserCan: { stt: !!SpeechRecognitionAPI, tts: () => browserVoice.canSpeak(ovosLang) },
+      browserCan: { stt: !!SpeechRecognitionAPI, tts: () => browserVoice.canSpeak(ovosLang),
+        sttLocal: () => sttLocalStatus(), sttInstall: () => sttLocalInstall(),
+        ttsLocal: async () => !(await browserVoice.voiceOnNet(ovosLang, { localOnly: privacy.isLocalOnly })) },
       more: () => openFromMenu("panel", () => openPanel("voice-all"), "where"), onClose: back });
   } });
 onLangChange(() => privacy.render());
@@ -459,6 +461,7 @@ opening.start();
     privacy.boot(info);
     privacy.room(info.room_listeners || []);
     browserVoiceWhere();
+    browserSTTWhere();
     if (brain.kind === "local") localMedia.start().catch((e) => console.warn("[emkay] local media", e));
     ovosReady();
     showVisage();
@@ -679,6 +682,41 @@ const BROWSER_STT = "ovos-stt-plugin-browser";
 const SpeechRecognitionAPI = self.SpeechRecognition || self.webkitSpeechRecognition;
 let sttModule = null;
 let ovosLang = "en-US";
+let sttLocal = false;   // the browser recognises ovosLang on the device (#158)
+
+/**
+ * Can the browser recognise the language on the device (processLocally)?
+ * "available", "downloadable", "downloading", "unavailable" – or null where
+ * the browser can't say (Safari, Firefox, older Chrome): then it is the
+ * browser's service, outside the house. Chrome 138–141 had it as
+ * availableOnDevice(lang).
+ */
+async function sttLocalStatus(lang = ovosLang) {
+  const API = SpeechRecognitionAPI;
+  try {
+    if (API?.available) return await API.available({ langs: [lang], processLocally: true });
+    if (API?.availableOnDevice) return await API.availableOnDevice(lang);
+  } catch (e) { console.warn("[emkay] speech recognition on the device", e); }
+  return null;
+}
+
+/** Download the language for recognition on the device; true when it is there. */
+async function sttLocalInstall(lang = ovosLang) {
+  const API = SpeechRecognitionAPI;
+  try {
+    if (API?.install) await API.install({ langs: [lang], processLocally: true });
+    else if (API?.installOnDevice) await API.installOnDevice(lang);
+    else return false;
+  } catch (e) { console.warn("[emkay] speech recognition install", e); }
+  await browserSTTWhere();
+  return sttLocal;
+}
+
+/** Where the browser's recognition is, for the listening icon. */
+async function browserSTTWhere() {
+  sttLocal = (await sttLocalStatus()) === "available";
+  privacy.hearLocal(sttLocal);
+}
 
 /**
  * One utterance with the browser's recognition, in OVOS' language. The
@@ -689,6 +727,8 @@ function browserSTT() {
   return new Promise((resolve) => {
     const r = new SpeechRecognitionAPI();
     r.lang = ovosLang;
+    // on the device where the browser can (#158): the sound stays here
+    if (sttLocal) { if ("processLocally" in r) r.processLocally = true; else r.mode = "ondevice-only"; }
     r.interimResults = true;
     r.continuous = false;
     r.maxAlternatives = 1;
@@ -1359,6 +1399,7 @@ function onBus(msg, data) {
     sttModule = msg.data.stt_module ?? sttModule;
     privacy.route(msg.data.speech_route);
     browserVoiceWhere();
+    browserSTTWhere();
   }
   if (msg.type === "mycroft.mic.unmute") mic.setMuted(false);
 }
