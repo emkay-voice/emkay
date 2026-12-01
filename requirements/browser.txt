@@ -94,6 +94,9 @@ ovos-skill-ovosblog
 # news"); radio-browser stations through pyradios, and the news bulletins
 ovos-media-provider-pyradios
 ovos-media-provider-news
+# your own music from a folder on the device (py/emkay_local_media, #108):
+# its search and tags (tinytag), with the folder the page was given
+ovos-media-provider-local
 
 # short, current facts ("who is the prime minister of denmark", "where is the
 # eiffel tower") from Wikidata and OpenStreetMap, which a browser may read -
@@ -140,7 +143,7 @@ ovos-assist-pipeline-plugin
 
 # the setup page: the stock OpenVoiceOS control panel, with Emkay's look,
 # guide and menu from configuration (boot.py, DISTRIBUTION)
-ovos-control-panel
+ovos-control-panel>=0.0.1a103   # webui.companions, "provides", pages that need a plugin
 
 # Emkay's own browser plugins, each its own package (emkay-voice/<name>):
 # the browser's speech recognition, Piper voices in WebAssembly, the
@@ -149,9 +152,10 @@ ovos-control-panel
 # recognition on the phone (offline)
 ovos-stt-plugin-browser
 ovos-tts-plugin-piper-browser>=0.1.0a3
-ovos-phal-plugin-browser
-ovos-audio-plugin-browser
-ovos-stt-plugin-whisper-browser
+ovos-tts-plugin-browser>=0.1.0a1   # the browser's own voices (#152)
+ovos-phal-plugin-browser>=0.1.0a7   # the sensors that ask, off until turned on
+ovos-audio-plugin-browser>=0.1.0a3   # file:// tracks (your own music, #108)
+ovos-stt-plugin-whisper-browser>=0.1.0a8   # "light" (boot.py v17)
 
 # browser glue
 pyodide-http

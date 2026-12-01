@@ -22,7 +22,10 @@
 // `houseSpeech: false` in the settings keeps speech on the phone.
 //
 // Settings live in localStorage ("emkay-hivemind"): host, port, ssl, key,
-// password, lang, stt ("whisper" | "browser"), speech, houseSpeech. They can be handed over once
+// password, lang, stt ("whisper" | "browser"), speech, houseSpeech – and
+// after a Noise handshake (hivemind-core 5, #120) the keys that go with the
+// house: psk, pskNode, noiseKey, serverKey, noise (hivemind.js). A pairing
+// link may carry `psk`, so the device never derives it. They can be handed over once
 // in the address, after "#hivemind=" as base64 JSON – a fragment never
 // leaves the browser – e.g. from a QR code; Emkay saves them and drops the
 // fragment from the address.
@@ -45,7 +48,15 @@ const VOICES = {
 export const voiceFor = (lang) => VOICES[lang.toLowerCase()]
   || Object.entries(VOICES).find(([k]) => k.split("-")[0] === lang.split("-")[0].toLowerCase())?.[1];
 const STT_MODELS = { en: "onnx-community/whisper-base.en", da: "emkay-voice/roest-wav2vec2-315m-onnx" };
-export const sttModelFor = (lang) => STT_MODELS[lang.split("-")[0].toLowerCase()] || "onnx-community/whisper-base";
+// as ovos-stt-plugin-whisper-browser's LIGHT_MODELS, for a device with little
+// memory: under 8 GB as the browser reports it, or nothing reported (boot.py
+// _small_device); Røst closed the page on a 4 GB tablet
+const LIGHT_STT_MODELS = { da: "emkay-voice/alvenir-wav2vec2-base-da-onnx" };
+const small = () => !(Number(self.navigator?.deviceMemory) >= 8);
+export const sttModelFor = (lang) => {
+  const base = lang.split("-")[0].toLowerCase();
+  return (small() && LIGHT_STT_MODELS[base]) || STT_MODELS[base] || "onnx-community/whisper-base";
+};
 
 /**
  * The mouth: visemes from the text, spread evenly over the audio – as
@@ -103,8 +114,42 @@ export function hivemindSettings() {
   try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; }
 }
 
+/**
+ * The home of the house this device is paired with, by name – rooms,
+ * devices, scenes (Emkay Home's /api/home) – or null: not paired, not an
+ * Emkay Home, or it didn't answer. For Emkay Blocks and Code (dev.js), whose
+ * dev Emkay runs on its own brain but shares this page's pairing when it is
+ * served from the house too (https://<house>/blocks/).
+ */
+export async function houseHome(s = hivemindSettings()) {
+  if (!s?.ssl || !s.key) return null;
+  const port = s.port && +s.port !== 443 ? `:${s.port}` : "";
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 5000);
+  try {
+    const r = await fetch(`https://${s.host}${port}/api/home`, { cache: "no-store", signal: ac.signal,
+                                                                  headers: { Authorization: `Bearer ${s.key}` } });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function saveHivemindSettings(s) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
+}
+
+/** The Noise keys that belong to one house (hivemind.js' "keys" event). */
+const HOUSE_KEYS = ["psk", "pskNode", "noiseKey", "serverKey", "noise"];
+
+/** `s` without the keys of the house it was paired with: another house
+ * (or the same one paired again) starts from nothing. */
+export function withoutHouseKeys(s) {
+  const out = { ...s };
+  for (const k of HOUSE_KEYS) delete out[k];
+  return out;
 }
 
 /**
@@ -127,7 +172,7 @@ export function askHivemindSettings(prev = {}, error = "", { back = false, local
     const field = (name, type, value, extra = "") =>
       `<label>${t(`hivemind.${name}`)}<input name="${name}" type="${type}" value="${value ?? ""}" ${extra}></label>`;
     form.innerHTML = `
-      <h2 class="with-icon"><img src="menu/brain.svg" alt="">${t("hivemind.title")}</h2>
+      <h2 class="with-icon"><img src="menu/emkay-home.svg" alt="">${t("hivemind.title")}</h2>
       <p>${t("hivemind.hint")}</p>
       ${error ? `<p class="error"></p>` : ""}
       ${field("host", "text", prev.host, 'required autocapitalize="off" spellcheck="false"')}
@@ -148,8 +193,14 @@ export function askHivemindSettings(prev = {}, error = "", { back = false, local
       e.preventDefault();
       const f = new FormData(form);
       box.remove();
-      resolve({ ...prev, host: f.get("host").trim(), port: +f.get("port"), ssl: f.has("ssl"),
-                key: f.get("key").trim(), password: f.get("password") });
+      const next = { host: f.get("host").trim(), port: +f.get("port"), ssl: f.has("ssl"),
+                     key: f.get("key").trim(), password: f.get("password") };
+      // another house, key or password: the old house's keys don't apply
+      const same = ["host", "port", "key", "password"].every((k) => String(prev[k] ?? "") === String(next[k]))
+        && !prev.forgetKeys;
+      const s = { ...(same ? prev : withoutHouseKeys(prev)), ...next };
+      delete s.forgetKeys;
+      resolve(s);
     };
     document.body.append(box);
   });
@@ -235,45 +286,130 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     return new Uint8Array(await r.arrayBuffer());
   }
 
-  async function connect() {
+  /** How long to wait before trying a pairing link's connection again (#123). */
+  const RETRY_MS = [2000, 4000, 8000, 16000];
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /**
+   * Connect, asking for the connection when there is none or it fails.
+   * `refusedError`: the hub no longer accepts this Emkay (#129) – ask at
+   * once, with that, and start from nothing with the house's keys.
+   */
+  async function connect(refusedError = "") {
     settings = hivemindSettings();
-    let error = "";
+    let error = refusedError;
+    let asking = !!refusedError;
+    if (refusedError) settings = { ...settings, forgetKeys: true };
+    // typed in the form in this session; else from a pairing link or saved,
+    // and the person may never have seen the key or the password (#123)
+    let typed = false;
+    let retries = 0;
     for (;;) {
-      if (!settings?.host || !settings?.key || !settings?.password) settings = await ask(settings || {}, error, { local: true });
+      if (asking || !settings?.host || !settings?.key || !settings?.password) {
+        settings = await ask(settings || {}, error, { local: true });
+        asking = false;
+        typed = true;
+        retries = 0;
+      }
       fire("status", { key: "hivemind.connecting", vars: { host: settings.host } });
       lang = settings.lang || navigator.language || "en-US";
-      client = new HiveMindClient({ ...settings, lang, siteId: settings.siteId || "emkay" });
+      client = newClient();
       try {
         await client.connect();
         saveHivemindSettings(settings);
         break;
       } catch (e) {
         console.warn("[emkay] hivemind", e);
+        // A pairing link handed over by a page: the hub may not know this
+        // Emkay for a few seconds yet (it closes at the door), or still hold
+        // the key of the browser that had the connection before (pinned).
+        // Both pass, so try again a few times before asking (#123).
+        if (!typed && (e.code === "closed" || e.code === "pinned") && retries < RETRY_MS.length) {
+          await sleep(RETRY_MS[retries++]);
+          continue;
+        }
         // in the page's language where we know the error, else as it came
         error = e.code ? t(`hivemind.err.${e.code}`, { host: settings.host }) : (e.message || String(e));
         if (location.protocol === "https:" && !settings.ssl) error += ` – ${t("hivemind.needs_wss")}`;
-        settings = { ...settings, password: "" };   // ask again, with what was typed
+        // ask again: what was typed is typed again; a password from a
+        // pairing link stays, so "Connect" tries again without typing (#123)
+        asking = true;
+        if (typed) settings = { ...settings, password: "" };
+        // the house's key changed: whoever connects again pairs it again
+        if (e.code === "server_key") settings = { ...settings, forgetKeys: true };
       }
     }
-    client.addEventListener("message", (e) => fromHive(e.message));
-    client.addEventListener("close", () => {
+    attach(client);
+  }
+
+  /** The house's messages, and what to do when it goes. */
+  function attach(c) {
+    c.addEventListener("message", (e) => fromHive(e.message));
+    c.addEventListener("close", () => {
+      if (c !== client) return;   // let go on purpose (refused)
       fire("status", { key: "hivemind.lost", vars: { host: settings.host } });
       setTimeout(() => reconnect(), 3000);
     });
   }
 
-  async function reconnect() {
+  /** Asking for the connection again after the hub refused this Emkay. */
+  let refusing = false;
+
+  /**
+   * The hub no longer accepts this Emkay (#129) – paired again from another
+   * browser, or taken off the hub: say so and ask for the connection (a new
+   * pairing link, or the form) instead of waiting for answers that never
+   * come, or knocking every 10 s on a door that stays shut.
+   */
+  async function refused() {
+    if (refusing) return;
+    refusing = true;
+    const old = client;
+    client = null;
+    old?.close();
     try {
-      client = new HiveMindClient({ ...settings, lang, siteId: settings.siteId || "emkay" });
-      await client.connect();
-      client.addEventListener("message", (e) => fromHive(e.message));
-      client.addEventListener("close", () => setTimeout(() => reconnect(), 3000));
-      fire("status", { key: "hivemind.connected", progress: 1, vars: { node: client.nodeId } });
+      await connect(t("hivemind.err.refused", { host: settings.host }));
+    } finally {
+      refusing = false;
+    }
+    fire("status", { key: "hivemind.connected", progress: 1, vars: { node: client.nodeName } });
+    tellState();
+  }
+
+  /** A client for the house; the keys a Noise handshake leaves are saved
+   * with it, so the next connect skips argon2id and the hub knows us. */
+  function newClient() {
+    const c = new HiveMindClient({ ...settings, lang, siteId: settings.siteId || "emkay" });
+    c.addEventListener("keys", (e) => {
+      settings = { ...settings, ...e.keys };
+      saveHivemindSettings(settings);
+    });
+    return c;
+  }
+
+  async function reconnect() {
+    if (refusing) return;
+    const c = client = newClient();
+    try {
+      await c.connect();
+      if (c !== client) return c.close();
+      attach(c);
+      fire("status", { key: "hivemind.connected", progress: 1, vars: { node: c.nodeName } });
       tellState();
-    } catch {
+    } catch (e) {
+      if (c !== client) return;
+      // hivemind-core closes with 1008 for an identity it refuses; a password
+      // or a key it no longer takes, or a house with another key, are the
+      // same: trying again every 10 s won't change that (#129)
+      if (e.closeCode === 1008 || ["pinned", "password", "server_key"].includes(e.code)) return refused();
       setTimeout(() => reconnect(), 10000);
     }
   }
+
+  /** The sentence spoken last, and when: see fromHive. */
+  let lastSpoken = { text: null, at: 0 };
+  /** The person's questions the hub refused since the last answer: see fromHive. */
+  let deniedInARow = 0;
 
   /** What the house says. */
   async function fromHive(msg) {
@@ -281,7 +417,25 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     const raw = JSON.stringify(msg);
     for (const fn of busListeners) fn(raw);
     fire("bus", { payload: raw });
-    if (msg.type === "speak" && msg.data?.utterance) speak(msg.data.utterance, msg.data.lang || lang);
+    // The hub refused a question of the person's (hive.policy.denied,
+    // HIVEMIND-POLICY-1 §6). One can be an ordinary refusal; two in a row
+    // with no answer between, and it no longer accepts this Emkay (#129).
+    if (msg.type === "hive.policy.denied" && msg.data?.denied_type === "recognizer_loop:utterance") {
+      console.warn(`[emkay] the house refused the question (${msg.data.code})`);
+      if (++deniedInARow >= 2) refused();
+      return;
+    }
+    // hivemind-core 5 / ovos-core say it as ovos.utterance.speak (OVOS-PIPELINE-1 §9.6).
+    // While the bus names move, ovos-bus-client sends a reply under both
+    // names (#131): the same sentence within 3 s is said once, as the
+    // activity log (activity.js) shows it once.
+    if ((msg.type === "speak" || msg.type === "ovos.utterance.speak") && msg.data?.utterance) {
+      const now = Date.now();
+      if (msg.data.utterance === lastSpoken.text && now - lastSpoken.at < 3000) return;
+      lastSpoken = { text: msg.data.utterance, at: now };
+      deniedInARow = 0;
+      speak(msg.data.utterance, msg.data.lang || lang);
+    }
   }
 
   // ------------------------------------------------- this Emkay as a device
@@ -365,7 +519,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
 
   /** A question for the house. */
   async function ask_(text) {
-    await client.emit("recognizer_loop:utterance", { utterances: [text], lang });
+    await client?.emit("recognizer_loop:utterance", { utterances: [text], lang });
     return true;
   }
 
@@ -374,7 +528,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       fire("status", { key: "boot.loading" });
       await connect();
       await refreshHouse();
-      fire("status", { key: "hivemind.connected", progress: 1, vars: { node: client.nodeId } });
+      fire("status", { key: "hivemind.connected", progress: 1, vars: { node: client.nodeName } });
       tellState();
       const build = await fetch("build.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => ({}));
       const precise = build.precise_models || {};
@@ -397,7 +551,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       const voice = voiceFor(lang);
       if (voice && !sp) import("../piper.js").then((p) => p.ready(voice)).catch(() => {});
       return {
-        brain: "hivemind", node: client.nodeId, lang, skills: [], stt_module: stt,
+        brain: "hivemind", node: client.nodeName, lang, skills: [], stt_module: stt,
         wake_word: wakeWord, hotword,
         precise_models: precise, wake_words: wakeWords,
         site_langs: [lang], intent_langs: [lang], listener: {}, confirm_listening: false,
@@ -440,7 +594,19 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     playback_ended: () => local("recognizer_loop:audio_output_end"),
     // the visage's bus socket: what it says goes to the house
     core_open: () => null,
-    core_send: ({ raw }) => { const m = JSON.parse(raw); return client?.emit(m.type, m.data, m.context); },
+    core_send: ({ raw }) => {
+      const m = JSON.parse(raw);
+      // The visage looks for ovos-gui with mycroft.gui.connected and shows
+      // "GUI offline" until one answers (#124). GUI pages don't come over
+      // HiveMind yet (docs/hivemind.md), so the answer is given here: the
+      // visage opens its GUI socket, which stays empty (gui_message), and the
+      // house isn't asked.
+      if (m.type === "mycroft.gui.connected") {
+        local("mycroft.gui.port", { port: 18181, gui_id: m.data?.gui_id });
+        return null;
+      }
+      return client?.emit(m.type, m.data, m.context);
+    },
     gui_message: () => null,
     gui_sync: () => null,
     sound_bytes: () => null,

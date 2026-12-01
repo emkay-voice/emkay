@@ -433,6 +433,30 @@ def language() -> str:
     return Configuration().get("lang", "en-US")
 
 
+def speak(text: str, listen: bool = False, tag: str = "") -> str:
+    """Emkay says something of its own, in its own voice – Emkay Blocks
+    explaining the blocks as it puts them down (emkay-voice/blocks#12).
+    The page hears when it's done from the bus (recognizer_loop:audio_output_end).
+    listen: and then it listens for an answer, as after a skill's question.
+    tag: comes back in the context of its audio_output_start/_end, so the page
+    knows which of the sentences it sent is playing – and can send the next
+    while this one plays, so Emkay makes it meanwhile (blocks#12)."""
+    from . import boot
+    from .browser import hand_over
+    hand_over(lambda: boot.emit("speak", {"utterance": text, "lang": language(),
+                                          "expect_response": bool(listen)},
+                                {"emkay_dev_tag": tag} if tag else None))
+    return "ok"
+
+
+def capture(on: bool) -> str:
+    """While on, what is said (or typed) goes to the page as emkay.dev.heard
+    instead of to the skills – Emkay Blocks' "make it by talking" (blocks#12)."""
+    from . import boot
+    boot.dev_capture = bool(on)
+    return "ok"
+
+
 def skills() -> str:
     """Every skill id Emkay runs (installed and dev), for the test judge."""
     manager = _manager()
@@ -506,6 +530,10 @@ async def test(row_json: str, timeout: float = 20.0) -> str:
     base = SessionManager.get_default_session().serialize()
     base["session_id"] = "emkay-dev-" + uuid.uuid4().hex[:8]
     base["lang"] = lang
+    # a fresh start: no skill is active or waiting for an answer, so the
+    # sentence is routed the way a newcomer's first sentence is
+    base["active_skills"] = []
+    base["utterance_states"] = {}
     sess = Session.deserialize(base)
     sid = sess.session_id
 

@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 16
+DEFAULTS_VERSION = 17
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -137,11 +137,37 @@ EMKAY_LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><re
               'cx="346" cy="210" r="56" stroke="#555"/><path d="M290 210a56 56 0 0 1 112 0" stroke="#fff"/>'
               '<path d="M186 352q70 50 140 0" stroke="#fff"/></g></svg>')
 LOGO_PATH = os.path.expanduser("~/.local/share/emkay-mobile/logo.svg")
-DISTRIBUTION = {"webui": {
-    "branding": {"name": "Emkay", "logo": LOGO_PATH, "colors_dark": EMKAY_COLORS},
-    "theme": "dark",
-    "setup": {"steps": ["token", "language", "voice", "speak", "tryit"]},
-}}
+#: Emkay's recommendations for the control panel (webui.recommends): OVOS'
+#: own per language, made for a browser at every start (_recommendations)
+RECOMMENDS_PATH = os.path.expanduser("~/.local/share/emkay-mobile/recommends")
+#: the Emkay store (emkay-voice/emkay-store): the skills and plugins tried in
+#: Emkay, for the control panel's "Find more" (webui.stores)
+STORE = {"name": "Emkay", "url": "https://store.emkay.ai/data/skills.json"}
+DISTRIBUTION = {
+    # ovos-media-provider-local looks in ~/Music, which in a browser is empty:
+    # Emkay's own (emkay_local_media) plays the folder the page was given
+    "media_providers": {"local": {"enabled": False}},
+    "webui": {
+        "branding": {"name": "Emkay", "logo": LOGO_PATH, "colors_dark": EMKAY_COLORS},
+        "theme": "dark",
+        "setup": {"steps": ["token", "language", "voice", "speak", "tryit"]},
+        "stores": [STORE],
+        "recommends": RECOMMENDS_PATH,
+        # no ovos-media in a browser: OCP plays through ovos-audio (the page)
+        "absent_services": ["media"],
+        # the device controls come from the browser PHAL plugin ("provides" in
+        # its controlpanel.json); none of the companions (Wi-Fi, ggwave) can be
+        # installed in a browser, so none is offered
+        "companions": [],
+        "pages": {
+            # Emkay's own pages: local media (emkay_local_media)
+            "packages": ["emkay-local-media"],
+            # ovos-media-provider-local's own page (its folders, ~/Music) has
+            # no use here: Emkay's Local media page chooses the folder (#108)
+            "disabled": ["media-local"],
+        },
+    },
+}
 
 #: The user layer of mycroft.conf, as on a device (~/.config/mycroft).
 CONF_PATH = os.path.expanduser("~/.config/mycroft/mycroft.conf")
@@ -402,6 +428,10 @@ def _browser_defaults(done: int) -> dict:
          good manners goes first in it (GOOD_MANNERS), and the
          room is listened to for overheard swearing and its noise level
          (AUDIO_TRANSFORMERS: overheard-manners and auto volume, on)
+     17. a device with little memory hears with the light STT model where
+         its language has one (LOCAL_STT's `light`; Danish: Alvenir's 95 MB
+         instead of Røst's 320 MB, which closed the page on a 4 GB tablet):
+         where the browser reports less than 8 GB, or nothing (_small_device)
     The m2v model folders and the unused pipeline plugins are written on
     every boot, since they follow whatever the site shipped and the
     pipeline the user chose.
@@ -509,6 +539,10 @@ def _browser_defaults(done: int) -> dict:
                    out.setdefault("audio_transformers", {})):
             for name in AUDIO_TRANSFORMERS:
                 tx.setdefault(name, {})
+    if done < 17 and _small_device():
+        if Configuration().get("stt", {}).get("module") == LOCAL_STT and \
+                "light" not in (read_user_config().get("stt", {}).get(LOCAL_STT) or {}):
+            out.setdefault("stt", {}).setdefault(LOCAL_STT, {})["light"] = True
     user = read_user_config()
     # defaults v3 turned padaos off (a ~30 s regex compile after boot); without
     # it padatious matched "what time is it" to the timer skill. v4 takes
@@ -616,6 +650,37 @@ def _phone_language():
     elif not pick and "lang" in layer:
         del layer["lang"]
         layer.store()
+
+
+def _small_device() -> bool:
+    """Whether the device is too small for a big STT model (defaults v17).
+
+    The browser's navigator.deviceMemory (EMKAY_DEVICE_MEMORY, worker.js):
+    Chrome rounds it down to a power of two, so a 6 GB phone says 4; under
+    8 is small. Safari and Firefox say nothing: small
+    too, since Safari gives a tab even less than Chrome does."""
+    try:
+        return float(os.environ.get("EMKAY_DEVICE_MEMORY") or 0) < 8
+    except ValueError:
+        return True
+
+
+def _light_after_crash() -> bool:
+    """The last start ended with the page closed by the browser before the
+    ears opened (app.js, opening): too little memory for the STT model.
+    The light model is turned on, also over the user's own choice, or the
+    page would close again at every start; the page says so, and the
+    control panel can turn it off again. True when it was turned on now."""
+    if not os.environ.get("EMKAY_LAST_START_CRASHED"):
+        return False
+    from ovos_config import Configuration
+    stt = Configuration().get("stt", {})
+    if stt.get("module") != LOCAL_STT or (stt.get(LOCAL_STT) or {}).get("light"):
+        return False
+    write_user_config({"stt": {LOCAL_STT: {"light": True}}})
+    Configuration.reload()
+    print("[emkay] the last start closed the page before the ears opened: light STT model")
+    return True
 
 
 def _phone_timezone():
@@ -734,8 +799,58 @@ def _browser_installer():
     SkillsStore.UV = None   # the command line it builds is then plain pip's
 
 
+def _recommendations(root: str = RECOMMENDS_PATH) -> None:
+    """Emkay's recommendations, from OVOS' own (ovos-config's registry), for
+    every language OVOS has: its base settings (units, formats) without the
+    wake words a browser has no listener for; on the device, Whisper and
+    Piper in the browser where they have the language; the servers as the
+    online choice. Written at every start, so they follow OVOS and the
+    plugins, and kept nowhere else."""
+    import shutil
+    from pathlib import Path
+    try:
+        from ovos_webui.recommends import registry_root
+        from ovos_stt_plugin_whisper_browser import LANGUAGES as WHISPER
+        from ovos_tts_plugin_piper_browser import voice_for
+    except ImportError as e:
+        print(f"[emkay] no recommendations: {e!r}")
+        return
+    ovos = registry_root()
+    if ovos is None:
+        return
+    out = Path(root)
+    shutil.rmtree(out, ignore_errors=True)
+
+    def write(profile, lang, data):
+        (out / profile).mkdir(parents=True, exist_ok=True)
+        (out / profile / f"{lang}.conf").write_text(json.dumps(data, indent=1), encoding="utf-8")
+
+    for f in sorted((ovos / "base").glob("*.conf")):
+        lang = f.stem
+        try:
+            base = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        base.pop("hotwords", None)                  # no wake word listener here
+        listener = {k: v for k, v in (base.pop("listener", None) or {}).items()
+                    if not k.endswith("_word")}
+        if listener:
+            base["listener"] = listener
+        write("base", lang, base)
+        for profile in ("online_stt", "online_male", "online_female"):
+            src = ovos / profile / f"{lang}.conf"
+            if src.exists():
+                write(profile, lang, json.loads(src.read_text(encoding="utf-8")))
+        if lang.split("-")[0].lower() in WHISPER:
+            write("offline_stt", lang, {"stt": {"module": LOCAL_STT}})
+        if voice_for(lang):
+            write("offline_male", lang, {"tts": {"module": LOCAL_TTS}})
+
+
 def _distribution_layer() -> None:
-    """Write Emkay's system layer (DISTRIBUTION) and the logo it names."""
+    """Write Emkay's system layer (DISTRIBUTION), the logo it names and its
+    recommendations."""
+    _recommendations()
     from ovos_config.locations import SYSTEM_CONFIG
     try:
         os.makedirs(os.path.dirname(LOGO_PATH), exist_ok=True)
@@ -775,6 +890,7 @@ def start(on_message=None, user_config=None) -> dict:
     Configuration.reload()
     write_user_config(_browser_defaults(done))
     Configuration.reload()
+    light_after_crash = _light_after_crash()
     # the default session keeps its own copy of the configuration from when
     # it was made (location and time zone, but also the intent pipeline and
     # its blacklist), and it was made before the steps above: make it again
@@ -821,6 +937,7 @@ def start(on_message=None, user_config=None) -> dict:
             "hotword": Configuration().get("hotwords", {}).get(
                 Configuration().get("listener", {}).get("wake_word") or "", {}),
             "stt_module": Configuration().get("stt", {}).get("module"),
+            "light_after_crash": light_after_crash,   # app.js says so
             # where it hears and speaks, for the privacy chip (web/privacy.js)
             "speech_route": privacy.route(),
             # how the page listens, from OVOS' own listener settings
@@ -835,6 +952,12 @@ def start(on_message=None, user_config=None) -> dict:
             "skipped_threads": list(browser.STARTED)}
 
 
+# Emkay Dev: while a page listens for itself (dev.capture, Emkay Blocks'
+# "make it by talking", emkay-voice/blocks#12) what is said goes to the page
+# as emkay.dev.heard – not to the skills.
+dev_capture = False
+
+
 def utterance(text: str, lang: str = None, session=None, context: dict = None):
     """Put what the user said on the bus, the way ovos-dinkum-listener does
     (`context`: what the audio transformers found, as dinkum's stt_context)."""
@@ -842,6 +965,9 @@ def utterance(text: str, lang: str = None, session=None, context: dict = None):
     from ovos_bus_client.session import SessionManager
     from ovos_config import Configuration
     lang = lang or Configuration().get("lang", "en-US")
+    if dev_capture:
+        _bus.emit(Message("emkay.dev.heard", {"utterance": text, "lang": lang}))
+        return
     sess = session or SessionManager.get_default_session()
     _bus.emit(Message("recognizer_loop:utterance",
                       {"utterances": [text], "lang": lang},

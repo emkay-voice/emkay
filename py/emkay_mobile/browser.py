@@ -57,14 +57,18 @@ SKIPPED_WAITS = []
 SLOW_WORK = []
 SLOW = 0.5
 
+#: Seconds Python stood still at a breakpoint (Emkay Code's debugger,
+#: debugger.py): not counted as slow work.
+PAUSED = 0.0
+
 
 def _timed(name, fn):
     """Run fn(); note it in SLOW_WORK (and the dev log) when it took SLOW s or more."""
-    t0 = time.monotonic()
+    t0, p0 = time.monotonic(), PAUSED
     try:
         return fn()
     finally:
-        took = time.monotonic() - t0
+        took = time.monotonic() - t0 - (PAUSED - p0)
         if took >= SLOW:
             SLOW_WORK.append((round(took, 2), name))
             try:

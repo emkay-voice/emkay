@@ -40,32 +40,59 @@
   </div>
   <form id="type" class="type" hidden><input id="type-text" data-i18n-placeholder="type" autocomplete="off"></form>
   <button id="keyboard" class="keyboard" data-i18n-aria="keyboard" hidden>⌨</button>
-  <button id="menu-button" class="menu-button" data-i18n-aria="menu" hidden>⚙</button>
-  <!-- where Emkay hears, speaks and thinks; a tap opens ⚙ at its three lines (privacy.js) -->
-  <button id="privacy-chip" class="privacy-chip" hidden></button>
+  <!-- The three corners (#149), one job each, all alike: faint at rest,
+       opening up with a short word when something happens, and a tap opens
+       what the icon is about. Left: what just happened. Right: where Emkay
+       hears, speaks and thinks – and ⚙, Emkay's settings. -->
+  <!-- what Emkay heard last, and how it went (happened.js) -->
+  <button id="happened" class="corner happened" hidden></button>
+  <button id="menu-button" class="corner menu-button" data-i18n-aria="menu" hidden>⚙</button>
+  <!-- where Emkay hears, speaks and thinks; "local only" is its green shield (privacy.js) -->
+  <button id="privacy-chip" class="corner privacy-chip" hidden></button>
+  <!-- passing messages, one place under the corners: a model download, the
+       device's speech not ready yet (app.js modelStatus, speechWait) -->
+  <div id="notices" class="notices">
+    <div id="model-status" class="model-status" role="status" aria-live="polite" hidden>
+      <div id="model-status-text"></div>
+      <div class="model-bar" id="model-bar" hidden><div></div></div>
+      <div id="model-status-interim" class="model-interim" hidden></div>
+    </div>
+    <div id="speech-wait" class="speech-wait" role="status" aria-live="polite" hidden>
+      <p id="speech-wait-text"></p>
+      <div class="speech-wait-actions">
+        <button id="speech-wait-browser" class="secondary" data-i18n="wait.browser.use" hidden></button>
+        <button id="speech-wait-servers" class="secondary" data-i18n="wait.servers"></button>
+        <button id="speech-wait-close" class="link" data-i18n="wait.later"></button>
+      </div>
+    </div>
+  </div>
 
-  <!-- the ⚙ menu, one level: where Emkay hears, speaks and thinks, then
-       what belongs to this device (the brain, Guardian), the store, the
-       control panel for everything about the assistant, and about.
-       What opens over the face returns here when it closes (app.js
-       openFromMenu). Each entry: an Emkay-style icon
-       (build/icons/make_icons.py), a name and a line on what it is. -->
+  <!-- ⚙: Emkay's settings – the device itself, and the way on. What opens
+       over the face returns here when it closes (app.js openFromMenu).
+       Each entry: an Emkay-style icon (tools/make_icons.py), a name and a
+       line on what it is. -->
   <div id="menu" class="menu" hidden>
     <div class="menu-card">
-      <h2>Emkay</h2>
-      <!-- privacy: where Emkay hears, speaks and thinks (privacy.js) -->
-      <section id="privacy" class="privacy" aria-labelledby="privacy-title">
-        <p id="privacy-title" class="privacy-title" data-i18n="privacy.title"></p>
-        <div id="privacy-rows" class="privacy-rows"></div>
+      <h2 class="card-title" data-i18n="menu.title"></h2>
+      <!-- locked with the control panel's code (lock.js, #151) -->
+      <p id="menu-lock" class="lock-bar" hidden><span data-i18n="lock.locked"></span>
+        <button id="menu-lock-open" class="link" data-i18n="lock.unlock"></button></p>
+      <!-- microphone and speaker (sound.js, #128) -->
+      <section id="sound" class="menu-section" hidden>
+        <p class="menu-section-title with-icon"><img src="menu/sound.svg" alt=""><span data-i18n="sound.title"></span></p>
+        <label class="sound-row"><span data-i18n="sound.mic"></span><select id="sound-mic"></select></label>
+        <label id="sound-speaker-row" class="sound-row"><span data-i18n="sound.speaker"></span><select id="sound-speaker"></select></label>
+        <p id="sound-note" class="small" hidden></p>
       </section>
-      <button id="menu-brain" class="menu-item">
-        <img src="menu/brain.svg" alt="">
-        <span><b data-i18n="menu.brain"></b><small id="menu-brain-hint"></small></span>
-      </button>
-      <button id="menu-network" class="menu-item">
-        <img src="menu/guardian.svg" alt="">
-        <span><b data-i18n="menu.network"></b><small data-i18n="menu.network.hint"></small></span>
-      </button>
+      <!-- the screen: full screen, keep it on, install as an app -->
+      <section id="screen-settings" class="menu-section">
+        <p class="menu-section-title with-icon"><img src="menu/kiosk.svg" alt=""><span data-i18n="screen.title"></span></p>
+        <div class="screen-row">
+          <button id="screen-full" class="secondary" data-i18n="menu.kiosk"></button>
+          <button id="screen-awake" class="secondary"></button>
+          <button id="screen-install" class="secondary" data-i18n="menu.install" hidden></button>
+        </div>
+      </section>
       <a id="menu-store" class="menu-item" href="https://store.emkay.ai/" target="_blank" rel="noopener">
         <img src="menu/store.svg" alt="">
         <span><b data-i18n="menu.store"></b><small data-i18n="menu.store.hint"></small></span>
@@ -74,18 +101,36 @@
         <img src="menu/panel.svg" alt="">
         <span><b data-i18n="menu.panel"></b><small data-i18n="menu.panel.hint"></small></span>
       </button>
-      <!-- a satellite has no panel of its own to go full screen from (the
-           house's panel can't reach this screen), so it keeps the entry -->
-      <button id="menu-kiosk" class="menu-item" hidden>
-        <img src="menu/kiosk.svg" alt="">
-        <span><b data-i18n="menu.kiosk"></b><small data-i18n="menu.kiosk.hint"></small></span>
-      </button>
       <button id="menu-about" class="menu-item">
         <img src="icon.svg" alt="">
         <span><b data-i18n="menu.about"></b><small data-i18n="menu.about.hint"></small></span>
       </button>
       <p id="storage-state" class="small"></p>
       <button id="menu-close" class="secondary" data-i18n="close"></button>
+    </div>
+  </div>
+
+  <!-- the listening icon: where Emkay hears, speaks and thinks, and what
+       left this device (privacy.js). Each line opens where it is changed. -->
+  <div id="where" class="menu" hidden>
+    <div class="menu-card">
+      <h2 class="card-title" data-i18n="privacy.title"></h2>
+      <!-- locked: what is chosen shows; going offline and online never needs the code -->
+      <p id="where-lock" class="lock-bar" hidden><span data-i18n="lock.locked"></span>
+        <button id="where-lock-open" class="link" data-i18n="lock.unlock"></button></p>
+      <section id="privacy" class="privacy">
+        <div id="privacy-rows" class="privacy-rows"></div>
+      </section>
+      <!-- local only: the same as "go offline" by voice (ovos-skill-guardian) -->
+      <button id="local-only" class="local-only" role="switch">
+        <span><b data-i18n="local.title"></b><small id="local-only-hint"></small></span>
+        <span class="switch" aria-hidden="true"></span>
+      </button>
+      <button id="menu-network" class="menu-item">
+        <img src="menu/guardian.svg" alt="">
+        <span><b data-i18n="menu.network"></b><small data-i18n="menu.network.hint"></small></span>
+      </button>
+      <button id="where-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 
@@ -98,6 +143,14 @@
       <small id="install-tip-text" data-i18n="menu.install.hint"></small></span>
     <button id="install-tip-yes" data-i18n="menu.install"></button>
     <button id="install-tip-no" class="link" data-i18n="close"></button>
+  </div>
+  <!-- your own music: the browser asks again for the kept folder (web/localmedia.js) -->
+  <div id="music-tip" class="install-tip" role="dialog" aria-labelledby="music-tip-title" hidden>
+    <img src="menu/music.svg" alt="">
+    <span><b id="music-tip-title" data-i18n="music.allow"></b>
+      <small data-i18n="music.allow.hint"></small></span>
+    <button id="music-tip-yes" data-i18n="music.allow.yes"></button>
+    <button id="music-tip-no" class="link" data-i18n="close"></button>
   </div>
 
   <!-- about: who made it, and what it stands on -->
@@ -125,6 +178,8 @@
           <img src="menu/github.svg" alt="">
           <span><b data-i18n="menu.github"></b><small data-i18n="menu.github.hint"></small></span>
         </button>
+        <!-- the log on the screen (screenlog.js), for a device without a console -->
+        <button id="menu-log" class="link small" data-i18n="menu.log"></button>
       </div>
       <p class="small"><a id="about-release" target="_blank" rel="noopener"></a> ·
         <span id="about-version"></span> ·
@@ -134,46 +189,15 @@
     </div>
   </div>
 
-  <!-- "local only": nothing leaves the phone (ovos-phal-plugin-browser local_only.py, ovos-skill-guardian) -->
-  <div id="offline-shield" class="offline-shield" role="status" hidden>
-    <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L54 13 V30 Q54 49 32 58 Q10 49 10 30 V13 Z"
-      fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M22 32 l7 7 l13 -14" fill="none" stroke="currentColor" stroke-width="5"
-      stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span data-i18n="offline.shield"></span>
-  </div>
-  <!-- a speech model or wake word being fetched after a settings change,
-       and what speaks or listens meanwhile (app.js modelStatus) -->
-  <div id="model-status" class="model-status" role="status" aria-live="polite" hidden>
-    <div id="model-status-text"></div>
-    <div class="model-bar" id="model-bar" hidden><div></div></div>
-    <div id="model-status-interim" class="model-interim" hidden></div>
-  </div>
-
-  <!-- the device's speech isn't ready yet and nothing stands in (speech.py,
-       emkay.speech.waiting): say so, and offer OpenVoiceOS' servers for now (app.js speechWait) -->
-  <div id="speech-wait" class="speech-wait" role="status" aria-live="polite" hidden>
-    <p id="speech-wait-text"></p>
-    <div class="speech-wait-actions">
-      <button id="speech-wait-servers" class="secondary" data-i18n="wait.servers"></button>
-      <button id="speech-wait-close" class="link" data-i18n="wait.later"></button>
-    </div>
-  </div>
-
+  <!-- a newer Emkay is out (app.js, #17): restart to use it -->
+  <button id="update" class="restart-lang update" hidden data-i18n="update.ready"></button>
   <!-- a tap the browser needs for what was asked by voice (ovos-skill-kiosk) -->
   <button id="tap-action" class="tap-action" hidden></button>
 
   <!-- the network log: what Emkay contacted, by day and service (netlog.js) -->
   <div id="network" class="menu" hidden>
     <div class="menu-card network-card">
-      <h2 class="with-icon"><img src="menu/guardian.svg" alt=""><span data-i18n="network.title"></span></h2>
-      <!-- local only (#23), the same switch as "go offline" by voice -->
-      <button id="guardian-offline" class="guardian-offline"></button>
-      <!-- what's happening, live (activity.js) -->
-      <button id="menu-activity" class="menu-item guardian-activity">
-        <img src="menu/activity.svg" alt="">
-        <span><b data-i18n="menu.activity"></b><small data-i18n="menu.activity.hint"></small></span>
-      </button>
+      <h2 class="with-icon"><img src="menu/guardian.svg" alt=""><span data-i18n="menu.network"></span></h2>
       <p class="small" data-i18n="network.intro"></p>
       <p id="network-summary" class="network-summary"></p>
       <div id="network-list" class="network-list"></div>
@@ -186,14 +210,14 @@
     </div>
   </div>
 
-  <!-- What's happening? (activity.js, #50): heard, understood, answered,
-       and what left this device, live -->
+  <!-- What happened? (activity.js, #50, #149): one card per question – what
+       was heard, who answered, what was said, what left this device – live -->
   <div id="activity" class="menu" hidden>
     <div class="menu-card activity-card">
       <h2 class="with-icon"><img src="menu/activity.svg" alt=""><span data-i18n="act.title"></span></h2>
       <p class="small" data-i18n="act.intro"></p>
-      <div id="activity-setup" class="activity-setup"></div>
       <div id="activity-list" class="activity-list" aria-live="polite"></div>
+      <details class="activity-more"><summary data-i18n="act.setup"></summary><div id="activity-setup" class="activity-setup"></div></details>
       <button id="activity-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>

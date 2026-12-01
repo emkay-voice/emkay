@@ -21,7 +21,7 @@ import time
 # Emkay's own modules first: importing boot runs browser.install(), which
 # puts the stand-ins for native packages (shims/: pexpect, psutil, ...) on
 # the path; ovos-utils' security module imports pexpect
-from . import boot, browser, gui, listener, netlog, panel, privacy, speech
+from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, speech
 
 import ovos_phal_plugin_browser as phal   # the browser tab as the device
 
@@ -81,6 +81,8 @@ def start(js_post, user_config=None) -> str:
     listener.start(bus, lambda names: _post("bus", json.dumps(
         {"type": "emkay.room", "data": {"names": names}})))
     info["room_listeners"] = []
+    # your own music from a folder on the device (local_media.py, web/localmedia.js)
+    local_media.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     _start_audio_service(bus)
     boot.report("boot.services", 0.6)
     # the phone's "hardware", also kiosk and local only (#23): the skills
@@ -226,12 +228,67 @@ def activity_setup() -> str:
                        "lang": cfg.get("lang")})
 
 
+#: where Emkay can listen and speak, by Emkay's own menus (#151): the plugin
+#: for each place; one that isn't installed isn't offered
+SPEECH_PLACES = {
+    "stt": {"device": "ovos-stt-plugin-whisper-browser", "browser": "ovos-stt-plugin-browser",
+            "servers": "ovos-stt-plugin-server"},
+    "tts": {"device": "ovos-tts-plugin-piper-browser", "browser": "ovos-tts-plugin-browser",
+            "servers": "ovos-tts-plugin-server"},
+}
+
+
+def speech_options() -> str:
+    """Where Emkay listens and speaks now, and where it can (JSON), for
+    "Where should Emkay listen?" and "… speak?" (web/speech-choice.js):
+    {"stt": {"now": module, "places": {place: module}}, "tts": …}."""
+    from ovos_config import Configuration
+    from ovos_plugin_manager.stt import find_stt_plugins
+    from ovos_plugin_manager.tts import find_tts_plugins
+    have = {"stt": set(find_stt_plugins()), "tts": set(find_tts_plugins())}
+    cfg = Configuration()
+    return json.dumps({what: {"now": cfg.get(what, {}).get("module"),
+                              "places": {p: m for p, m in places.items() if m in have[what]}}
+                       for what, places in SPEECH_PLACES.items()})
+
+
+def set_speech(what: str, module: str) -> bool:
+    """Listen ("stt") or speak ("tts") with `module`, one of SPEECH_PLACES:
+    written to the user's mycroft.conf as the control panel does, and
+    announced the way it is (configuration.updated), so speech reloads and
+    the listening icon follows (_settings_changed, _post_lang)."""
+    if module not in SPEECH_PLACES.get(what, {}).values():
+        return False
+    from ovos_bus_client.message import Message
+    boot.write_user_config({what: {"module": module}})
+    boot.bus().emit(Message("configuration.updated"))
+    return True
+
+
+def _access_token() -> str:
+    from ovos_config import Configuration
+    return (Configuration().get("webui") or {}).get("access_token") or ""
+
+
+def lock_state() -> bool:
+    """Emkay's own settings are locked when the control panel has an access
+    token (#151): one code for both. Going offline and online never is."""
+    return bool(_access_token())
+
+
+def unlock(code: str) -> bool:
+    """Is `code` the control panel's access token? (compared in constant time)"""
+    import secrets
+    token = _access_token()
+    return bool(token and code) and secrets.compare_digest(str(code), token)
+
+
 def _local_file(uri):
     """The bytes of a file:// track (a skill's own audio, e.g. a song
     ovos-skill-karaoke made): it lives in Pyodide's file system, which the
     page's <audio> can't open, so the page gets the bytes (web/media.js)."""
-    if not (uri or "").startswith("file://"):
-        return None
+    if not (uri or "").startswith("file://") or uri.startswith("file:///emkay-local/"):
+        return None     # (your own music the page plays from its folder: local_media.py)
     from urllib.parse import unquote
     path = unquote(uri[len("file://"):])
     try:
@@ -421,6 +478,32 @@ def record_begin():
     boot.emit("recognizer_loop:record_begin")
 
 
+def _bytes(b):
+    return b.to_bytes() if hasattr(b, "to_bytes") else bytes(b)
+
+
+def local_media_listing(folder: str, entries: str, keep=True) -> str:
+    """The page's music folder (JSON list of its audio files): what to read
+    of the new and changed ones, for their tags (local_media.py)."""
+    return local_media.listing(str(folder), str(entries), bool(keep))
+
+
+def local_media_tags(path: str, head, tail):
+    local_media.tags(str(path), _bytes(head), _bytes(tail))
+
+
+def local_media_done(keep=True):
+    local_media.done(bool(keep))
+
+
+def local_media_page(state: str):
+    local_media.page_state(str(state))
+
+
+def local_media_forget():
+    local_media.forget()
+
+
 def room_audio(pcm16):
     """Room audio while the page waits for the wake word, for the audio
     transformers (listener.room, dinkum's feed_audio): 16 kHz 16-bit mono."""
@@ -470,6 +553,16 @@ def dev_lang() -> str:
     return dev.language()
 
 
+def dev_speak(text: str, listen: bool = False, tag: str = "") -> str:
+    from . import dev
+    return dev.speak(text, listen, tag)
+
+
+def dev_capture(on: bool) -> str:
+    from . import dev
+    return dev.capture(on)
+
+
 def dev_skills() -> str:
     from . import dev
     return dev.skills()
@@ -478,6 +571,18 @@ def dev_skills() -> str:
 async def dev_test(row_json: str) -> str:
     from . import dev
     return await dev.test(row_json)
+
+
+def dev_debug(request_json: str) -> str:
+    """Emkay Code's debugger: breakpoints, steps, variables (debugger.py)."""
+    from . import debugger
+    return debugger.ask(request_json)
+
+
+def dev_code(request_json: str) -> str:
+    """What the editor asks about a skill's Python, answered by Jedi (code_help.py)."""
+    from . import code_help
+    return code_help.ask(request_json)
 
 
 async def dev_translate(lang: str, files_json: str) -> str:

@@ -14,6 +14,10 @@
 
 import { matchLang } from "./langs.js";
 import * as netlog from "./netlog.js";
+import { capture } from "./screenlog.js";
+
+// its warnings and errors, for the page's log (?log, screenlog.js)
+capture((line) => self.postMessage({ kind: "log", line }), "ovos");
 
 // every request this worker makes goes into the network log (netlog.js),
 // which also keeps "local only" (ovos-phal-plugin-browser switches it through emkayNet)
@@ -31,13 +35,16 @@ globalThis.emkayJSPI = JSPI;
 // A speech model's download (whisper.js, piper.js), for the page's status
 // line (app.js modelStatus): what ("stt", "tts"), its name, progress 0..1 and
 // state ("loading" = fetched, "reading" = from the phone's cache, "ready", "error"). Progress is sent at most every 300 ms.
+// An "error" may say why (detail): the page shows it.
 const lastProgress = new Map();
-globalThis.emkayModelProgress = (what, name, progress, state = "loading") => {
+const opening = new Map();      // what:name -> [what, name] while it loads (speechWorker.onerror)
+globalThis.emkayModelProgress = (what, name, progress, state = "loading", detail = "") => {
   const key = `${what}:${name}`, now = Date.now();
   const busy = state === "loading" || state === "reading";   // fetched, or read from the phone
+  if (busy) opening.set(key, [what, name]); else opening.delete(key);
   if (busy && progress > 0 && now - (lastProgress.get(key) || 0) < 300) return;
   lastProgress.set(key, now);
-  self.postMessage({ kind: "model", payload: { what, name, progress, state } });
+  self.postMessage({ kind: "model", payload: { what, name, progress, state, detail: String(detail || "") } });
 };
 
 // The speech models (piper.js, whisper.js, mt.js) run in a worker of their
@@ -52,6 +59,7 @@ function speech() {
   speechWorker = new Worker(new URL("./speech-worker.js", import.meta.url), { type: "module" });
   speechWorker.onmessage = ({ data }) => {
     if (data.kind === "model") return globalThis.emkayModelProgress(...data.args);
+    if (data.kind === "log") return self.postMessage(data);   // to the page's log (screenlog.js)
     if (data.kind === "net") return netlog.add(data.entry);
     const call = speechCalls.get(data.id);
     if (!call) return;
@@ -63,9 +71,12 @@ function speech() {
     } else call.resolve(data.result);
   };
   speechWorker.onerror = (e) => {
-    console.error("[emkay] speech worker", e.message ?? e);
-    for (const call of speechCalls.values()) call.reject(new Error("the speech worker stopped"));
+    const why = `the speech worker stopped${e.message ? `: ${e.message}` : " (out of memory?)"}`;
+    console.error("[emkay]", why);
+    for (const call of speechCalls.values()) call.reject(new Error(why));
     speechCalls.clear();
+    // a model it was opening will not be ready: the page says so, and why
+    for (const [what, name] of [...opening.values()]) globalThis.emkayModelProgress(what, name, 0, "error", why);
     speechWorker = null;                 // the next call starts a new one
   };
   speechWorker.postMessage({ kind: "local-only", on: netlog.isLocalOnly() });
@@ -124,6 +135,7 @@ globalThis.emkayMT = {
 
 let py = null;    // the Pyodide instance
 let main = null;  // the Python module emkay_mobile.worker_main
+let jediLoaded = false;   // Jedi, for Emkay Code's questions (dev_code): fetched the first time
 const build = fetch("build.json", { cache: "no-cache" }).then((r) => r.json());
 
 /** Tell the page how the boot is going (shown on the start screen). */
@@ -177,9 +189,11 @@ function syncfs(populate) {
  * intents for: its `lang` and `secondary_langs` as ovos-config merges them
  * (the user layer mycroft.conf over the assistant layer runtime.conf),
  * else the phone's language as boot._phone_language picks it, else en-US.
+ * `want` – the language a page driving a dev Emkay asked for (?dev&lang=,
+ * #135) – comes before all of them, as boot writes it into the user layer.
  * Read from the files before Python runs, so only these are downloaded.
  */
-function bootLanguages(siteLangs) {
+function bootLanguages(siteLangs, want = null) {
   const read = (name) => {
     try { return JSON.parse(py.FS.readFile(`/home/pyodide/.config/mycroft/${name}`, { encoding: "utf8" })); }
     catch { return {}; }
@@ -188,7 +202,7 @@ function bootLanguages(siteLangs) {
   const assistant = read("runtime.conf");
   const phone = (self.navigator.languages || [self.navigator.language])
     .map((l) => matchLang(l, siteLangs)).find(Boolean);
-  const lang = matchLang(user.lang ?? assistant.lang, siteLangs) ?? phone
+  const lang = want ?? matchLang(user.lang ?? assistant.lang, siteLangs) ?? phone
     ?? matchLang("en-US", siteLangs) ?? siteLangs[0];
   const extra = (user.secondary_langs ?? assistant.secondary_langs ?? [])
     .map((l) => matchLang(l, siteLangs)).filter(Boolean);
@@ -200,7 +214,7 @@ function bootLanguages(siteLangs) {
  * m2v models of the languages OVOS boots in are fetched (bootLanguages);
  * downloads already on this device (same hash) are skipped.
  */
-async function boot({ userConfig }) {
+async function boot({ userConfig, crashed = false, dev = false }) {
   const b = await build;
   status("boot.python");
   const index = new URL(b.pyodide_index, self.location).href;  // served with the site
@@ -208,11 +222,16 @@ async function boot({ userConfig }) {
   py = await loadPyodide({ indexURL: index });
 
   // ~/.config (mycroft.conf, skill settings) and ~/.local (intent cache,
-  // models, skill data) live in IndexedDB, like the disk of a device.
+  // models, skill data) live in IndexedDB, like the disk of a device. A dev
+  // Emkay (Blocks, Code) keeps its own: served from the house it runs on the
+  // same address as the Emkay you use there (emkay-voice/blocks#51), and an
+  // IndexedDB is named after where it is mounted.
   const home = "/home/pyodide";
   for (const d of [".config", ".local"]) {
-    py.FS.mkdirTree(`${home}/${d}`);
-    py.FS.mount(py.FS.filesystems.IDBFS, {}, `${home}/${d}`);
+    const disk = dev ? `/home/pyodide-dev/${d}` : `${home}/${d}`;
+    py.FS.mkdirTree(disk);
+    py.FS.mount(py.FS.filesystems.IDBFS, {}, disk);
+    if (dev) { py.FS.mkdirTree(home); py.FS.symlink(disk, `${home}/${d}`); }
   }
   await syncfs(true);
   netlog.attach(py.FS);   // the log's file is in ~/.local
@@ -227,7 +246,12 @@ async function boot({ userConfig }) {
   const stamp = `${home}/.local/share/emkay-mobile/downloads.json`;
   let have = {};
   try { have = JSON.parse(py.FS.readFile(stamp, { encoding: "utf8" })); } catch {}
-  const langs = bootLanguages(Object.keys(b.intent_cache || {}));
+  // a dev Emkay's language from the page (?dev&lang=, #135): one the site
+  // has intents for, else the page's wish is dropped and the usual one is used
+  const siteLangs = Object.keys(b.intent_cache || {});
+  const want = userConfig?.lang ? matchLang(userConfig.lang, siteLangs) : null;
+  if (userConfig?.lang) { if (want) userConfig.lang = want; else delete userConfig.lang; }
+  const langs = bootLanguages(siteLangs, want);
   const bases = new Set(langs.map((l) => l.split("-")[0].toLowerCase()));
   for (const [lang, entry] of Object.entries(b.intent_cache || {})) {
     if (!langs.includes(lang) || have[`intents-${lang}`] === entry.hash) continue;
@@ -264,6 +288,11 @@ importlib.invalidate_caches()
 `);
   // the browser knows its time zone; the timezonefinder stand-in reports it
   py.runPython(`import os; os.environ["EMKAY_TZ"] = ${JSON.stringify(Intl.DateTimeFormat().resolvedOptions().timeZone)}`);
+  // the device's memory as the browser reports it (Chrome rounds it down to
+  // a power of two; Safari and Firefox say nothing), and whether the last start ended
+  // with the page closed (app.js, opening): boot.py picks the light STT model
+  py.runPython(`import os; os.environ["EMKAY_DEVICE_MEMORY"] = ${JSON.stringify(String(self.navigator.deviceMemory ?? ""))}; ` +
+    `os.environ["EMKAY_LAST_START_CRASHED"] = ${JSON.stringify(crashed ? "1" : "")}`);
   // OVOS' default language is the phone's when the site has intents for it
   // (boot._phone_language); these are the phone's languages and the site's
   py.globals.set("PHONE_LANGS", (self.navigator.languages || [self.navigator.language]).join(","));
@@ -311,6 +340,12 @@ const commands = {
   wakeword: ({ name }) => promising(main.wakeword, name),
   heard_text: ({ text }) => promising(main.heard_text, text),
   sound_bytes: ({ uri }) => main.sound_bytes(uri),
+  // your own music (web/localmedia.js, py/emkay_mobile/local_media.py)
+  local_media_listing: ({ folder, entries, keep }) => main.local_media_listing(folder, JSON.stringify(entries), keep),
+  local_media_tags: ({ path, head, tail }) => main.local_media_tags(path, new Uint8Array(head), new Uint8Array(tail)),
+  local_media_done: ({ keep }) => main.local_media_done(keep),
+  local_media_page: ({ state }) => main.local_media_page(JSON.stringify(state)),
+  local_media_forget: () => main.local_media_forget(),
   room_audio: ({ pcm }) => promising(main.room_audio, new Uint8Array(pcm)),
   heard: ({ pcm, rate }) => promising(main.heard, new Uint8Array(pcm), rate),
   recorded: ({ pcm, rate, name }) => promising(main.recorded, new Uint8Array(pcm), rate, name),
@@ -330,6 +365,16 @@ const commands = {
   net_clear: () => netlog.clear(),
   /** How Emkay hears and speaks now, for "What's happening?" (activity.js). */
   activity_setup: () => JSON.parse(main.activity_setup()),
+  /** Where Emkay listens and speaks, now and can (#151, web/speech-choice.js). */
+  speech_options: () => JSON.parse(main.speech_options()),
+  set_speech: ({ what, module }) => {
+    const ok = main.set_speech(what, module);
+    if (ok) syncfs(false);   // kept in mycroft.conf for the next start
+    return ok;
+  },
+  /** The control panel's code locks Emkay's own settings too (#151). */
+  lock_state: () => main.lock_state(),
+  unlock: ({ code }) => main.unlock(String(code ?? "")),
   /** OpenVoiceOS' servers until the device's speech is ready – chosen, this start only (speech.py). */
   servers_meanwhile: ({ remember } = {}) => {
     main.servers_meanwhile(remember || "");
@@ -346,8 +391,22 @@ const commands = {
   dev_unload: ({ skillId, restore }) => promising(main.dev_unload, skillId, restore !== false),
   dev_skills: () => main.dev_skills(),
   dev_lang: () => main.dev_lang(),
+  dev_speak: ({ text, listen, tag }) => promising(main.dev_speak, text, !!listen, tag || ""),
+  dev_capture: ({ on }) => main.dev_capture(!!on),
   dev_test: async ({ row }) => await main.dev_test(JSON.stringify(row)),
   dev_translate: async ({ lang, files }) => await main.dev_translate(lang, JSON.stringify(files)),
+  // Emkay Code's debugger (debugger.py): a plain call – it never waits itself,
+  // it tells a paused skill (waiting with JSPI) to go on
+  dev_debug: ({ request }) => main.dev_debug(JSON.stringify(request)),
+  // the editor's questions about the skill's Python (code_help.py); Jedi is a
+  // lazy package, fetched from the site the first time it is asked
+  dev_code: async ({ request }) => {
+    if (!jediLoaded) {
+      await py.loadPackage(["jedi"], { messageCallback: () => {} });
+      jediLoaded = true;
+    }
+    return main.dev_code(JSON.stringify(request));
+  },
   // skills from GitHub (?install=github:owner/repo, app.js; py/emkay_mobile/github.py)
   gh_installed: () => JSON.parse(main.gh_installed()),
   /** What GitHub says about a repo, for the page to show before installing (in the network log, as all this worker fetches). */
@@ -372,9 +431,7 @@ const commands = {
   },
   /** Run a line of Python and return its value as text (for debugging). */
   python: ({ code }) => String(py.runPython(code)),
-  // the same where the code may wait (JSPI: a model run, pyodide.ffi.run_sync)
-  python_async: async ({ code }) => String(await py.runPythonAsync(code)),
-  /** The same through runPythonAsync: Python that may wait (JSPI, issue #20). */
+  /** The same through runPythonAsync: Python that may wait (JSPI – a model run, pyodide.ffi.run_sync; issue #20). */
   python_async: async ({ code }) => String(await py.runPythonAsync(code)),
 };
 

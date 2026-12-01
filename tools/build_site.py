@@ -8,6 +8,9 @@
                                          unpacked into site-packages by the worker
     intents-<lang>-<hash>.zip            pre-trained padatious cache per language
     build.json                           what to load, for the worker
+    hivemind-js/                         Jarbas' HiveMind-js and the @noble files it
+                                         needs, for the Noise handshake of
+                                         hivemind-core 5 (web/brains/hivemind.js)
 
 Usage:
   python3 tools/build_site.py WHEELHOUSE PLAN.json [INTENT_CACHE_DIR ...]
@@ -50,7 +53,8 @@ def norm(n):
 #: Pyodide packages put on the site but not loaded at boot: loaded the first
 #: time something asks for them (sentencepiece: Emkay Dev's Add language,
 #: py/emkay_mobile/translate.py)
-PYODIDE_LAZY = ["sentencepiece"]
+PYODIDE_LAZY = ["sentencepiece",
+                "jedi"]   # only for Emkay Code's questions in a dev Emkay (code_help.py)
 
 
 def vendor_pyodide(packages, lazy=False):
@@ -139,7 +143,31 @@ def build_bundle(wheelhouse: Path, plan: dict) -> bytes:
                     out.writestr(item.filename, whl.read(item))
         add_tree(out, REPO / "py/emkay_mobile", "emkay_mobile")
         add_shim_distributions(out, plan["shimmed"])
+        for name, top, eps in OWN_DISTRIBUTIONS:
+            add_tree(out, REPO / "py" / top, top)
+            add_own_distribution(out, name, top, eps)
     return buf.getvalue()
+
+
+#: Emkay's own packages that OVOS finds by their distribution: (name, top
+#: level package in py/, entry points). emkay-local-media is a media
+#: provider (OCP) and a control panel page (webui.pages.packages in boot.py)
+OWN_DISTRIBUTIONS = [
+    ("emkay-local-media", "emkay_local_media",
+     "[opm.media.provider]\nemkay-local = emkay_local_media:EmkayLocalMedia\n"),
+]
+
+
+def add_own_distribution(zf, name, top, entry_points):
+    """A .dist-info for one of Emkay's own packages, at the version of the site."""
+    version = (REPO / "VERSION").read_text().strip()
+    info = f"{name.replace('-', '_')}-{version}.dist-info"
+    zf.writestr(f"{info}/METADATA", f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n"
+                f"Summary: part of Emkay (py/{top})\n")
+    zf.writestr(f"{info}/top_level.txt", top + "\n")
+    zf.writestr(f"{info}/entry_points.txt", entry_points)
+    zf.writestr(f"{info}/INSTALLER", "emkay\n")
+    zf.writestr(f"{info}/RECORD", "")
 
 
 def add_shim_distributions(zf, shimmed):
@@ -222,6 +250,22 @@ def add_wake_word(out: Path) -> list:
 PIPER_FILES = ["piper_phonemize.js", "piper_phonemize.wasm", "piper_phonemize.data"]
 
 
+def recovering_queues(js: str) -> str:
+    """transformers.js makes its ONNX sessions one at a time, and runs them
+    one at a time, on a chain of Promises: `IS = IS.then(create)` and
+    `CS = CS.then(run)`. One that fails leaves the chain rejected, and every
+    later one in that worker then fails with the same error without being
+    tried: a model that would not open on WebGPU never got to open on wasm,
+    and one fetched again after a bad copy in the cache failed with the old
+    copy's error (Lenovo Tab M10, "Out of bounds"). Here the chain goes on
+    after a failure; the one that failed still gets its own error."""
+    chain = re.compile(r"\b([A-Za-z_$][\w$]*)=\1\.then\(([A-Za-z_$][\w$]*)\)")
+    js, n = chain.subn(r"\1=\1.catch(()=>{}).then(\2)", js)
+    if n != 2:
+        raise SystemExit(f"transformers.js: {n} session queues found, not 2 (recovering_queues)")
+    return js
+
+
 def add_whisper(out: Path):
     """transformers.js and the onnxruntime-web wasm it was built with into
     whisper/ (web/whisper.js); fetched only when Whisper STT is chosen, the
@@ -239,7 +283,8 @@ def add_whisper(out: Path):
     if have != want:
         raise SystemExit(f"transformers.js wants onnxruntime-web {want}, found {have}")
     (out / "whisper").mkdir()
-    shutil.copy(tjs / "dist/transformers.min.js", out / "whisper/transformers.min.js")
+    (out / "whisper/transformers.min.js").write_text(
+        recovering_queues((tjs / "dist/transformers.min.js").read_text()))
     # jsep: WebGPU (and wasm); asyncify: wasm alone, where there is no GPU
     for name in ("ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm",
                  "ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"):
@@ -256,6 +301,39 @@ def add_piper(out: Path):
     (out / "piper").mkdir()
     for name in PIPER_FILES:
         shutil.copy(src / name, out / "piper" / name)
+
+
+def add_hivemind(out: Path):
+    """HiveMind-js (JarbasHiveMind/HiveMind-js, pinned in package.json) into
+    hivemind-js/, with the @noble files ChaCha20-Poly1305 and argon2id need:
+    the Noise handshake hivemind-core 5 asks for (web/brains/hivemind.js,
+    #120). Plain ES modules, loaded only when a satellite meets such a hub;
+    the @noble files are followed from their imports, so only what is used
+    ships (~170 kB of the packages' ~540 kB)."""
+    hm = REPO / "node_modules/hivemind-js"
+    noble = REPO / "node_modules/@noble"
+    if not hm.exists() or not noble.exists():
+        print("no hivemind-js / @noble (npm install): satellites can't do HiveMind 5", file=sys.stderr)
+        return
+    dest = out / "hivemind-js"
+    dest.mkdir()
+    for name in ("hivemind.js", "hivemind.mjs"):
+        shutil.copy(hm / "static/js" / name, dest / name)
+    shutil.copy(hm / "LICENSE", dest / "LICENSE")
+    seen, todo = set(), [noble / "ciphers/chacha.js", noble / "hashes/argon2.js"]
+    while todo:
+        f = todo.pop().resolve()
+        if f in seen:
+            continue
+        seen.add(f)
+        for rel in re.findall(r"""^\s*(?:import|export)\b[^;]*?\bfrom\s+["'](\.[^"']+)["']""", f.read_text(), re.M):
+            todo.append(f.parent / rel)
+    for f in seen:
+        target = dest / "noble" / f.relative_to(noble.resolve())
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(f, target)
+    for pkg in ("ciphers", "hashes"):
+        shutil.copy(noble / pkg / "LICENSE", dest / "noble" / pkg / "LICENSE")
 
 
 def precise_models(out: Path) -> dict:
@@ -320,6 +398,7 @@ def main():
 
     wake_words = add_wake_word(OUT)
     add_piper(OUT)
+    add_hivemind(OUT)
     add_whisper(OUT)
     precise = precise_models(OUT)
 

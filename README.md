@@ -26,12 +26,14 @@ device gets, on the **alpha** channel, compiled to WebAssembly with
 | Part | What runs |
 |---|---|
 | Core | `ovos-core[plugins]` – SkillManager, IntentService and the pipeline plugins (m2v, padatious, adapt, …) on an in-process bus |
-| Skills | the installer's default skills (ovos-core's essential, internet and audio groups), named one by one so those that cannot work in a browser are not shipped, plus skills that answer without servers (calculator, geography, geometry, NATO alphabet, morse code), short facts from Wikidata (who leads a country, where places are), jokes, reading aloud (Andersen, Grimm and 1001 Nights from Wikisource and their own sites, and your own documents), internet radio and the news, music made on the device (karaoke, the jam band and the MIDI instrument), good manners about swearing and auto volume (both listening to the room on the device), and Emkay's own (about Emkay, Guardian, the skill store, kiosk). The plugins of ovos-core's "plugins" group are named one by one too, without padacioso, the translation plugins (OVOS' translation servers, which a web page may not ask) and persona. Left out because they cannot work in a browser, and installable from the control panel all the same: DuckDuckGo and Wolfram Alpha (servers a web page may not read), speedtest, audio recording, dictation, IP address, diagnostics and boot-finished (they need the device itself); ovos-skill-personal gives way to Emkay's own about-emkay, and hello world (a demo) and the horoscopes (they need translation) are left out. See [`requirements/browser.txt`](requirements/browser.txt) and `boot.py`. |
+| Skills | the installer's default skills (ovos-core's essential, internet and audio groups), named one by one so those that cannot work in a browser are not shipped, plus skills that answer without servers (calculator, geography, geometry, NATO alphabet, morse code), short facts from Wikidata (who leads a country, where places are), jokes, reading aloud (Andersen, Grimm and 1001 Nights from Wikisource and their own sites, and your own documents), internet radio and the news, your own music from a folder on the device (the control panel's Local media page; played where the files are, nothing copied), music made on the device (karaoke, the jam band and the MIDI instrument), good manners about swearing and auto volume (both listening to the room on the device), and Emkay's own (about Emkay, Guardian, the skill store, kiosk). The plugins of ovos-core's "plugins" group are named one by one too, without padacioso, the translation plugins (OVOS' translation servers, which a web page may not ask) and persona. Left out because they cannot work in a browser, and installable from the control panel all the same: DuckDuckGo and Wolfram Alpha (servers a web page may not read), speedtest, audio recording, dictation, IP address, diagnostics and boot-finished (they need the device itself); ovos-skill-personal gives way to Emkay's own about-emkay, and hello world (a demo) and the horoscopes (they need translation) are left out. See [`requirements/browser.txt`](requirements/browser.txt) and `boot.py`. |
 | Speech | on the device: `ovos-stt-plugin-whisper-browser` (Whisper, Røst for Danish) and `ovos-tts-plugin-piper-browser` (Piper), with OpenVoiceOS' public servers (`ovos-stt-plugin-server`, `ovos-tts-plugin-server`) as the fallback while the models download the first time; "Hey Emkay" as the wake word. Emkay's choice as a device (defaults v13, `boot.py`): what is said stays on the device, and the public servers are not used for every sentence. All of it can be changed in the settings. |
 | Screen | `ovos-gui` + `ovos-skill-homescreen`, drawn by ovos-gui-visage (the Mark II face, Flutter web build) |
 | Setup | the stock `ovos-control-panel`, in the ⚙ menu |
-| Network | a log of everything Emkay contacts, by day and service, in the ⚙ menu ([docs/network-log.md](docs/network-log.md)) |
-| Local only | "go offline": speech and voice on the phone, nothing you say leaves it, a shield on the screen ([docs/local-only.md](docs/local-only.md)) |
+| Network | a log of everything Emkay contacts, by day and service, under the listening icon ([docs/network-log.md](docs/network-log.md)) |
+| Where it listens, speaks and thinks | Emkay's own menus under the listening icon: on the device, the browser's own recognition and voices ([ovos-tts-plugin-browser](https://github.com/emkay-voice/ovos-tts-plugin-browser): a voice on the device keeps it there, one on the net shows amber; the browser's recognition runs on the device with `processLocally` where the browser can, and offers to download the language – the browser's own icon, amber only when it leaves the device), OpenVoiceOS' servers, or the house; a plain `stt.module` / `tts.module` change, the same as in the control panel |
+| One code | when the control panel has an access token, Emkay's own settings ask for the same code; going offline and online never does |
+| Local only | "go offline": speech and voice on the phone, nothing you say leaves it, a green shield on the listening icon ([docs/local-only.md](docs/local-only.md)) |
 | Settings | speech recognition, voice and wake word change without a restart, with the download shown on screen; a new language offers a restart for its skills ([docs/settings-live.md](docs/settings-live.md)) |
 
 See [`requirements/`](requirements) for the exact lists.
@@ -49,7 +51,8 @@ page (web/app.js)                 Web Worker (web/worker.js + Pyodide)
  │   core + gui websockets       (and every bus message)       │
  ├─ microphone → 16 kHz PCM  ───► speech.heard → STT plugin    ├─ FakeBus ─ ovos-core
  ├─ speaker ◄─ WAV + visemes ◄─── speech.on_speak → TTS plugin ┘            + skills
- └─ menu (⚙): where Emkay hears, speaks and thinks; Guardian; the store; the control panel (the stock OpenVoiceOS one, in Emkay's look); about
+ ├─ corners: what happened (top left); where Emkay hears, speaks and thinks, local only and what was sent out (the listening icon)
+ └─ menu (⚙): microphone and speaker, the screen, the store, the control panel (the stock OpenVoiceOS one, in Emkay's look), about
 ```
 
 - `py/emkay_mobile/boot.py` starts OVOS the way `ovos_core.__main__` does.
@@ -336,4 +339,6 @@ OpenVoiceOS.
 Apache-2.0. Parts that come with their own licence: ovos-gui-visage
 (Apache-2.0), precise-onnx-js (Apache-2.0), onnxruntime-web
 (MIT), piper-wasm (MIT; it contains espeak-ng and its data, GPL-3.0, in
-`piper/`), and the Piper voices, each with the licence in its model card.
+`piper/`), HiveMind-js (Apache-2.0) and @noble/ciphers and @noble/hashes
+(MIT) in `hivemind-js/`, and the Piper voices, each with the licence in its
+model card.

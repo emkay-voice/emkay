@@ -37,6 +37,10 @@ PROBES = [
         r"\| Start ",                            # the first start offers setup
         r"wake step shown: false",              # browser-honest wizard
         r"setup url: .*/panel/setup",
+        # Emkay as a distribution of the panel (boot.py DISTRIBUTION): its
+        # own recommendations (Whisper and Piper in the browser) and store
+        r"setup text:[\s\S]*ovos-stt-plugin-whisper-browser[\s\S]*ovos-tts-plugin-piper-browser",
+        r'/api/stores: \{"stores":\[\{"name":"Emkay"',   # the panel shows a store by its name
     ]),
     ("lang_browser.mjs", {"PHONE_LANG": "da-DK"}, [], [
         r"OVOS lang: da-DK",                    # the phone's language
@@ -62,13 +66,17 @@ PROBES = [
         r'update: gh-status ok',
         r"after remove: skill gone=true listed=0",
     ]),
-    # What's happening? (#50): heard, understood with skill and pipeline,
-    # answered, from the bus as it happens
+    # What happened? (#50, #149): the corner says how the last question
+    # went; heard, understood with skill and pipeline, answered, and who
+    # answered in words, from the bus as it happens
     ("activity_browser.mjs", {}, [], [
+        r"corner: corner happened .*(unmatched|answered)",
         r"setup: Hears with: \S+ – ",
-        r"understood: date-time: what_time_is_it \[via ovos-",
-        r"understood: geography: capital_of",
+        r"understood: Date time: what_time_is_it \[via ovos-",
+        r"understood: Geography: capital_of",
         r"answered: “[^”]+” \[",
+        r"heads: .*Date time answered · \d",
+        r"heads: .*Not understood",
     ]),
     ("tx_browser.mjs", {}, [], [
         r"enable: \['ovos-dialog-normalizer-plugin'\]",
@@ -147,6 +155,14 @@ PROBES = [
         r"queue end reached",
         r"media ok",
     ]),
+    # your own music (#108): a song chosen for this session, found by OCP
+    # through Emkay's local media provider and played from the page's file
+    ("media_browser.mjs", {"LOCAL_SONG": "Kaffesangen.wav", "SAY": "play kaffesangen"}, [], [
+        r"local songs: 1",
+        r'local media: \{"folder": "songs", "songs": 1, "state": "ready"',
+        r'playing: \{"uri":"file:///emkay-local/songs/Kaffesangen\.wav"',
+        r"media ok",
+    ]),
     ("installable_browser.mjs", {}, [], [
         r"manifest errors: none",
         r"installability errors: none",                     # "Install as app" can be offered
@@ -155,6 +171,8 @@ PROBES = [
     ("phal_browser.mjs", {}, [], [
         r'internet_check: \[\{"internet_connected": true',
         r'camera\.get: .*"b64_frame"',
+        r'sensors before: \{"position": "off", "presence": "off", "mic_level": "off", "motion": "off"\}',
+        r'sensors after: \{"states": \{"position": "on".*"position": "55\.9731,12\.4961"',
         r"capabilities: .*power=ovos-phal-plugin-browser",
         r"page reloaded: true",
     ]),

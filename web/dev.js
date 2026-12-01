@@ -1,8 +1,9 @@
 // Emkay Dev – Emkay as the test device for a skill you are writing (#43).
 //
-// With ?dev, Emkay runs inside another window – the "Emkay Dev" extension's
-// panel in VS Code (vscode.dev, github.dev, Codespaces or the desktop app),
-// or a page on dev.emkay.ai – and takes orders from it with postMessage:
+// With ?dev, Emkay runs inside another window – Emkay Code's panel in VS Code (vscode.dev, github.dev, Codespaces or the desktop app),
+// or a page on dev.emkay.ai or blocks.emkay.ai (Emkay Blocks) – and takes
+// orders from it with postMessage. ?dev&lang=da-DK starts it in that language
+// (#135) – the skill's, not the browser's. Orders:
 //
 //   to Emkay  {emkayDev: 1, op, id?, ...}
 //     hello                         who are you, are you up?
@@ -11,6 +12,13 @@
 //                                   files is {"path/in/skill": base64}
 //     unload {skillId}              stop the dev copy (an installed copy returns)
 //     say    {text}                 an utterance, as if typed
+//     speak  {text, listen?, tag?}  Emkay says this itself, in its voice (Emkay
+//                                   Blocks explaining its blocks, blocks#12);
+//                                   listen: then it listens for an answer;
+//                                   tag: in the context of its audio_output_*
+//     listen {on}                   what is said (or typed) goes to the page as
+//                                   the bus message emkay.dev.heard, not to the
+//                                   skills – making a skill by talking (blocks#12)
 //     test   {row}                  one golden utterance, judged (dev.py);
 //                                   skipped when not in Emkay's language
 //     lang                          the language Emkay speaks now
@@ -18,27 +26,52 @@
 //                                   on this device (translate.py, mt.js)
 //     skills                        the skill ids Emkay runs
 //     python {code}                 run Python in Emkay's OVOS; its value as text
+//     code   {request}              the editor's question about the skill's
+//                                   Python, answered by Jedi with the packages
+//                                   Emkay has (code_help.py; code#10):
+//                                   {op: complete|hover|definition|signature,
+//                                   skillId, path, source, line, column} or
+//                                   {op: source, path}
+//     debug  {request}              the debugger (debugger.py; code#13):
+//                                   {op: start|stop|setBreakpoints|continue|
+//                                   next|stepIn|stepOut|stackTrace|scopes|
+//                                   variables|evaluate, …}
 //
 //   from Emkay  {emkayDev: 1, op, ...}
 //     hello  {version, ready, lang} the answer to hello, and once OVOS is up
 //     result {id, ok, result|error} the answer to an op with an id
 //     bus    {raw}                  every bus message (JSON string)
 //     log    {record}               an OVOS log line (dev.py)
+//     activity {event}              what happened, as it happens: the bus
+//                                   messages What happened? is made of
+//                                   ({type, data, skill_id}, activity.js)
+//     happened {text, outcome, by, by_text, seconds}
+//                                   a question is done: what was heard, how it
+//                                   went (answered, unmatched, error), who
+//                                   answered ({kind, skill}, and in words in
+//                                   Emkay's language) and how long it took (#149)
+//     debug  {event, …}             the debugger: stopped {reason, path, line},
+//                                   continued, passed {path, line, why}
 //
-// Only windows on the origins in ALLOWED may give orders. Emkay in such a
-// frame has its own storage (browsers keep a frame's storage apart per site),
-// so a dev Emkay never touches the one you use day to day.
+// Only windows on the origins in ALLOWED (or Emkay's own) may give orders.
+// A dev Emkay keeps its OVOS apart from the Emkay you use day to day: in a
+// frame on another site the browser keeps its storage apart, and on Emkay's
+// own address (Blocks from the house) it has a disk of its own (worker.js).
 
-/** Who may drive a dev Emkay: VS Code's webviews (web and desktop), dev.emkay.ai, and a local page. */
+/** Who may drive a dev Emkay: VS Code's webviews (web and desktop), dev.emkay.ai, Emkay Blocks, and a local page. */
 const ALLOWED = [
   /^https:\/\/[a-z0-9-]+\.vscode-cdn\.net$/,
   /^vscode-webview:\/\/[a-z0-9-]+$/,
   /^https:\/\/dev\.emkay\.ai$/,
+  /^https:\/\/blocks\.emkay\.ai$/,   // Emkay Blocks (#134)
   /^https:\/\/emkay-voice\.github\.io$/,
   // a page on this computer, also VS Code for the Web run locally (@vscode/test-web),
   // whose webviews are on <hash>.localhost
   /^http:\/\/(([a-z0-9-]+\.)?localhost|127\.0\.0\.1)(:\d+)?$/,
 ];
+// …and a page on Emkay's own address: Emkay Blocks served from an Emkay Home,
+// at https://<house>/blocks/ beside Emkay at /emkay/ (emkay-voice/blocks#51)
+const allowed = (origin) => origin === location.origin || ALLOWED.some((re) => re.test(origin));
 
 /**
  * Start the bridge.
@@ -47,14 +80,17 @@ const ALLOWED = [
  * @param {Promise<void>} emkay.ready  resolves once OVOS is up
  * @param {(fn: (raw: string) => void) => void} emkay.onMessage  every bus message
  * @param {(kind: string, fn: (d: object) => void) => void} emkay.on  the brain's events
+ * @param {(fn: (q: object) => void) => void} emkay.onHappened  a question is done (app.js afterQuestion)
+ * @param {(text: string) => Promise<void>} emkay.ask  a typed question, as from Emkay's own keyboard (so `happened` follows)
  */
-export function startDev({ call, ready, onMessage, on }) {
+export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
   // Emkay's build (build.json, tools/build_site.py), for the extension to show
   let version = "";
   fetch("build.json", { cache: "no-cache" }).then((r) => r.json())
     .then((b) => { version = [b.version, b.commit && String(b.commit).slice(0, 7)].filter(Boolean).join(" "); })
     .catch(() => {});
   let parent = null;   // {source, origin} of the window that said hello
+  let capturing = false;   // what is said goes to the page (listen), not to the skills
   let up = false;
   const send = (msg) => {
     if (!parent) return;
@@ -65,11 +101,28 @@ export function startDev({ call, ready, onMessage, on }) {
   const badge = document.createElement("div");
   badge.className = "dev-badge";
   badge.textContent = "DEV";
-  badge.title = "Emkay Dev: this Emkay runs the skill from your editor (dev.emkay.ai)";
+  badge.title = "Emkay Dev: this Emkay runs the skill from Emkay Code or Emkay Blocks (dev.emkay.ai)";
   document.body.append(badge);
 
   onMessage((raw) => send({ op: "bus", raw }));
   on("devlog", (d) => send({ op: "log", record: JSON.parse(d.payload) }));
+  on("activity", (d) => { try { send({ op: "activity", event: JSON.parse(d.payload) }); } catch {} });
+  onHappened((q) => send({ op: "happened", ...q }));
+  // the debugger: the editor learns where the skill stopped; the badge says it,
+  // so a paused Emkay doesn't look frozen
+  let badgeBefore = "";
+  on("devdebug", (d) => {
+    const ev = JSON.parse(d.payload);
+    send({ op: "debug", ...ev });
+    if (ev.event === "stopped") {
+      badgeBefore = badge.textContent;
+      badge.textContent = `DEV · ⏸ ${String(ev.path).split("/").pop()}:${ev.line}`;
+      badge.classList.add("paused");
+    } else if (ev.event === "continued") {
+      badge.textContent = badgeBefore || badge.textContent;
+      badge.classList.remove("paused");
+    }
+  });
 
   ready.then(async () => {
     await call("dev_enable");
@@ -94,20 +147,42 @@ export function startDev({ call, ready, onMessage, on }) {
       badge.classList.remove("bad");
       return out;
     },
-    say: async ({ text }) => { await ready; await call("say", { text }); return { ok: true }; },
+    // while the page listens itself (listen), a sentence is the page's, not a question to tell about
+    say: async ({ text }) => { await ready; await (capturing ? call("say", { text }) : ask(text)); return { ok: true }; },
+    speak: async ({ text, listen, tag }) => { await ready; await call("dev_speak", { text, listen: !!listen, tag: tag || "" }); return { ok: true }; },
+    listen: async ({ on }) => { await ready; await call("dev_capture", { on: !!on }); capturing = !!on; return { ok: true }; },
     test: async ({ row }) => { await ready; return JSON.parse(await call("dev_test", { row })); },
     skills: async () => { await ready; return JSON.parse(await call("dev_skills")); },
     lang: async () => { await ready; return await call("dev_lang"); },
+    // the home of the house this Emkay is a satellite of, by name – for
+    // ready-made home blocks in Emkay Blocks (emkay-voice/blocks#51); null
+    // when Emkay thinks for itself or the house has none
+    // the rooms, devices and scenes of the house this Emkay is paired with (Emkay Home's /api/home)
+    home: async () => (await import("./brains/hivemind-brain.js")).houseHome(),
     // Add language: {lang, files: {path in locale/en-US: text}} -> translate.py's answer
     translate: async ({ lang, files }) => { await ready; return JSON.parse(await call("dev_translate", { lang, files })); },
     // a line of Python in this Emkay's OVOS, for looking around while debugging
     python: async ({ code }) => { await ready; return await call("python_async", { code }); },
+    // the debugger (Emkay Code, code#13)
+    debug: async ({ request }) => {
+      await ready;
+      const out = JSON.parse(await call("dev_debug", { request }));
+      if (!out.ok) throw new Error(out.error);
+      return out.result;
+    },
+    // go to definition, hover, completion for the skill's Python (Emkay Code, code#10)
+    code: async ({ request }) => {
+      await ready;
+      const out = JSON.parse(await call("dev_code", { request }));
+      if (!out.ok) throw new Error(out.error);
+      return out.result;
+    },
   };
 
   addEventListener("message", async (e) => {
     const data = e.data;
     if (!data || data.emkayDev !== 1 || typeof data.op !== "string") return;
-    if (!ALLOWED.some((re) => re.test(e.origin))) {
+    if (!allowed(e.origin)) {
       console.warn("[emkay dev] ignored a message from", e.origin);
       return;
     }

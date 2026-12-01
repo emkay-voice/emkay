@@ -39,10 +39,28 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .type input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 14px; border-radius: 20px;
   border: 1px solid #333; background: #111; color: #fff; }
 
-/* the menu: a corner button and a card over the screen */
-.menu-button { position: fixed; right: 12px; top: max(10px, env(safe-area-inset-top)); z-index: 30;
-  width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 0;
-  background: #ffffff1f; color: #ddd; font-size: 24px; line-height: 44px; }
+/* the three corners (#149), all alike: faint at rest, opening up with a
+   short word when something happens; left what happened, right where and ⚙ */
+.corner { position: fixed; top: max(10px, env(safe-area-inset-top)); z-index: 30;
+  height: 44px; min-width: 44px; box-sizing: border-box; padding: 0 9px; border-radius: 22px;
+  border: 1px solid transparent; background: #ffffff1f; color: #ddd; opacity: .55;
+  display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;
+  transition: opacity .25s, background .25s; }
+.corner[hidden] { display: none; }
+.corner svg { width: 26px; height: 26px; flex: none; }
+.corner.open { opacity: 1; background: #000c; }
+.menu-button { right: 12px; width: 44px; padding: 0; justify-content: center; font-size: 24px; }
+.privacy-chip { right: 64px; }
+.happened { left: 12px; }
+.happened .happened-mark { display: none; font-weight: 700; }
+.happened .happened-label { display: none; white-space: nowrap; max-width: 46vw; overflow: hidden;
+  text-overflow: ellipsis; }
+.happened.open .happened-mark, .happened.open .happened-label { display: inline; }
+.happened.answered .happened-mark { color: #7ee0a0; }
+.happened.unmatched.open { color: #f0b429; border-color: #f0b42966; }
+.happened.error.open { color: #f08a8a; border-color: #f08a8a66; }
+
+/* the menus: a card over the screen */
 .menu { position: fixed; inset: 0; z-index: 60; background: #000c; display: flex;
   align-items: center; justify-content: center; padding: 24px; }
 .menu[hidden] { display: none; }
@@ -101,6 +119,9 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   padding: 8px 16px; border-radius: 18px; background: #000c; color: #dde;
   font-size: 16px; text-align: center; pointer-events: none; }
 .caption[hidden] { display: none; }
+/* a tap on it opens What happened? (#149) */
+.caption.tappable { pointer-events: auto; cursor: pointer; }
+.caption.tappable #caption-text::after { content: " ›"; color: #789; }
 .caption-level { margin: 6px auto 0; width: 140px; height: 4px; border-radius: 2px; background: #223; overflow: hidden; }
 .caption-level[hidden] { display: none; }
 .caption-level div { height: 100%; width: 0; background: #22a7f0; transition: width .08s; }
@@ -115,8 +136,9 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 /* the wake word is listened for (app.js, wake): a quiet ring on the mic dot */
 .mic.wake { box-shadow: 0 0 0 3px #22a7f033; }
 
-/* version, build and commit under the boot progress bar (app.js) */
-.boot-version { opacity: 0.5; margin-top: 0.75em; font-variant-numeric: tabular-nums; }
+/* version, build and commit under the boot progress bar (app.js) – not at the
+   bottom with the other .small line, which .boot .small would put it on (#144) */
+.boot .boot-version { position: static; opacity: 0.5; margin-top: 0.75em; font-variant-numeric: tabular-nums; }
 
 /* the screen: ovos-gui-visage in a frame (app.js showVisage) */
 .visage2 { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #05070a; }
@@ -140,17 +162,13 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   font-size: 20px; padding: 18px 28px; border-radius: 18px; border: 0; background: #22a7f0; color: #fff; }
 .tap-action[hidden] { display: none; }
 
-/* "local only": a small shield, top left, while nothing leaves the phone */
-.offline-shield { position: fixed; left: 12px; top: max(10px, env(safe-area-inset-top)); z-index: 30;
-  display: flex; align-items: center; gap: 6px; color: #7d7; font-size: 13px;
-  background: #000a; border-radius: 14px; padding: 6px 10px 6px 6px; }
-.offline-shield svg { width: 26px; height: 26px; }
-.offline-shield[hidden] { display: none; }
-
+/* passing messages, one place under the corners, one under the other (#149) */
+.notices { position: fixed; left: 50%; transform: translateX(-50%); z-index: 31;
+  top: calc(max(10px, env(safe-area-inset-top)) + 54px); width: min(86vw, 420px);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.notices > * { pointer-events: auto; }
 /* a model download after a settings change (app.js modelStatus) */
-/* under the row of corner buttons (privacy chip, ⚙), which the open chip fills */
-.model-status { position: fixed; left: 50%; transform: translateX(-50%);
-  top: calc(max(10px, env(safe-area-inset-top)) + 54px); z-index: 31; max-width: min(86vw, 420px);
+.model-status { max-width: 100%; box-sizing: border-box;
   background: #000c; color: #dfe6ee; border-radius: 14px; padding: 8px 14px;
   font-size: 13px; text-align: center; }
 .model-status[hidden], .model-bar[hidden], .model-interim[hidden] { display: none; }
@@ -158,12 +176,39 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .model-bar > div { height: 100%; width: 0; background: #22a7f0; transition: width .3s; }
 .model-interim { color: #9aa6b4; font-size: 12px; margin-top: 4px; }
 
-/* Guardian (the network log view): its icon by the title, the offline switch */
-.menu-card h2.with-icon { display: flex; align-items: center; justify-content: center; gap: 10px; }
+/* a card's icon by its title */
+.menu-card h2.with-icon { display: flex; align-items: center; justify-content: center; gap: 10px; letter-spacing: .04em; }
 .menu-card h2.with-icon img { width: 34px; height: 34px; border-radius: 8px; }
-.menu-card button.guardian-offline { background: #1a2028; border: 1px solid #2d3a48; }
-.menu-card .guardian-activity { margin: 8px 0; }
-.menu-card button.guardian-offline.on { background: #13321b; border-color: #3a7d4a; color: #bfe8c8; }
+
+/* ⚙ – Emkay's settings: sections for the sound and the screen (#149, #128) */
+.menu-section { display: flex; flex-direction: column; gap: 8px; background: #0c1016;
+  border: 1px solid #1d2430; border-radius: 14px; padding: 10px 12px; }
+.menu-section[hidden] { display: none; }
+.menu-section-title { margin: 0; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #789; }
+.menu-section-title.with-icon { display: flex; align-items: center; gap: 8px; }
+.menu-section-title img { width: 22px; height: 22px; border-radius: 5px; }
+.sound-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #9ab; }
+.sound-row[hidden] { display: none; }
+.sound-row select { font-size: 15px; padding: 10px; border-radius: 10px; border: 1px solid #2d3a48;
+  background: #111; color: #eee; max-width: 100%; }
+#sound-note { text-align: left; color: #f0b429; }
+.screen-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.menu-card .screen-row button { flex: 1 1 auto; padding: 10px 12px; font-size: 14px; }
+.menu-card .screen-row button[hidden] { display: none; }
+
+/* the listening icon's menu: where Emkay hears, speaks and thinks (#149) */
+/* a card's title that is words, not the name */
+.menu-card h2.card-title { font-size: 20px; letter-spacing: .04em; }
+.menu-card button.local-only { display: flex; align-items: center; gap: 12px; text-align: left;
+  background: #1a2028; padding: 10px 12px; }
+.local-only > span:first-child { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.local-only small { font-size: 12px; color: #8a96a8; }
+.local-only .switch { width: 42px; height: 24px; flex: none; border-radius: 12px; background: #333; position: relative; transition: background .2s; }
+.local-only .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+  border-radius: 50%; background: #ccc; transition: left .2s; }
+.local-only.on .switch { background: #3a7d4a; }
+.local-only.on .switch::after { left: 21px; background: #fff; }
+.menu-card button.local-only.on { border: 1px solid #3a7d4a; }
 
 /* the house's OpenVoiceOS (#11) and Home Assistant (#29): their connection
    forms are menu cards (.menu .menu-card), like the rest of Emkay's windows */
@@ -190,12 +235,14 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .brain-choice .brain-sub input { margin-top: 3px; }
 .brain-choice .brain-sub span { display: flex; flex-direction: column; }
 .brain-choice .brain-sub small { opacity: .7; }
-/* Emkay Dev (?dev, web/dev.js): this Emkay runs a skill from an editor */
-.dev-badge { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 50;
+/* Emkay Dev (?dev, web/dev.js): this Emkay runs a skill from an editor –
+   bottom left, so the corners and the passing messages stay free */
+.dev-badge { position: fixed; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 50;
   font: 600 11px/1 system-ui, sans-serif; letter-spacing: .08em; color: #0b1a24;
   background: #22a7f0; border-radius: 999px; padding: 5px 10px; pointer-events: none; opacity: .9;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 140px); }
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(50% - 40px); }
 .dev-badge.bad { background: #f0a022; }
+.dev-badge.paused { background: #f5d76e; }   /* stopped at a breakpoint (Emkay Code's debugger) */
 
 /* skills from GitHub (app.js: ?install=github:owner/repo, menu → From GitHub) */
 .github-card { max-width: 440px; max-height: 92vh; }
@@ -221,8 +268,14 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   background: #0a0a0a; color: #eee; font-size: 15px; }
 .gh-link button { padding: 12px 14px; }
 
-/* What's happening? (activity.js, #50): one box per question, newest first */
+/* What happened? (activity.js, #50, #149): one box per question, newest first */
 .activity-card { max-width: 560px; max-height: 92vh; }
+.act-head { display: flex; flex-direction: column; gap: 2px; }
+.act-head b { color: #fff; font-size: 16px; font-weight: 600; word-break: break-word; }
+.act-by { color: #9ab; font-size: 13px; }
+.act-head.unmatched .act-by { color: #f0b429; }
+.act-head.error .act-by { color: #f08a8a; }
+.activity-more summary { font-size: 12px; color: #789; cursor: pointer; }
 .activity-setup { font-size: 13px; color: #9ab; background: #0c1016; border-radius: 12px; padding: 8px 12px;
   display: flex; flex-direction: column; gap: 3px; }
 .activity-setup:empty { display: none; }
@@ -245,17 +298,13 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 
 /* the privacy chip (privacy.js): left of ⚙, faint at rest, open while
    Emkay listens or speaks; amber when that goes elsewhere */
-.privacy-chip { position: fixed; right: 64px; top: max(10px, env(safe-area-inset-top)); z-index: 30;
-  height: 44px; min-width: 44px; box-sizing: border-box; padding: 0 9px; border-radius: 22px;
-  border: 1px solid transparent; background: #ffffff1f; color: #ddd; opacity: .55;
-  display: flex; align-items: center; gap: 8px; font-size: 13px; transition: opacity .25s, background .25s; }
-.privacy-chip[hidden] { display: none; }
-.privacy-chip svg { width: 26px; height: 26px; flex: none; }
 .privacy-chip .privacy-label { display: none; white-space: nowrap; max-width: 52vw; overflow: hidden; text-overflow: ellipsis; }
-.privacy-chip.open { opacity: 1; background: #000c; }
 .privacy-chip.open .privacy-label { display: inline; }
 .privacy-chip.external { color: #f0b429; border-color: #f0b42966; opacity: .85; }
 .privacy-chip.external.open { border-color: #f0b429; }
+/* local only: a small green shield by the eyes, the word in green when switched */
+.privacy-chip.local { color: #7d7; opacity: .8; }
+.privacy-chip .privacy-shield { width: 14px; height: 14px; margin-left: -12px; margin-top: 16px; color: #7d7; }
 
 /* the same three lines at the top of ⚙ */
 .privacy { background: #0c1016; border: 1px solid #1d2430; border-radius: 14px; padding: 10px 12px;
@@ -263,6 +312,11 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .privacy-title { margin: 0; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #789; }
 .privacy-rows { display: flex; flex-direction: column; gap: 8px; }
 .privacy-row { display: flex; align-items: center; gap: 10px; color: #ddd; }
+/* each line opens where it is changed */
+.menu-card button.privacy-row { background: transparent; padding: 6px 4px; border-radius: 10px; text-align: left; font-size: 15px; }
+.menu-card button.privacy-row:hover, .menu-card button.privacy-row:active { background: #1a2028; }
+.privacy-row span { flex: 1; min-width: 0; }
+.privacy-row .chevron { font-style: normal; color: #678; font-size: 20px; }
 .privacy-row svg { width: 28px; height: 28px; flex: none; }
 .privacy-row span { display: flex; flex-direction: column; }
 .privacy-row small { color: #9ab; }
@@ -270,16 +324,12 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .privacy-wake { margin: 2px 0 0; color: #789; }
 .privacy-room { margin: 2px 0 0; color: #789; }
 /* audio transformers listen to the room: a small dot by the eyes */
-.privacy-chip.room { position: relative; }
 .privacy-chip.room::after { content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px;
   border-radius: 50%; background: currentColor; opacity: .7; }
-.privacy.flash { animation: privacy-flash 1.2s ease-out; }
-@keyframes privacy-flash { from { border-color: #22a7f0; } to { border-color: #1d2430; } }
 
 /* the device's speech isn't ready yet (app.js speechWait): under the
    download line, with the choice of OpenVoiceOS' servers for now */
-.speech-wait { position: fixed; left: 50%; transform: translateX(-50%); z-index: 32;
-  top: calc(max(10px, env(safe-area-inset-top)) + 128px); width: min(86vw, 380px); box-sizing: border-box;
+.speech-wait { width: min(86vw, 380px); box-sizing: border-box;
   background: #0c1016f2; border: 1px solid #2d3a48; border-radius: 16px; padding: 12px 14px;
   color: #dfe6ee; font-size: 14px; text-align: center; }
 .speech-wait[hidden] { display: none; }
@@ -304,3 +354,24 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   background: #22a7f0; color: #fff; }
 .install-tip button.link { background: none; color: #9ab; padding: 4px; }
 .install-tip button[hidden] { display: none; }
+
+/* locked with the control panel's code (lock.js, #151) */
+.lock-bar { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 13px; color: #f0c674; background: #2a2210; border: 1px solid #4a3a10; border-radius: 12px; padding: 8px 12px; }
+.lock-bar[hidden] { display: none; }
+.menu-card .lock-bar button.link { background: none; padding: 4px 6px; color: #9cd3f5; font-size: 13px; }
+.menu-card select:disabled { opacity: .6; }
+.lock-ask { z-index: 90; }
+.lock-ask input { font-size: 18px; padding: 12px; border-radius: 12px; border: 1px solid #2d3a48; background: #0c1016; color: #fff; }
+.lock-note { color: #f0c674 !important; }
+/* where Emkay listens and speaks (speech-choice.js): the corner icons' pictures */
+.speech-choice { z-index: 65; }
+.speech-icon { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center;
+  border-radius: 9px; background: #000; color: #ddd; }
+.speech-icon svg { width: 30px; height: 30px; }
+.speech-icon.external { color: #f0b429; }
+/* a quiet link-like button in a card (the control panel's voice settings, Show log) */
+.menu-card button.link { background: none; color: #9cd3f5; padding: 8px; font-size: 14px; }
+
+/* a newer Emkay is out (#17): above the line under the face, in the same style as the language restart */
+.restart-lang.update { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px); }

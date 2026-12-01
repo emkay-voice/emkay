@@ -94,8 +94,46 @@ self.addEventListener("fetch", (event) => {
     if (rest.startsWith("res/") || rest.startsWith("res-abs/")) return event.respondWith(serveRes(rest));
   }
   const path = panelPath(url);
-  if (path !== null) event.respondWith(serve(event, path, url));
+  if (path !== null) {
+    if (url.pathname.startsWith(PREFIX)) return event.respondWith(serve(event, path, url));
+    // a root path (/api/ …): the panel's – unless one of Emkay's own pages
+    // asks, and then it is the server's. Emkay served from an Emkay Home
+    // (https://<house>/emkay/) asks the house's /api/house-info and /api/home
+    return event.respondWith(askedByPanel(event).then((panel) => (panel ? serve(event, path, url) : fetch(event.request))));
+  }
+  if (fresh(event.request, url)) event.respondWith(revalidated(event.request));
 });
+
+/**
+ * The site's own files are served with max-age=14400 (Cloudflare), and a
+ * reload checks the page, not the modules its workers import: after a
+ * release a device ran the old whisper.js for hours, next to the new
+ * app.js. Every one of them is asked for again here, with the copy the
+ * browser has (no-cache: a 304 when nothing changed). Not the page itself
+ * (a navigation can't be asked for this way; it is max-age=600), not a
+ * range (media), and not other sites.
+ */
+function fresh(req, url) {
+  return req.method === "GET" && url.origin === self.location.origin && req.mode !== "navigate"
+    && !req.headers.has("range");
+}
+
+/** `req` checked with the server; offline: the copy the browser has, as before. */
+async function revalidated(req) {
+  try {
+    return await fetch(req, { cache: "no-cache" });
+  } catch {
+    return fetch(req, { cache: "force-cache" });   // even an expired one
+  }
+}
+
+/** True when a request for a root path (/api/ …) is the panel's: it comes
+ * from a panel frame, or is a navigation (a panel page going to /login). */
+async function askedByPanel(event) {
+  if (event.request.mode === "navigate" || !event.clientId) return true;
+  const client = await self.clients.get(event.clientId);
+  return !client || new URL(client.url).pathname.startsWith(PREFIX);
+}
 
 /** True when the request came from one of this site's own pages. */
 async function fromThisSite(event) {
