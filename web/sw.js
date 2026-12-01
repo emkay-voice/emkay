@@ -94,7 +94,13 @@ self.addEventListener("fetch", (event) => {
     if (rest.startsWith("res/") || rest.startsWith("res-abs/")) return event.respondWith(serveRes(rest));
   }
   const path = panelPath(url);
-  if (path !== null) return event.respondWith(serve(event, path, url));
+  if (path !== null) {
+    if (url.pathname.startsWith(PREFIX)) return event.respondWith(serve(event, path, url));
+    // a root path (/api/ …): the panel's – unless one of Emkay's own pages
+    // asks, and then it is the server's. Emkay served from an Emkay Home
+    // (https://<house>/emkay/) asks the house's /api/house-info and /api/home
+    return event.respondWith(askedByPanel(event).then((panel) => (panel ? serve(event, path, url) : fetch(event.request))));
+  }
   if (fresh(event.request, url)) event.respondWith(revalidated(event.request));
 });
 
@@ -119,6 +125,14 @@ async function revalidated(req) {
   } catch {
     return fetch(req, { cache: "force-cache" });   // even an expired one
   }
+}
+
+/** True when a request for a root path (/api/ …) is the panel's: it comes
+ * from a panel frame, or is a navigation (a panel page going to /login). */
+async function askedByPanel(event) {
+  if (event.request.mode === "navigate" || !event.clientId) return true;
+  const client = await self.clients.get(event.clientId);
+  return !client || new URL(client.url).pathname.startsWith(PREFIX);
 }
 
 /** True when the request came from one of this site's own pages. */
