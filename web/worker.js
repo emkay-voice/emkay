@@ -214,7 +214,7 @@ function bootLanguages(siteLangs, want = null) {
  * m2v models of the languages OVOS boots in are fetched (bootLanguages);
  * downloads already on this device (same hash) are skipped.
  */
-async function boot({ userConfig, crashed = false }) {
+async function boot({ userConfig, crashed = false, dev = false }) {
   const b = await build;
   status("boot.python");
   const index = new URL(b.pyodide_index, self.location).href;  // served with the site
@@ -222,11 +222,16 @@ async function boot({ userConfig, crashed = false }) {
   py = await loadPyodide({ indexURL: index });
 
   // ~/.config (mycroft.conf, skill settings) and ~/.local (intent cache,
-  // models, skill data) live in IndexedDB, like the disk of a device.
+  // models, skill data) live in IndexedDB, like the disk of a device. A dev
+  // Emkay (Blocks, Code) keeps its own: served from the house it runs on the
+  // same address as the Emkay you use there (emkay-voice/blocks#51), and an
+  // IndexedDB is named after where it is mounted.
   const home = "/home/pyodide";
   for (const d of [".config", ".local"]) {
-    py.FS.mkdirTree(`${home}/${d}`);
-    py.FS.mount(py.FS.filesystems.IDBFS, {}, `${home}/${d}`);
+    const disk = dev ? `/home/pyodide-dev/${d}` : `${home}/${d}`;
+    py.FS.mkdirTree(disk);
+    py.FS.mount(py.FS.filesystems.IDBFS, {}, disk);
+    if (dev) { py.FS.mkdirTree(home); py.FS.symlink(disk, `${home}/${d}`); }
   }
   await syncfs(true);
   netlog.attach(py.FS);   // the log's file is in ~/.local

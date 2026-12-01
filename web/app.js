@@ -439,6 +439,7 @@ const opening = {
   /** Whether the last start ended without the page being left. */
   crashed: (() => { try { return !!localStorage.getItem("emkay.opening"); } catch { return false; } })(),
   start() {
+    if (devMode) return;   // a dev Emkay may share this storage with the Emkay you use (from the house)
     try { localStorage.setItem(this.KEY, String(Date.now())); } catch {}
     addEventListener("pagehide", () => this.done());
   },
@@ -449,7 +450,7 @@ opening.start();
 (async () => {
   try {
     keepStorage();
-    const info = await call("boot", { userConfig: devLang ? { lang: devLang } : null, crashed: opening.crashed });
+    const info = await call("boot", { userConfig: devLang ? { lang: devLang } : null, crashed: opening.crashed, dev: devMode });
     // no ears on the device to wait for (a server, another brain): nothing can close the page there
     if (!/whisper-browser/.test(info.stt_module || "")) opening.done();
     console.log("[emkay] OVOS up", info);
