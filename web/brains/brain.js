@@ -22,7 +22,8 @@
  * @typedef {object} Brain
  * @property {string} kind  "local" | "hivemind" | "homeassistant"
  * @property {{panel?: boolean, store?: boolean, install?: boolean,
- *             netlog?: boolean, gui?: boolean}} can  what it offers beyond the bus
+ *             netlog?: boolean, gui?: boolean, activity?: boolean}} can  what it offers beyond
+ *             the bus (activity: what happened to a question – activity.js)
  * @property {(type: string, data?: object, context?: object) => Promise<any>} emit
  *           send a bus message from the page
  * @property {(fn: (raw: string) => void) => void} onMessage
