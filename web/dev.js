@@ -69,6 +69,14 @@ const ALLOWED = [
   // whose webviews are on <hash>.localhost
   /^http:\/\/(([a-z0-9-]+\.)?localhost|127\.0\.0\.1)(:\d+)?$/,
 ];
+/** Whether this Emkay is served from an Emkay Home: it answers /api/info as one. */
+async function atHouse() {
+  if (/(^|\.)emkay\.ai$/.test(location.hostname)) return false;
+  try {
+    const r = await fetch("/api/info", { cache: "no-store" });
+    return r.ok && "setup_done" in await r.json();
+  } catch { return false; }
+}
 // …and a page on Emkay's own address: Emkay Blocks served from an Emkay Home,
 // at https://<house>/blocks/ beside Emkay at /emkay/ (emkay-voice/blocks#51)
 const allowed = (origin) => origin === location.origin || ALLOWED.some((re) => re.test(origin));
@@ -126,6 +134,11 @@ export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
 
   ready.then(async () => {
     await call("dev_enable");
+    // served from an Emkay Home (Blocks at https://<house>/blocks/): the home is the house's (dev.py)
+    if (await atHouse()) {
+      const { hivemindSettings } = await import("./brains/hivemind-brain.js");
+      await call("dev_house", { base: location.origin, key: hivemindSettings()?.key || "" }).catch(() => {});
+    }
     up = true;
     send({ op: "hello", version, ready: true, lang: await call("dev_lang") });
   });

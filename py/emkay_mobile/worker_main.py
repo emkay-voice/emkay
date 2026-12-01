@@ -548,6 +548,11 @@ def dev_unload(skill_id: str, restore: bool = True) -> str:
     return dev.unload(skill_id, restore=restore)
 
 
+def dev_house(base: str, key: str = "") -> str:
+    from . import dev
+    return dev.house_home(base, key)
+
+
 def dev_lang() -> str:
     from . import dev
     return dev.language()

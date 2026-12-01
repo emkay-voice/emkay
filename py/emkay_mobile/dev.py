@@ -593,3 +593,56 @@ async def test(row_json: str, timeout: float = 20.0) -> str:
         detail = f"expected {expected or skill_id}, got {v.detail}"
     return json.dumps({"status": status, "kind": v.kind, "detail": detail,
                        "spoke": spoke, "seconds": round(time.time() - t0, 2)})
+
+
+# --- the house's home, for a dev Emkay served from an Emkay Home ------------
+# Emkay Blocks served from the house (https://<house>/blocks/) runs a dev
+# Emkay on the house's address. It runs on its own brain – what you make is
+# tried here, not on the house – but the home is the house's: the lights,
+# heat and scenes the blocks name are there. So while it runs, a dev Emkay
+# from the house asks the house for the home: the questions to
+# ovos-PHAL-plugin-home (ovos.home.get, find, set …) on this bus go to the
+# house's /api/home/bus (the house page's login, its cookie on this address,
+# or this browser's pairing) and the answer comes back on this bus as the
+# plugin's would. The home's events (ovos.home.event) don't come this way yet.
+
+#: what a skill may ask the home (ovos-PHAL-plugin-home, SPEC.md) – no settings, no pairing
+HOME_ASKS = ("get", "find", "set", "scene.activate", "device.get", "room.get")
+_house = {"base": None}
+
+
+def house_home(base: str, key: str = "") -> str:
+    """Send the home's questions on to the house at `base` (its own address)."""
+    from . import boot
+    first = _house["base"] is None
+    _house.update(base=base.rstrip("/"), key=key or "")
+    if first:
+        bus = boot.bus()
+        for ask in HOME_ASKS:
+            bus.on(f"ovos.home.{ask}", _ask_house)
+    return json.dumps({"ok": True})
+
+
+def _ask_house(message):
+    import asyncio
+    asyncio.ensure_future(_relay(message))
+
+
+async def _relay(message):
+    from pyodide.http import pyfetch
+    from . import boot
+    data = {}
+    try:
+        headers = {"Content-Type": "application/json"}
+        if _house["key"]:
+            headers["Authorization"] = f"Bearer {_house['key']}"
+        r = await pyfetch(f"{_house['base']}/api/home/bus", method="POST", headers=headers,
+                          body=json.dumps({"type": message.msg_type, "data": message.data}))
+        if r.ok:
+            data = await r.json()
+        else:
+            data = {"ok": False, "error": "house_refused" if r.status in (401, 403) else "house_error"}
+    except Exception as e:  # noqa: BLE001 - the skill gets an answer either way
+        data = {"ok": False, "error": "house_unreachable"}
+        logging.getLogger("emkay").warning("the house's home: %s", e)
+    boot.bus().emit(message.response(data))
