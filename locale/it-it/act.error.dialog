@@ -1,1 +1,1 @@
-{skill} non è riuscita: {error}
+Errore in {skill}: {error}
