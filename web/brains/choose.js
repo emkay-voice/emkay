@@ -13,8 +13,8 @@ import { dropHaLink, wantHaLink } from "../ha-device.js";
 
 const OPTIONS = [
   { kind: "local", icon: "icon.svg" },
-  { kind: "hivemind", icon: "menu/brain.svg" },
-  { kind: "homeassistant", icon: "menu/brain.svg" },   // #29
+  { kind: "hivemind", icon: "menu/emkay-home.svg" },
+  { kind: "homeassistant", icon: "menu/smart-home.svg" },   // #29
 ];
 
 /** Start again in `kind` (a reload: one brain per page). */
@@ -36,7 +36,7 @@ export function chooseBrain(current, onClose = () => {}, allow = async () => tru
   box.className = "menu brain-choice";
   const card = document.createElement("div");
   card.className = "menu-card";
-  card.innerHTML = `<h2 data-i18n="brain.title"></h2>`;
+  card.innerHTML = `<h2 class="card-title" data-i18n="brain.title"></h2>`;
   for (const o of OPTIONS) {
     const b = document.createElement("button");
     b.className = "menu-item" + (o.kind === current ? " current" : "");

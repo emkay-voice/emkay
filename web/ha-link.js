@@ -86,7 +86,7 @@ export function askHaUrl(prev = "", error = "", { back = false, local = false } 
     form.className = "menu-card setup-card";
     box.append(form);
     form.innerHTML = `
-      <h2 class="with-icon"><img src="menu/brain.svg" alt="">${t("ha.title")}</h2>
+      <h2 class="with-icon"><img src="menu/smart-home.svg" alt="">${t("ha.title")}</h2>
       <p>${t("ha.hint")}</p>
       ${error ? `<p class="error"></p>` : ""}
       <label>${t("ha.url")}<input name="url" type="text" value="" required autocapitalize="off"
