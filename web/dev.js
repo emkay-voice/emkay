@@ -153,7 +153,8 @@ export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
     // the home of the house this Emkay is a satellite of, by name – for
     // ready-made home blocks in Emkay Blocks (emkay-voice/blocks#51); null
     // when Emkay thinks for itself or the house has none
-    home: async () => { await ready; try { return await call("home"); } catch { return null; } },
+    // the rooms, devices and scenes of the house this Emkay is paired with (Emkay Home's /api/home)
+    home: async () => (await import("./brains/hivemind-brain.js")).houseHome(),
     // Add language: {lang, files: {path in locale/en-US: text}} -> translate.py's answer
     translate: async ({ lang, files }) => { await ready; return JSON.parse(await call("dev_translate", { lang, files })); },
     // a line of Python in this Emkay's OVOS, for looking around while debugging
