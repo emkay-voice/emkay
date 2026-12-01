@@ -4,6 +4,10 @@
 // as Thinks opens "Where should Emkay think?": the places, in the same card
 // style, each saying plainly what leaves the device.
 //
+// With the house (the HiveMind brain) the places are the house, here on the
+// device and the browser's own; the brain answers speech_options and
+// set_speech itself (hivemind-brain.js).
+//
 //   listen   here on the device (the language's model in this browser),
 //            the browser's own speech recognition (only where it has one),
 //            OpenVoiceOS' servers
@@ -25,7 +29,7 @@
 import { ICONS } from "./privacy.js";
 
 /** [icon, colour] for a place: on the device, or leaving it. */
-const ICON = { device: ["device", "device"], servers: ["external", "external"] };
+const ICON = { device: ["device", "device"], servers: ["external", "external"], house: ["house", "house"] };
 
 /**
  * Show the choice over whatever is on screen.
@@ -37,7 +41,7 @@ const ICON = { device: ["device", "device"], servers: ["external", "external"] }
  * @param {{stt: boolean, tts: () => Promise<boolean>, sttLocal?: () => Promise<string|null>,
  *          sttInstall?: () => Promise<boolean>, ttsLocal?: () => Promise<boolean>}} o.browserCan
  *   the browser can listen / speak the language, and on the device
- * @param {() => void} o.more      opens the control panel's voice settings
+ * @param {(() => void)|null} o.more   opens the control panel's voice settings (none: no link)
  * @param {() => void} o.onClose
  */
 export async function chooseSpeech(what, { call, t, lock, browserCan, more, onClose }) {
@@ -98,11 +102,13 @@ export async function chooseSpeech(what, { call, t, lock, browserCan, more, onCl
     note.textContent = `🔒 ${t("lock.locked")}`;
     card.append(note);
   }
-  const link = document.createElement("button");
-  link.className = "link small";
-  link.textContent = t("speech.more");
-  link.onclick = () => { box.remove(); more(); };
-  card.append(link);
+  if (more) {
+    const link = document.createElement("button");
+    link.className = "link small";
+    link.textContent = t("speech.more");
+    link.onclick = () => { box.remove(); more(); };
+    card.append(link);
+  }
   const shut = document.createElement("button");
   shut.className = "secondary";
   shut.textContent = t("close");
