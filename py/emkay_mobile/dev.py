@@ -611,10 +611,15 @@ async def test(row_json: str, timeout: float = 20.0) -> str:
 #: what a skill may ask the home (ovos-PHAL-plugin-home, SPEC.md) – no settings, no pairing
 HOME_ASKS = ("get", "find", "set", "scene.activate", "device.get", "room.get")
 _house = {"base": None}
+#: questions to the house that went to the window driving this Emkay (Emkay Code), by id
+_asked = {}
 
 
 def house_home(base: str, key: str = "") -> str:
-    """Send the home's questions on to the house at `base` (its own address)."""
+    """Send the home's questions on to the house at `base` (its own address) –
+    or, with base "parent", to the window that drives this Emkay: Emkay Code
+    connected to a house asks it itself (emkay.dev.house.ask on this bus, which
+    the window sees; its answer comes back by house_answer)."""
     from . import boot
     first = _house["base"] is None
     _house.update(base=base.rstrip("/"), key=key or "")
@@ -634,6 +639,22 @@ async def _relay(message):
     from pyodide.http import pyfetch
     from . import boot
     data = {}
+    if _house["base"] == "parent":
+        import asyncio
+        import uuid
+        from ovos_bus_client.message import Message
+        ask_id = uuid.uuid4().hex
+        _asked[ask_id] = asyncio.get_event_loop().create_future()
+        boot.bus().emit(Message("emkay.dev.house.ask",
+                                {"id": ask_id, "type": message.msg_type, "data": message.data}))
+        try:
+            data = await asyncio.wait_for(_asked[ask_id], timeout=12)
+        except asyncio.TimeoutError:
+            data = {"ok": False, "error": "house_unreachable"}
+        finally:
+            _asked.pop(ask_id, None)
+        boot.bus().emit(message.response(data))
+        return
     try:
         headers = {"Content-Type": "application/json"}
         if _house["key"]:
@@ -648,6 +669,19 @@ async def _relay(message):
         data = {"ok": False, "error": "house_unreachable"}
         logging.getLogger("emkay").warning("the house's home: %s", e)
     boot.bus().emit(message.response(data))
+
+
+def house_answer(ask_id: str, data_json: str) -> str:
+    """The house's answer to a question that went to the window (Emkay Code)."""
+    fut = _asked.get(ask_id)
+    if fut is None or fut.done():
+        return "false"
+    try:
+        data = json.loads(data_json or "{}")
+    except ValueError:
+        data = {"ok": False, "error": "house_error"}
+    fut.set_result(data if isinstance(data, dict) else {})
+    return "true"
 
 
 #: what happens in the home, as the house tells it (/api/home/events)
