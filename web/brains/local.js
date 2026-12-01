@@ -50,7 +50,7 @@ export function createLocalBrain() {
 
   return {
     kind: "local",
-    can: { panel: true, store: true, install: true, netlog: true, gui: true, activity: true },
+    can: { panel: true, store: true, install: true, netlog: true, gui: true, activity: true, speech: true },
     call,
     on(kind, fn) {
       if (!handlers.has(kind)) handlers.set(kind, new Set());

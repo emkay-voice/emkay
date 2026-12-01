@@ -42,14 +42,16 @@ const privacy = createPrivacy({ t, $, openSettings: () => openWhere(),
   openRow: (kind) => {
     $("where").hidden = true;
     const back = () => { $("where").hidden = false; privacy.render(); };
-    // where Emkay listens and speaks: Emkay's own menus, like where it thinks (#151);
-    // a satellite hears and speaks with the house or itself, chosen with the house
-    if (kind === "think" || !brain.can.panel) return chooseBrain(brain.kind, back, () => lock.allow());
+    // where Emkay listens and speaks: Emkay's own menus, like where it thinks (#151) –
+    // with the house too: in the house, here on the device, or the browser's own
+    if (kind === "think" || !brain.can.speech) return chooseBrain(brain.kind, back, () => lock.allow());
     chooseSpeech(kind === "hear" ? "stt" : "tts", { call, t, lock,
       browserCan: { stt: !!SpeechRecognitionAPI, tts: () => browserVoice.canSpeak(ovosLang),
         sttLocal: () => sttLocalStatus(), sttInstall: () => sttLocalInstall(),
         ttsLocal: async () => !(await browserVoice.voiceOnNet(ovosLang, { localOnly: privacy.isLocalOnly })) },
-      more: () => openFromMenu("panel", () => openPanel("voice-all"), "where"), onClose: back });
+      // the control panel's voice settings: the OVOS here has them; with the house, its own panel does
+      more: brain.can.panel ? () => openFromMenu("panel", () => openPanel("voice-all"), "where") : null,
+      onClose: back });
   } });
 onLangChange(() => privacy.render());
 const happened = createHappened({ t, $, open: () => openActivity() });

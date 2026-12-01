@@ -19,10 +19,15 @@
 // (`speech: {stt, tts}`) and at /api/house-info, asked at every start; the
 // key is the HiveMind key. If the house doesn't answer, the phone does it
 // itself, as before – Emkay never goes quiet because the house is busy.
-// `houseSpeech: false` in the settings keeps speech on the phone.
+// Where it listens and where it speaks are chosen apart (emkay-voice/emkay#…),
+// with the same menus as Emkay with its own OVOS (speech-choice.js): in the
+// house (when it offers it), here on the device (Whisper, Piper), or the
+// browser's own (recognition, voices) – settings.sttWhere / ttsWhere. An
+// Emkay paired before has neither: the house when it offers speech (and
+// `houseSpeech: false`, the old switch, keeps both here).
 //
 // Settings live in localStorage ("emkay-hivemind"): host, port, ssl, key,
-// password, lang, stt ("whisper" | "browser"), speech, houseSpeech – and
+// password, lang, speech, sttWhere, ttsWhere (older: stt, houseSpeech) – and
 // after a Noise handshake (hivemind-core 5, #120) the keys that go with the
 // house: psk, pskNode, noiseKey, serverKey, noise (hivemind.js). A pairing
 // link may carry `psk`, so the device never derives it. They can be handed over once
@@ -93,9 +98,21 @@ export function wavSeconds(wav) {
   return 0;
 }
 
-/** Whether to use the house's speech, and where it is; null: the phone's. */
-export function houseSpeechOf(s) {
-  return s?.speech?.stt && s?.speech?.tts && s.houseSpeech !== false ? s.speech : null;
+/** Where an Emkay with the house listens ("stt") or speaks ("tts"):
+ *  "house", "device" or "browser". */
+export function speechWhere(s, what) {
+  const offered = !!(s?.speech?.stt && s?.speech?.tts);
+  const chosen = s?.[`${what}Where`];
+  if (chosen === "house") return offered ? "house" : "device";
+  if (chosen === "device" || chosen === "browser") return chosen;
+  // chosen before there was a choice: the old switch, and "the browser listens"
+  if (what === "stt" && s?.stt === "browser" && (!offered || s.houseSpeech === false)) return "browser";
+  return offered && s?.houseSpeech !== false ? "house" : "device";
+}
+
+/** The house's speech, when it listens or speaks for this Emkay; null: it doesn't. */
+export function houseSpeechOf(s, what = "stt") {
+  return speechWhere(s, what) === "house" ? s.speech : null;
 }
 
 /** How long the house may take before the phone does it itself. */
@@ -518,13 +535,19 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
 
   /** The voice: the house's when it has one, else the phone's (piper.js); the page plays it. */
   async function speak(text, l) {
-    const sp = houseSpeechOf(settings);
+    // the browser's own voice: the page speaks it (app.js speakInPage), as for the OVOS here
+    if (speechWhere(settings, "tts") === "browser") {
+      fire("audio", { payload: { ident: `hm-${nextIdent++}`, utterance: text, lang: l, in_page: {},
+                                 visemes: textVisemes(text, Math.max(1, text.length / 14)) } });
+      return;
+    }
+    const sp = houseSpeechOf(settings, "tts");
     let wav = null;
     if (sp) {
       try { wav = await houseVoice(sp, text, l); } catch (e) { console.warn("[emkay] the house's voice – the phone's instead", e); }
     }
     // the house's voice here too, when the house couldn't answer
-    const voice = voiceOf(houseSpeechOf(settings), l);
+    const voice = voiceOf(settings.speech, l);
     if (!wav && !voice) return console.warn(`[emkay] no Piper voice for ${l}`);
     try {
       if (!wav) wav = await (await import("../piper.js")).synth(text, voice);
@@ -561,34 +584,36 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       const hotword = wakeWord === "hey_mycroft" && heyMycroft
         ? { module: "ovos-ww-plugin-precise-onnx", model: heyMycroft }
         : { module: "ovos-ww-plugin-openwakeword", threshold: wakeWord === "hey_emkay" ? 0.8 : 0.5 };
-      const sp = houseSpeechOf(settings);
-      // with speech in the house the recording goes there, as Whisper's does here
-      const stt = settings.stt === "browser" && !sp ? BROWSER_STT : WHISPER_STT;
-      // the phone's own models are only fetched when the phone does speech
+      const hear = speechWhere(settings, "stt"), say = speechWhere(settings, "tts");
+      // the browser's recognition gives text; the house's and Whisper here get the recording
+      const stt = hear === "browser" ? BROWSER_STT : WHISPER_STT;
+      // the device's own models are only fetched when the device does it
       // (with the house, they load the first time the house can't answer)
-      if (stt === WHISPER_STT && !sp) import("../whisper.js").then((w) => w.ready(sttModelFor(lang))).catch(() => {});
+      if (hear === "device") import("../whisper.js").then((w) => w.ready(sttModelFor(lang))).catch(() => {});
       const voice = voiceFor(lang);
-      if (voice && !sp) import("../piper.js").then((p) => p.ready(voice)).catch(() => {});
+      if (voice && say === "device") import("../piper.js").then((p) => p.ready(voice)).catch(() => {});
+      const at = (where, browser) => (where === "house" ? { what: "house", host: settings.host }
+        : where === "browser" ? { what: browser } : { what: "device" });
       return {
         brain: "hivemind", node: client.nodeName, lang, skills: [], stt_module: stt,
         wake_word: wakeWord, hotword,
         precise_models: precise, wake_words: wakeWords,
         site_langs: [lang], intent_langs: [lang], listener: {}, confirm_listening: false,
-        speech: sp ? "house" : "phone",
+        speech: hear === "house" || say === "house" ? "house" : "phone",
         // for the privacy chip (privacy.js): the house thinks; it also hears
         // and speaks when it has speech, else this device does (the browser's
         // own recognition, when chosen, goes to the browser's maker)
         privacy: {
           think: { what: "house", host: settings.host },
-          hear: sp ? { what: "house", host: settings.host } : { what: stt === BROWSER_STT ? "browser" : "device" },
-          voice: sp ? { what: "house", host: settings.host } : { what: "device" },
+          hear: at(hear, "browser"),
+          voice: at(say, "browser"),
         },
         // the house's own control panel (Emkay Home), for ⚙ → Control panel
         house_panel: settings.panel || null,
       };
     },
     async heard({ pcm, rate }) {
-      const sp = houseSpeechOf(settings);
+      const sp = houseSpeechOf(settings, "stt");
       let text = null;
       if (sp) {
         try { text = await houseHear(sp, pcm, rate); } catch (e) { console.warn("[emkay] the house didn't hear – the phone instead", e); }
@@ -600,6 +625,28 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       local("recognizer_loop:record_end");
       if (text) await ask_(text);
       return text;
+    },
+    // "Where should Emkay listen?" / "… speak?" (speech-choice.js), as for the OVOS here –
+    // the places are the modules: "house", "device", "browser"
+    speech_options: () => {
+      const offered = !!(settings.speech?.stt && settings.speech?.tts);
+      const places = { ...(offered ? { house: "house" } : {}), device: "device", browser: "browser" };
+      return { stt: { now: speechWhere(settings, "stt"), places }, tts: { now: speechWhere(settings, "tts"), places } };
+    },
+    set_speech: ({ what, module }) => {
+      if (!["stt", "tts"].includes(what) || !["house", "device", "browser"].includes(module)) return false;
+      const before = speechWhere(settings, "stt");
+      settings = { ...settings, [`${what}Where`]: module };
+      delete settings.houseSpeech;
+      saveHivemindSettings(settings);
+      // the voice changes at the next sentence; how it listens is set when Emkay starts
+      if (what === "stt" && (before === "browser") !== (module === "browser")) {
+        import("./choose.js").then((m) => m.switchTo("hivemind")).catch(() => location.reload());
+      } else if (what === "tts" && module === "device") {
+        const voice = voiceFor(lang);
+        if (voice) import("../piper.js").then((p) => p.ready(voice)).catch(() => {});
+      }
+      return true;
     },
     heard_text: ({ text }) => { local("recognizer_loop:record_end"); return ask_(text); },
     say: ({ text }) => ask_(text),
@@ -641,7 +688,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
   return {
     kind: "hivemind",
     // what happened: from the house's answers (fromHive), as the worker gives it for the OVOS here
-    can: { panel: false, store: false, install: false, netlog: false, gui: false, activity: true },
+    can: { panel: false, store: false, install: false, netlog: false, gui: false, activity: true, speech: true },
     async call(cmd, args = {}) {
       const f = commands[cmd];
       if (!f) throw new Error(`"${cmd}" is not there with a HiveMind brain`);

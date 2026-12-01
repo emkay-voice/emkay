@@ -117,9 +117,15 @@ pairing link (`speech: {"stt": "https://…/speech/stt/stt", "tts":
 key is the Bearer token. If the house doesn't answer within 20 s, the phone
 does it itself, as before.
 
-"Use the house for speech" under the house in "Where should Emkay think?"
-turns it off for this phone (`houseSpeech: false`). With speech in the house
-the phone's own Whisper and Piper are not downloaded until they are needed.
+Where it listens and where it speaks are chosen apart, with the same menus
+as Emkay with its own OVOS – *Where should Emkay listen?* and *… speak?*
+(Hears and Speaks in "Where does Emkay hear, speak and think?"): **in the
+house** (when it offers speech), **here on the device** (Whisper, Piper) or
+**the browser's own** (its recognition, its voices) – `sttWhere` and
+`ttsWhere` in the settings. A phone paired before has neither and uses the
+house when it offers speech (`houseSpeech: false`, the old switch, keeps both
+on the phone). The device's own Whisper and Piper are only downloaded when
+the device does it, or the first time the house can't answer.
 
 In this mode the menus have no skill store or network log: those belong to
 the OVOS in the browser. Skills are installed on the OVOS in the house. With
