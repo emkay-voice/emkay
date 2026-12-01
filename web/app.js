@@ -639,7 +639,7 @@ async function unanswered(before, handledBefore = utterancesHandled - 1) {
  */
 async function afterQuestion(text, before, handled, asked) {
   const silent = await unanswered(before, handled);
-  const s = brain.can.netlog ? activity.since(asked - 1000) : {};
+  const s = brain.can.activity ? activity.since(asked - 1000) : {};
   const outcome = s.outcome || (silent ? "unmatched" : "answered");
   happened.show({ text: s.text || text, outcome });
   emitHappened?.({ text: s.text || text, outcome, by: s.by || null, by_text: activity.byLine(s.by),
@@ -2093,7 +2093,7 @@ $("github-close").onclick = () => { ghOffered = null; closeView("github"); };
 // Opened from the top left corner, or by a tap on the line under the face.
 const activity = createActivity({ on: (k, fn) => brain.on(k, fn), call, t, $, el });
 function openActivity() {
-  if (!brain.can.netlog) return;   // the OVOS in this browser says what happened
+  if (!brain.can.activity) return;   // the OVOS in this browser, or the house, says what happened
   for (const id of ["menu", "where"]) $(id).hidden = true;
   $("activity").hidden = false;
   activity.show();
@@ -2102,7 +2102,7 @@ $("activity-close").onclick = () => {
   activity.hide();
   $("activity").hidden = true;
 };
-$("caption").classList.toggle("tappable", brain.can.netlog);
+$("caption").classList.toggle("tappable", !!brain.can.activity);
 $("caption").onclick = () => openActivity();
 
 window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, sound, releaseMic,
