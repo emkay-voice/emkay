@@ -96,10 +96,26 @@ ICONS = {
         '<g fill="none" stroke="#fff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round">'
         '<circle cx="226" cy="226" r="140"/><path d="M326 326 L436 436"/></g>',
         face(226, 206, 46, 26, 278, 40, 20)),
+    # Emkay Home's own logo (emkay-home: emkay_home/web/icon.svg): the house with
+    # its chimney, the face in it – "Where should Emkay think?"
+    "emkay-home": svg(
+        '<path d="M76 246 L256 92 L436 246" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<path d="M118 214 V418 H394 V214" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<path d="M342 164 V108 H384 V198" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>',
+        face(256, 290, 50, 32, 362, 40, 22)),
+    # a light bulb with the face in it, lit: Emkay in the smart home (Home Assistant)
+    "smart-home": svg(
+        '<g fill="none" stroke="#fff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round">'
+        '<path d="M196 352 C196 300 116 268 116 196 A140 140 0 0 1 396 196 C396 268 316 300 316 352 Z"/>'
+        '<path d="M206 404 H306 M222 452 H290"/></g>',
+        face(256, 196, 46, 28, 268, 38, 20),
+        '<g fill="none" stroke="#22a7f0" stroke-width="22" stroke-linecap="round">'
+        '<path d="M256 22 V44 M64 196 H86 M426 196 H448 M120 64 L136 80 M392 64 L376 80"/></g>'),
 }
 
 #: the ones Emkay's own menu shows (web/menu/), next to its logo (web/icon.svg)
-MENU = ("settings", "panel", "store", "kiosk", "install", "guardian", "github", "activity", "sound")
+MENU = ("settings", "panel", "store", "kiosk", "install", "guardian", "github", "activity", "sound",
+        "emkay-home", "smart-home")
 
 if __name__ == "__main__":
     repo = Path(__file__).resolve().parent.parent

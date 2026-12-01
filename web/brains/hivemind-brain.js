@@ -149,7 +149,7 @@ export function askHivemindSettings(prev = {}, error = "", { back = false, local
     const field = (name, type, value, extra = "") =>
       `<label>${t(`hivemind.${name}`)}<input name="${name}" type="${type}" value="${value ?? ""}" ${extra}></label>`;
     form.innerHTML = `
-      <h2 class="with-icon"><img src="menu/brain.svg" alt="">${t("hivemind.title")}</h2>
+      <h2 class="with-icon"><img src="menu/emkay-home.svg" alt="">${t("hivemind.title")}</h2>
       <p>${t("hivemind.hint")}</p>
       ${error ? `<p class="error"></p>` : ""}
       ${field("host", "text", prev.host, 'required autocapitalize="off" spellcheck="false"')}
