@@ -553,6 +553,11 @@ def dev_house(base: str, key: str = "") -> str:
     return dev.house_home(base, key)
 
 
+def dev_house_event(msg_type: str, data_json: str) -> str:
+    from . import dev
+    return dev.house_event(msg_type, data_json)
+
+
 def dev_lang() -> str:
     from . import dev
     return dev.language()

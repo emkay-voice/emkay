@@ -138,6 +138,14 @@ export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
     if (await atHouse()) {
       const { hivemindSettings } = await import("./brains/hivemind-brain.js");
       await call("dev_house", { base: location.origin, key: hivemindSettings()?.key || "" }).catch(() => {});
+      // what happens in the house's home, onto the bus here (the house page's login)
+      const events = new EventSource("/api/home/events");
+      events.onmessage = (e) => {
+        try {
+          const { type, data } = JSON.parse(e.data);
+          call("dev_house_event", { type, data }).catch(() => {});
+        } catch { /* not one of the home's */ }
+      };
     }
     up = true;
     send({ op: "hello", version, ready: true, lang: await call("dev_lang") });

@@ -392,6 +392,7 @@ const commands = {
   dev_skills: () => main.dev_skills(),
   dev_lang: () => main.dev_lang(),
   dev_house: ({ base, key }) => main.dev_house(base, key || ""),
+  dev_house_event: ({ type, data }) => main.dev_house_event(type, JSON.stringify(data || {})),
   dev_speak: ({ text, listen, tag }) => promising(main.dev_speak, text, !!listen, tag || ""),
   dev_capture: ({ on }) => main.dev_capture(!!on),
   dev_test: async ({ row }) => await main.dev_test(JSON.stringify(row)),
