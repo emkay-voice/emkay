@@ -501,6 +501,17 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
   }
 
   const commands = {
+    /** The house's home by name (rooms, devices, scenes), for Emkay Blocks –
+     * an Emkay Home answers /api/home; any other HiveMind: null. */
+    async home() {
+      if (!settings?.ssl) return null;
+      const port = settings.port && +settings.port !== 443 ? `:${settings.port}` : "";
+      try {
+        return await (await house(`https://${settings.host}${port}/api/home`, {}, 5000)).json();
+      } catch {
+        return null;
+      }
+    },
     async boot() {
       fire("status", { key: "boot.loading" });
       await connect();
