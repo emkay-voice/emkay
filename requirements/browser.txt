@@ -116,6 +116,11 @@ ovos-phal-plugin-midi
 ovos-skill-karaoke
 ovos-skill-jamband
 
+# exercises at home, with moving pictures, counted in time with the jam band
+# playing along (chair, standing, band, light weights, balance, stretching,
+# breathing)
+ovos-skill-exercise-coach
+
 # listening to the room, on the device, nothing kept or sent (boot.py,
 # AUDIO_TRANSFORMERS, on by default): good manners about swearing overheard
 # (with ovos-good-manners-pipeline-plugin, first in the pipeline, GOOD_MANNERS),
