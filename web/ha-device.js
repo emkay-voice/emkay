@@ -14,10 +14,13 @@
 //   - what HA's Assist recognizes goes to HA: this page is the link that
 //     ovos-assist-pipeline-plugin talks to (ovos.assist.*), so "turn on the
 //     light in the kitchen" is HA's, and "who was Niels Bohr" stays OVOS'
+//   - Music Assistant, through HA's own actions (ha-music.js, ovos.ha.music.*):
+//     "spil Kim Larsen i stuen" for ovos-media-provider-ha-music
 //
 // The page is the link, as ovos-phal-plugin-ha-link is on an ordinary OVOS.
 
 import { HaSocket, LOGIN_LINK, goLogin, haSettings, saveHaSettings, takeLoginCode, token } from "./ha-link.js";
+import { MUSIC_PREFIX, createHaMusic, notConnected } from "./ha-music.js";
 
 const PROTOCOL = 1;
 const NETLOG_EVERY_MS = 15000;
@@ -53,6 +56,7 @@ export function startHaDevice(brain, { lang, version, onStatus = () => {} } = {}
     }
   };
   const available = () => toOvos("ovos.assist.available", { available: ready });
+  const music = createHaMusic((msg) => ha.command(msg));
 
   async function login() {
     const code = takeLoginCode(LOGIN_LINK);
@@ -123,6 +127,7 @@ export function startHaDevice(brain, { lang, version, onStatus = () => {} } = {}
       case "ready":
         forward = new Set(ev.forward || []);
         haDeviceId = ev.device_id || null;
+        music.forget();            // other speakers, maybe, after a reconnect
         ready = true;
         available();
         onStatus("ha.connected", { url: settings.url });
@@ -182,6 +187,14 @@ export function startHaDevice(brain, { lang, version, onStatus = () => {} } = {}
              data: btoa(raw) };
   }
 
+  /** ovos-media-provider-ha-music's questions: Music Assistant, through HA. */
+  async function haMusic(msg) {
+    const kind = msg.type.slice(MUSIC_PREFIX.length);
+    const data = ready ? await music.answer(kind, msg.data, haDeviceId) : notConnected(kind);
+    toOvos(`${msg.type}.response`, data, {
+      ...msg.context, source: msg.context?.destination, destination: msg.context?.source });
+  }
+
   /** ovos-assist-pipeline-plugin's questions: answered here, by HA's Assist. */
   async function assist(msg) {
     const reply = (data) => toOvos(`${msg.type}.response`, data, {
@@ -212,11 +225,13 @@ export function startHaDevice(brain, { lang, version, onStatus = () => {} } = {}
   // every bus message of Emkay's own OVOS: the ones HA wants, and the
   // pipeline plugin's questions
   brain.call("core_open", { open: true }).catch(() => {});
+  brain.call("ha_link", { on: true }).catch(() => {});   // ovos.ha.music.* are answered here
   brain.onMessage((raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (msg.type === "ovos.assist.ping") return available();
     if (msg.type === "ovos.assist.recognize" || msg.type === "ovos.assist.process") return assist(msg);
+    if (msg.type?.startsWith(MUSIC_PREFIX) && !msg.type.endsWith(".response")) return haMusic(msg);
     toHA(msg);
   });
 
