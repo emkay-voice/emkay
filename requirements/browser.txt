@@ -97,6 +97,11 @@ ovos-media-provider-news
 # your own music from a folder on the device (py/emkay_local_media, #108):
 # its search and tags (tinytag), with the folder the page was given
 ovos-media-provider-local
+# Music Assistant through Home Assistant (#179): "spil Kim Larsen i stuen"
+# plays on a Music Assistant speaker. It asks through Emkay's link to HA
+# (web/ha-music.js), so nothing about Music Assistant is set up in Emkay;
+# without HA it answers nothing, at once (worker_main._ha_music_without_link)
+ovos-media-provider-ha-music
 
 # short, current facts ("who is the prime minister of denmark", "where is the
 # eiffel tower") from Wikidata and OpenStreetMap, which a browser may read -

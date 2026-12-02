@@ -84,6 +84,7 @@ def start(js_post, user_config=None) -> str:
     # your own music from a folder on the device (local_media.py, web/localmedia.js)
     local_media.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     _start_audio_service(bus)
+    _ha_music_without_link(bus)
     boot.report("boot.services", 0.6)
     # the phone's "hardware", also kiosk and local only (#23): the skills
     # send hardware-neutral bus messages, the plugin does the browser part
@@ -112,6 +113,32 @@ def start(js_post, user_config=None) -> str:
 
 
 _audio_service = None
+
+
+#: is the page Emkay's link to Home Assistant (web/ha-device.js)? Then it
+#: answers ovos.ha.music.* itself (web/ha-music.js)
+_ha_link = False
+
+
+def ha_link(on: bool = True):
+    """The page started (or stopped) the link to Home Assistant."""
+    global _ha_link
+    _ha_link = bool(on)
+
+
+def _ha_music_without_link(bus):
+    """ovos-media-provider-ha-music asks the link for Music Assistant
+    (ovos.ha.music.*). Without a link to Home Assistant nothing would answer,
+    and a request to play something would wait for it: so this answers "no
+    Home Assistant" at once, until the page says it is the link."""
+    def answer(message, kind):
+        if _ha_link:
+            return
+        data = ({"available": False, "error": "no_home_assistant", "players": [], "areas": [],
+                 "here": None} if kind == "players" else {"error": "no_home_assistant"})
+        bus.emit(message.response(data))
+    for kind in ("players", "search", "play", "control", "state"):
+        bus.on(f"ovos.ha.music.{kind}", lambda m, k=kind: answer(m, k))
 
 
 def _start_audio_service(bus):

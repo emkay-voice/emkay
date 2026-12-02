@@ -332,6 +332,7 @@ const commands = {
   gui_message: ({ raw }) => promising(main.gui_message, raw),
   // the visage (web/visage2-shim.js): its bus socket, GUI resync, res/ files
   core_open: ({ open }) => main.core_open(open),
+  ha_link: ({ on }) => main.ha_link(on),
   core_send: ({ raw }) => promising(main.core_send, raw),
   gui_sync: () => promising(main.gui_sync),
   res_file: ({ path }) => main.res_file(path) ?? null,   // a Uint8Array or null
