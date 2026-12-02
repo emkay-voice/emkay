@@ -33,8 +33,12 @@ function permission() {
 }
 
 const canBadge = typeof navigator !== "undefined" && "setAppBadge" in navigator;
-/** Is Emkay what you are looking at? */
-const inFront = () => !document.hidden && document.hasFocus();
+/**
+ * Is Emkay what you are looking at? Shown and with the focus – or full
+ * screen, so a kiosk on the wall never gets notifications, even when the
+ * focus is somewhere else.
+ */
+const inFront = () => !document.hidden && (document.hasFocus() || !!document.fullscreenElement);
 
 /**
  * @param {object} o
