@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 17
+DEFAULTS_VERSION = 18
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -539,6 +539,14 @@ def _browser_defaults(done: int) -> dict:
                    out.setdefault("audio_transformers", {})):
             for name in AUDIO_TRANSFORMERS:
                 tx.setdefault(name, {})
+    if done < 18:
+        # installing a skill that is already there installs its newest
+        # release (the store, the control panel, and updates.py after each
+        # start) - else "Requirement already satisfied" kept the old one
+        installer = dict(Configuration().get("skills", {}).get("installer", {}))
+        installer.update(out.get("skills", {}).get("installer", {}))
+        installer["upgrade"] = True
+        out.setdefault("skills", {})["installer"] = installer
     if done < 17 and _small_device():
         if Configuration().get("stt", {}).get("module") == LOCAL_STT and \
                 "light" not in (read_user_config().get("stt", {}).get(LOCAL_STT) or {}):
