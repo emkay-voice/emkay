@@ -157,6 +157,27 @@ async function emkayPage() {
     || all.find((c) => !new URL(c.url).pathname.startsWith(PREFIX));
 }
 
+/**
+ * A tap on one of Emkay's notifications (attention.js, #173): tell the page
+ * which button, and bring Emkay to the front – only a service worker may,
+ * and only on such a tap. A button that says not to ("In 10 minutes") leaves
+ * you where you were. If Emkay was closed, it opens.
+ */
+self.addEventListener("notificationclick", (event) => {
+  const { id, stay = [] } = event.notification.data || {};
+  const action = event.action || "open";
+  event.notification.close();
+  event.waitUntil((async () => {
+    const page = await emkayPage();
+    if (!page) {
+      if (!stay.includes(action)) await self.clients.openWindow(self.registration.scope);
+      return;
+    }
+    page.postMessage({ attentionAction: { id: id || event.notification.tag, action } });
+    if (!stay.includes(action)) await page.focus().catch(() => {});
+  })());
+});
+
 /** Answer one panel request through the Emkay page's worker. */
 async function serve(event, path, url) {
   const req = event.request;

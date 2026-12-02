@@ -19,6 +19,7 @@ import { createActivity } from "./activity.js";
 import { createPrivacy } from "./privacy.js";
 import { createHappened } from "./happened.js";
 import { createSound, micAudio } from "./sound.js";
+import { createAttention } from "./attention.js";
 import { createLock } from "./lock.js";
 import { chooseSpeech } from "./speech-choice.js";
 import * as browserVoice from "./browser-voice.js";
@@ -1308,6 +1309,7 @@ function onPhal(msg) {
   if (msg.request === "location") return locate();
   if (msg.request === "kiosk") return onKiosk(msg.message);   // ovos-skill-kiosk
   if (msg.request === "sound") return sound.answer(msg.message, busSend);   // the panel's microphone and speaker (#128)
+  if (msg.request === "attention") return attention.answer(msg.message);   // a skill needs you now (#173)
   if (msg.request === "local_only") { privacy.localOnly(!!msg.enabled); localOnlySwitch(); return; }
   if (deviceRequest(msg)) return;   // power, camera (device.js)
   speaker.setVolume(msg);
@@ -1465,6 +1467,7 @@ function keepCookies(headers) {
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch((e) => console.warn("[emkay] service worker", e));
   navigator.serviceWorker.onmessage = async (event) => {
+    if (event.data?.attentionAction) return attention.onAction(event.data.attentionAction);
     const port = event.ports[0];
     const resPath = event.data?.resRequest;   // the visage's res/, res-abs/
     if (resPath && port) {
@@ -1670,6 +1673,10 @@ const sound = createSound({ t, $,
   },
   say: (text) => caption(text, null, 5000),
 });
+
+/** A skill needs you while Emkay is behind other windows (attention.js, #173). */
+const attention = createAttention({ t, send: (type, data) => busSend(type, data),
+  tapToDo: (label, action) => tapToDo(label, action) });
 
 /** The screen, in ⚙: full screen, keep it on, install as an app (also by voice, ovos-skill-kiosk). */
 function screenButtons() {
