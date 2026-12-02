@@ -163,7 +163,7 @@ ovos-control-panel>=0.0.1a103   # webui.companions, "provides", pages that need 
 ovos-stt-plugin-browser
 ovos-tts-plugin-piper-browser>=0.1.0a3
 ovos-tts-plugin-browser>=0.1.0a1   # the browser's own voices (#152)
-ovos-phal-plugin-browser>=0.1.0a10   # the sensors that ask (off until turned on), attention (#173)
+ovos-phal-plugin-browser>=0.1.0a11   # the sensors that ask (off until turned on), attention (#173), camera presence
 ovos-audio-plugin-browser>=0.1.0a3   # file:// tracks (your own music, #108)
 ovos-stt-plugin-whisper-browser>=0.1.0a8   # "light" (boot.py v17)
 

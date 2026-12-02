@@ -172,6 +172,11 @@ jobs:
           python tools/fetch_m2v_models.py m2v $langs
       - name: Fetch the wake word models (openWakeWord)
         run: python tools/fetch_wakeword_models.py oww
+      # the camera's face detector (YuNet), for "someone is there" (presence.js)
+      - name: Fetch the camera's face detector (YuNet)
+        run: |
+          pip install -q onnx
+          python tools/fetch_vision_models.py vision
       # ovos-gui-visage's Flutter web build, from its pinned Docker image
       # (issue #22); shown with ?visage=new until it is the default
       - name: Fetch the new visage (web build)
@@ -186,7 +191,7 @@ jobs:
       - name: Build the site
         run: |
           python tools/wheelplan.py wheelhouse node_modules/pyodide/pyodide-lock.json > plan.json
-          EMKAY_M2V=m2v EMKAY_OWW=oww python tools/build_site.py wheelhouse plan.json intents/*
+          EMKAY_M2V=m2v EMKAY_OWW=oww EMKAY_VISION=vision python tools/build_site.py wheelhouse plan.json intents/*
           du -sh build/site
       # the site in a real headless Chrome before it goes out: first start
       # and setup, languages, installing a skill, a dialog transformer, the
