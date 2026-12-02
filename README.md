@@ -205,7 +205,13 @@ forces a workaround:
   (IndexedDB, so they survive a reload). SkillManager then loads the new
   skill at once, as on a device. Packages that ship with the site cannot be
   removed, and a skill whose service only answers on `http://` or without
-  CORS will install but cannot reach it from the browser.
+  CORS will install but cannot reach it from the browser. Installing a
+  skill that is already there installs its newest release (the installer's
+  `upgrade`), and what was installed in Emkay is kept up to date: half a
+  minute after every start Emkay looks for newer releases, by the same rules,
+  and installs them ([`updates.py`](py/emkay_mobile/updates.py); off with
+  `"auto_update": false` under `skills.installer`). What ships with the site
+  follows the site; what came from GitHub is updated from there.
 - **Speaking** is ovos-audio's speak handler without its playback queue
   ([`speech.py`](py/emkay_mobile/speech.py)): ovos-audio's own dialog
   transformer service, the configured TTS, ovos-audio's TTS transformer

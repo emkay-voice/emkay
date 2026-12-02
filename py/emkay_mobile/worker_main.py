@@ -104,6 +104,9 @@ def start(js_post, user_config=None) -> str:
     from . import pipeline_place
     bus.on("ovos.pip.install.complete", pipeline_place.on_installed)
     pipeline_place.reload_media_providers()   # notes the providers OCP loaded at boot
+    # what was installed in Emkay is kept up to date (updates.py)
+    from . import updates
+    updates.schedule(bus)
     info["skipped_waits"] = browser.SKIPPED_WAITS[:]
     return json.dumps(info)
 
