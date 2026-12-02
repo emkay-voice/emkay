@@ -135,6 +135,40 @@ def _installed_media_providers() -> set:
     return {ep.name for ep in entry_points(group="opm.media.provider")}
 
 
+def providers_are_media_skills():
+    """OCP matches "play ..." with only MediaProviders installed.
+
+    ovos-ocp-pipeline-plugin 1.5's match_high gives up when no OCP search
+    skill has registered its aliases, even with MediaProviders loaded
+    (OpenVoiceOS/ovos-ocp-pipeline-plugin#193). Emkay's music comes from
+    providers only (pyradios, news, your own music, Music Assistant), so
+    "play kaffesangen" fell through to the fallbacks. For the length of
+    match_high, the providers count as a media skill. Does nothing once OCP
+    has the fix (it then checks media_providers itself)."""
+    try:
+        from ocp_pipeline.opm import OCPPipelineMatcher
+    except ImportError:
+        return
+    original = OCPPipelineMatcher.match_high
+    if getattr(original, "_emkay", False):
+        return
+    import inspect
+    if "media_providers" in inspect.getsource(original):
+        return     # fixed in OCP
+
+    def match_high(self, utterances, lang, message=None):
+        if self.skill_aliases or not getattr(self, "media_providers", None):
+            return original(self, utterances, lang, message)
+        self.skill_aliases["emkay.media_providers"] = []
+        try:
+            return original(self, utterances, lang, message)
+        finally:
+            self.skill_aliases.pop("emkay.media_providers", None)
+
+    match_high._emkay = True
+    OCPPipelineMatcher.match_high = match_high
+
+
 def reload_media_providers():
     """Load newly installed MediaProvider plugins into the running OCP.
 
@@ -153,6 +187,7 @@ def reload_media_providers():
     first = _providers_seen is None
     _providers_seen = now
     if first:
+        providers_are_media_skills()
         return   # OCP loaded these at boot
     from . import boot
     service = getattr(getattr(boot, "_manager", None), "intents", None)   # IntentService
