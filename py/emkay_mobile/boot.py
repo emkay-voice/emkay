@@ -142,7 +142,10 @@ LOGO_PATH = os.path.expanduser("~/.local/share/emkay-mobile/logo.svg")
 RECOMMENDS_PATH = os.path.expanduser("~/.local/share/emkay-mobile/recommends")
 #: the Emkay store (emkay-voice/emkay-store): the skills and plugins tried in
 #: Emkay, for the control panel's "Find more" (webui.stores)
-STORE = {"name": "Emkay", "url": "https://store.emkay.ai/data/skills.json"}
+STORE = {"name": "Emkay", "url": "https://store.emkay.ai/data/skills.json",
+         # only what fits an Emkay on its own (the store also lists what only
+         # runs on Emkay Home), with the browser test's verdict
+         "device": "emkay"}
 DISTRIBUTION = {
     # ovos-media-provider-local looks in ~/Music, which in a browser is empty:
     # Emkay's own (emkay_local_media) plays the folder the page was given
