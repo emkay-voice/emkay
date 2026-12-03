@@ -135,6 +135,14 @@ ovos-good-manners-pipeline-plugin
 ovos-audio-transformer-plugin-autovolume>=0.0.1a3   # works without threads (Pyodide)
 ovos-skill-autovolume
 
+# My Emkay: your Emkays as one - the skills' settings, language and place,
+# and what skills remember, shared with your other Emkays through a place you
+# choose (a private GitHub repository, WebDAV), sealed with a key only your
+# devices have; skills go on a device when you say so (my.emkay.ai). Synced,
+# not connected: looks are timers, no thread that waits (Pyodide)
+ovos-PHAL-plugin-sync>=0.0.1a3
+ovos-skill-my-devices
+
 # who the assistant is, as Emkay: takes the place of ovos-skill-personal,
 # which boot.py blacklists (REPLACED_SKILLS)
 ovos-skill-about-emkay

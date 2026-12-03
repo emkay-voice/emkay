@@ -22,8 +22,9 @@ from pathlib import Path
 
 BUILT_IN = {"ovos-phal-plugin-browser"}
 #: in Emkay's build (requirements/browser.txt): the MIDI instrument that
-#: karaoke, the jam band and the music teacher play on
-SHIPPED = ("ovos-phal-plugin-midi",)
+#: karaoke, the jam band and the music teacher play on, and My Emkay (sync
+#: with your other Emkays)
+SHIPPED = ("ovos-phal-plugin-midi", "ovos-PHAL-plugin-sync")
 _running: dict = {}
 _known: set | None = None    # the entry points there were before an install
 

@@ -140,6 +140,7 @@ brain.on("bus", (d) => onBus(JSON.parse(d.payload), d.data));
 // the menus show what this brain has: the control panel, the skill store and
 // the network log belong to the OVOS in this browser
 $("menu-panel").hidden = !brain.can.panel;
+$("menu-my").hidden = !brain.can.panel;   // its page is in this Emkay's own panel
 $("menu-store").hidden = !brain.can.store;
 $("menu-network").hidden = !brain.can.netlog;
 $("local-only").hidden = !brain.can.netlog;     // the PHAL plugin of the OVOS in this browser
@@ -1658,6 +1659,9 @@ $("panel-close").onclick = () => closeView("panel");
 
 // ------------------------------------------------------------------ menus
 $("menu-panel").onclick = () => openFromMenu("panel", () => openPanel());
+/** My Emkay: the sync plugin's own page (My devices) in the control panel,
+ * where this Emkay starts sharing, joins the others or shows its code. */
+$("menu-my").onclick = () => openFromMenu("panel", () => openPanel("sync"));
 /** ⚙: Emkay's settings (the device, and the way on). */
 $("menu-button").onclick = () => {
   if (!$("menu").hidden) { $("menu").hidden = true; return; }
