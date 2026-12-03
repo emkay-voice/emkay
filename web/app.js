@@ -25,6 +25,7 @@ import { chooseSpeech } from "./speech-choice.js";
 import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
+import { createConnections } from "./connections.js";
 
 // the page's warnings and errors, and its workers' (brain.on("log")), kept
 // for a log on the screen: ?log shows it (a tablet has no console at hand)
@@ -164,8 +165,11 @@ brain.on("bus", (d) => onBus(JSON.parse(d.payload), d.data));
 // the menus show what this brain has: the control panel, the skill store and
 // the network log belong to the OVOS in this browser
 $("menu-panel").hidden = !brain.can.panel;
-$("menu-my").hidden = !brain.can.panel;   // its page is in this Emkay's own panel
-$("menu-house").hidden = !brain.can.panel;
+// My Emkays and the house, at the top of ⚙ (connections.js)
+const connections = createConnections({ brain, openPanel: (p) => openFromMenu("panel", () => openPanel(p)),
+  say: (text) => caption(text, null, 9000), allow: () => lock.allow(), closeMenu: () => { $("menu").hidden = true; } });
+$("connections").hidden = brain.kind !== "local" && brain.kind !== "hivemind";
+connections.render();
 $("menu-store").hidden = !brain.can.store;
 $("menu-network").hidden = !brain.can.netlog;
 $("local-only").hidden = !brain.can.netlog;     // the PHAL plugin of the OVOS in this browser
@@ -1716,18 +1720,17 @@ $("panel-close").onclick = () => closeView("panel");
 
 // ------------------------------------------------------------------ menus
 $("menu-panel").onclick = () => openFromMenu("panel", () => openPanel());
-/** My Emkay: the sync plugin's own page (My devices) in the control panel,
- * where this Emkay starts sharing, joins the others or shows its code. */
-$("menu-my").onclick = () => openFromMenu("panel", () => openPanel("sync"));
-/** The house: the peers plugin's page – join the house with a link or code,
- * see the other devices, try it. */
-$("menu-house").onclick = () => openFromMenu("panel", () => openPanel("peers"));
+/** My Emkays and the house: a small card right here (connections.js); the
+ * control panel's pages keep the details. */
+$("menu-my").onclick = () => connections.openMy();
+$("menu-house").onclick = () => connections.openHouse();
 /** ⚙: Emkay's settings (the device, and the way on). */
 $("menu-button").onclick = () => {
   if (!$("menu").hidden) { $("menu").hidden = true; return; }
   $("where").hidden = true;
   $("menu").hidden = false;
   lock.refresh().then(lockBars);
+  connections.render();
   sound.render();
   screenButtons();
 };

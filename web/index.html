@@ -77,6 +77,19 @@
       <!-- locked with the control panel's code (lock.js, #151) -->
       <p id="menu-lock" class="lock-bar" hidden><span data-i18n="lock.locked"></span>
         <button id="menu-lock-open" class="link" data-i18n="lock.unlock"></button></p>
+      <!-- connections (connections.js): My Emkays and the house, each saying
+           how it is now; a tap changes it right here -->
+      <section id="connections" class="menu-section">
+        <p class="menu-section-title" data-i18n="conn.title"></p>
+        <button id="menu-my" class="menu-item">
+          <img src="menu/my-emkay.svg" alt="">
+          <span><b data-i18n="menu.my"></b><small data-i18n="menu.my.hint"></small></span>
+        </button>
+        <button id="menu-house" class="menu-item">
+          <img src="menu/emkay-home.svg" alt="">
+          <span><b data-i18n="menu.house"></b><small data-i18n="menu.house.hint"></small></span>
+        </button>
+      </section>
       <!-- microphone and speaker (sound.js, #128) -->
       <section id="sound" class="menu-section" hidden>
         <p class="menu-section-title with-icon"><img src="menu/sound.svg" alt=""><span data-i18n="sound.title"></span></p>
@@ -97,16 +110,6 @@
         <img src="menu/store.svg" alt="">
         <span><b data-i18n="menu.store"></b><small data-i18n="menu.store.hint"></small></span>
       </a>
-      <!-- My Emkay: this Emkay with your others (ovos-PHAL-plugin-sync's page) -->
-      <button id="menu-my" class="menu-item">
-        <img src="menu/my-emkay.svg" alt="">
-        <span><b data-i18n="menu.my"></b><small data-i18n="menu.my.hint"></small></span>
-      </button>
-      <!-- The house: what this Emkay borrows from the house (ovos-PHAL-plugin-peers' page) -->
-      <button id="menu-house" class="menu-item">
-        <img src="menu/emkay-home.svg" alt="">
-        <span><b data-i18n="menu.house"></b><small data-i18n="menu.house.hint"></small></span>
-      </button>
       <button id="menu-panel" class="menu-item">
         <img src="menu/panel.svg" alt="">
         <span><b data-i18n="menu.panel"></b><small data-i18n="menu.panel.hint"></small></span>
