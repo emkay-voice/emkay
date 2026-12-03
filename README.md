@@ -130,7 +130,13 @@ forces a workaround:
     MIT; [`fetch_vision_models.py`](tools/fetch_vision_models.py)) in a
     worker of its own – about 20 ms a frame on a PC, so older tablets
     manage it too. No picture is kept or leaves the device
-    ([`presence.js`](web/presence.js), [`presence-worker.js`](web/presence-worker.js)).
+    ([`presence.js`](web/presence.js), [`presence-worker.js`](web/presence-worker.js));
+  - MIDI keyboards plugged into the device (the `midi` sensor, off until
+    turned on; Web MIDI – Chrome, Edge, Opera, desktop Firefox, not Safari):
+    every key goes on the bus as `ovos.midi.input`, the same as
+    ovos-phal-plugin-midi sends on a device, so the music teacher and the
+    jam band hear exactly what is played; `midi_thru` also plays it on
+    Emkay's own synth, for a keyboard without sound of its own.
   The page side is [`device.js`](web/device.js).
 - **Music, radio and podcasts** play through ovos-audio's own
   `AudioService`, unchanged, as on a device without ovos-media. Its player

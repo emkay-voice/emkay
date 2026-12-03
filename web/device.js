@@ -13,7 +13,7 @@
 //
 // The sensors that ask the user (position, someone at the screen, the
 // microphone's level, motion values, the camera seeing whether someone is
-// there - presence.js) are off until turned on in the plugin's
+// there - presence.js - and MIDI keyboards) are off until turned on in the plugin's
 // settings: off, they are never touched, so the browser never asks. Turned
 // on where the browser has not been allowed yet, they wait for a tap: a small
 // "Tap to allow" on the screen, since a browser asks only after a tap.
@@ -310,6 +310,47 @@ async function startPresenceCamera() {
   return () => { presenceCtl?.stop(); presenceCtl = null; };
 }
 
+/**
+ * MIDI keyboards and instruments plugged into the device (Web MIDI: Chrome,
+ * Edge, Opera, desktop Firefox; not Safari). Every key, pedal and knob goes
+ * to the plugin as raw bytes ("midi"), which puts it on the bus as
+ * ovos.midi.input - just as ovos-phal-plugin-midi does on a device with
+ * python-rtmidi - so the music teacher and the jam band hear what is played,
+ * exactly. Which keyboards are there is reported too ("midi_ports").
+ */
+async function startMidi() {
+  const access = await navigator.requestMIDIAccess({ sysex: false });
+  const attached = new Map();       // input -> its listener
+  const attach = () => {
+    for (const input of access.inputs.values()) {
+      if (attached.has(input) || input.state !== "connected") continue;
+      const listener = (e) => {
+        const d = e.data;
+        // clock and active sensing come many times a second and say nothing
+        if (!d?.length || d[0] === 0xf8 || d[0] === 0xfe) return;
+        event("midi", { port: input.name || input.id, data: Array.from(d) });
+      };
+      input.addEventListener("midimessage", listener);
+      attached.set(input, listener);
+    }
+    for (const [input, listener] of attached) {
+      if (input.state === "connected") continue;
+      input.removeEventListener("midimessage", listener);
+      attached.delete(input);
+    }
+    event("midi_ports", { inputs: [...access.inputs.values()]
+      .filter((i) => i.state === "connected").map((i) => i.name || i.id) });
+  };
+  access.addEventListener("statechange", attach);
+  attach();
+  return () => {
+    access.removeEventListener("statechange", attach);
+    for (const [input, listener] of attached) input.removeEventListener("midimessage", listener);
+    attached.clear();
+    event("midi_ports", { inputs: [] });
+  };
+}
+
 const ASKING = {
   position: { perm: "geolocation", has: () => "geolocation" in navigator, start: startPosition },
   presence: { perm: "idle-detection", has: () => "IdleDetector" in self, start: startPresence },
@@ -317,6 +358,7 @@ const ASKING = {
   motion: { perm: "accelerometer", start: startMotionValues,
     has: () => "Accelerometer" in self || "DeviceMotionEvent" in self },
   camera_presence: { perm: "camera", has: () => !!navigator.mediaDevices?.getUserMedia, start: startPresenceCamera },
+  midi: { perm: "midi", has: () => !!navigator.requestMIDIAccess, start: startMidi },
 };
 const running = new Map();      // sensor -> its stop()
 const waiting = new Set();      // turned on, waiting for a tap to ask
