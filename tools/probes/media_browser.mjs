@@ -112,6 +112,11 @@ try {
   }
   await until(`window.emkay.media.state().uri && !window.emkay.media.state().paused`, process.env.SAY ? 90 : 30, "the page to play");
   log(`playing: ${JSON.stringify(await js(`window.emkay.media.state()`)).slice(0, 200)}`);
+  // asked by voice, OVOS may still be saying what it plays, and the music is
+  // ducked under it: the full volume is the one after it has spoken
+  await until(`(() => { const n = (t) => window.__bus.filter((x) => x === t).length;
+    return n("ovos.audio.output.started") <= n("ovos.audio.output.ended"); })()`, 30, "OVOS to finish speaking");
+  await sleep(1000);
   const full = await js(`window.emkay.media.state().volume`);
   await emit("ovos.audio.output.started");
   await until(`window.emkay.media.state().volume < ${full}`, 10, "ducking while OVOS speaks");
