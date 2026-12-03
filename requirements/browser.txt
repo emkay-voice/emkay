@@ -140,13 +140,13 @@ ovos-skill-autovolume
 # choose (a private GitHub repository, WebDAV), sealed with a key only your
 # devices have; skills go on a device when you say so (my.emkay.ai). Synced,
 # not connected: looks are timers, no thread that waits (Pyodide)
-ovos-PHAL-plugin-sync>=0.0.1a3
+ovos-PHAL-plugin-sync>=0.0.1a7
 ovos-skill-my-devices
 # borrowing what a browser can't do from my other devices and the house -
 # the home's lights from a Pi by the router (#191). Each Emkay keeps its own
 # brain; only the command and its answer cross, over WebRTC on the LAN, no
 # STUN. The page holds the connections (web/peers.js, peers_link.py)
-ovos-PHAL-plugin-peers>=0.0.1a8   # joining the house with a name, or with its pairing link
+ovos-PHAL-plugin-peers>=0.0.1a9   # The house page: simple on top, the rest under Advanced
 # the home by voice: lights, heat, blinds. On its own an Emkay has no home -
 # the sentence then goes straight to Home Assistant's Assist when linked; with
 # a home borrowed from the house (peers) it controls the house's lights
