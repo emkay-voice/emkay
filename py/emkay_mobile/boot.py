@@ -147,10 +147,12 @@ STORE = {"name": "Emkay", "url": "https://store.emkay.ai/data/skills.json",
          # runs on Emkay Home), with the browser test's verdict
          "device": "emkay"}
 DISTRIBUTION = {
-    # My Emkay: the code another device joins with is a link to my.emkay.ai,
-    # so the QR code on the My devices page opens My Emkay when a phone scans
-    # it; the code is after "#" and never leaves that browser
-    "PHAL": {"ovos-PHAL-plugin-sync": {"join_url": "https://my.emkay.ai/#join="}},
+    # My Emkay: the code another device joins with is a link to Emkay itself,
+    # so the QR code on the My devices page, scanned with a phone's camera,
+    # opens the phone's Emkay and it joins (app.js, #join=); the code is
+    # after "#" and never leaves that browser. Copied, it can still be pasted
+    # under Join, and my.emkay.ai logs in with it too
+    "PHAL": {"ovos-PHAL-plugin-sync": {"join_url": "https://app.emkay.ai/#join="}},
     # ovos-media-provider-local looks in ~/Music, which in a browser is empty:
     # Emkay's own (emkay_local_media) plays the folder the page was given
     "media_providers": {"local": {"enabled": False}},

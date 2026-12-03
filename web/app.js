@@ -132,6 +132,16 @@ const houseJoin = (() => {
   history.replaceState(null, "", location.pathname + location.search);
   return { code: h.get("house"), name: h.get("name") || "" };
 })();
+// Joining My Emkay (the My devices page's QR code, scanned with the phone's
+// camera): #join=<the group's code>. This Emkay joins its owner's other
+// Emkays (ovos-PHAL-plugin-sync), then shows My devices to name it. Read
+// once, then out of the address: the code never leaves this browser.
+const myJoin = (() => {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get("join")) return null;
+  history.replaceState(null, "", location.pathname + location.search);
+  return { code: h.get("join") };
+})();
 const call = brain.call;   // worker.js commands (local brain)
 // the control panel's code locks Emkay's own settings too (lock.js, #151)
 const lock = createLock({ call, t, can: !!brain.can.panel });
@@ -545,6 +555,23 @@ opening.start();
       };
       brain.onMessage(answered);
       brain.emit("ovos.peers.house.join", houseJoin);
+    }
+    if (myJoin && brain.kind === "local") {
+      const answered = (raw) => {
+        let m;
+        try { m = JSON.parse(raw); } catch { return; }
+        if (m.type !== "ovos.sync.join.response") return;
+        brain.offMessage(answered);
+        if (m.data?.error) {
+          console.warn("[emkay] joining My Emkay:", m.data.error, m.data.detail || "");
+          caption(t("my.join_failed"), null, 12000);
+        } else {
+          caption(t("my.joined"), null, 9000);
+          openPanel("sync");   // where this Emkay gets its name
+        }
+      };
+      brain.onMessage(answered);
+      brain.emit("ovos.sync.join", myJoin);
     }
     startDevice(call);   // the phone's sensors and connectivity, for PHAL
     // Emkay with its own OVOS, connected to Home Assistant (ha-device.js)
