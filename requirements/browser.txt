@@ -170,7 +170,7 @@ ovos-assist-pipeline-plugin
 
 # the setup page: the stock OpenVoiceOS control panel, with Emkay's look,
 # guide and menu from configuration (boot.py, DISTRIBUTION)
-ovos-control-panel>=0.0.1a103   # webui.companions, "provides", pages that need a plugin
+ovos-control-panel>=0.0.1a105   # pages fold the rest under Advanced
 
 # Emkay's own browser plugins, each its own package (emkay-voice/<name>):
 # the browser's speech recognition, Piper voices in WebAssembly, the
