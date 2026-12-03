@@ -117,7 +117,20 @@ forces a workaround:
     upright), compass direction, ambient light, storage, memory and CPU
     cores – whichever the browser has, and only when a value changes;
   - the camera as ovos-PHAL-plugin-camera (`ovos.phal.camera.*`), except
-    that `b64_frame` is a JPEG rather than OpenCV's raw pixel buffer.
+    that `b64_frame` is a JPEG rather than OpenCV's raw pixel buffer;
+  - someone there, seen by the camera (the `camera_presence` sensor, off
+    until turned on on the control panel's Browser device page): the screen
+    dozes when no face has been seen for a while or the room is dark, wakes
+    when a face shows up, and someone who comes and looks straight at Emkay
+    gets the face, listening – no wake word needed, once a visit. Reported
+    as `camera_person`, `camera_looking` and `camera_light`. It looks at a
+    tiny grey copy of the picture for movement and darkness, and only then
+    at a 320 px frame for faces, with OpenCV's
+    [YuNet](https://huggingface.co/opencv/face_detection_yunet) (227 KB,
+    MIT; [`fetch_vision_models.py`](tools/fetch_vision_models.py)) in a
+    worker of its own – about 20 ms a frame on a PC, so older tablets
+    manage it too. No picture is kept or leaves the device
+    ([`presence.js`](web/presence.js), [`presence-worker.js`](web/presence-worker.js)).
   The page side is [`device.js`](web/device.js).
 - **Music, radio and podcasts** play through ovos-audio's own
   `AudioService`, unchanged, as on a device without ovos-media. Its player
@@ -308,9 +321,10 @@ tools/sync_wheelhouse.sh
 python tools/build_intent_cache.py build/intent_cache en-US da-DK
 python tools/fetch_m2v_models.py build/m2v en-US da-DK
 python tools/fetch_wakeword_models.py build/oww
+python tools/fetch_vision_models.py build/vision   # needs: pip install onnx
 
 # build and serve the site on http://127.0.0.1:8080/
-EMKAY_M2V=build/m2v EMKAY_OWW=build/oww python3 tools/build_site.py wheelhouse plan.json build/intent_cache
+EMKAY_M2V=build/m2v EMKAY_OWW=build/oww EMKAY_VISION=build/vision python3 tools/build_site.py wheelhouse plan.json build/intent_cache
 python3 tools/serve.py
 
 # or run OVOS in Pyodide under Node

@@ -105,6 +105,12 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   display: flex; align-items: center; justify-content: center; font-size: 14px; }
 .off[hidden] { display: none; }
 
+/* the screen dozes (presence.js): black, faded in; a tap on it wakes the screen */
+.doze { position: fixed; inset: 0; z-index: 90; background: #000; opacity: 0;
+  transition: opacity .6s ease; }
+.doze.on { opacity: 1; }
+.doze[hidden] { display: none; }
+
 /* the language changed: one button to restart into it (app.js), above the
    panel so it is seen right where the language was chosen */
 .restart-lang { position: fixed; left: 50%; transform: translateX(-50%); z-index: 80;

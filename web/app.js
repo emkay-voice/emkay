@@ -9,7 +9,7 @@
 // app opens with it, see manifest.webmanifest).
 
 import { t, apply, setLang, onLangChange, matchLang } from "./i18n.js";
-import { onRequest as deviceRequest, startDevice } from "./device.js";
+import { onRequest as deviceRequest, startDevice, setPresenceHooks, presenceActive } from "./device.js";
 import { createMediaPlayer } from "./media.js";
 import { createLocalMedia } from "./localmedia.js";
 import { createBrain, chosenBrain } from "./brains/brain.js";
@@ -409,6 +409,42 @@ function letSleep() {
 }
 
 /**
+ * The screen dozes when the camera sees nobody for a while, or the room is
+ * dark (presence.js, an opt-in sensor of the browser PHAL plugin): a dark
+ * layer over everything, and the screen lock let go, so the device may turn
+ * its screen off by itself. Emkay still hears the wake word. A face, a tap,
+ * or Emkay listening or speaking wakes it. Someone who comes and looks
+ * straight at Emkay gets the face, listening - no wake word needed.
+ */
+const doze = {
+  on: false,
+  sleep() {
+    if (this.on) return;
+    this.on = true;
+    $("doze").hidden = false;
+    requestAnimationFrame(() => $("doze").classList.add("on"));
+    wakeSentinel?.release?.().catch(() => {});
+    wakeSentinel = null;
+  },
+  wake() {
+    if (!this.on) return;
+    this.on = false;
+    $("doze").classList.remove("on");
+    setTimeout(() => { if (!this.on) $("doze").hidden = true; }, 600);
+    if (wakeLockOn) keepAwake();
+  },
+};
+setPresenceHooks({
+  // never while Emkay listens, thinks or speaks: that counts as activity
+  sleep: () => (mic.busy || speaker.playing ? presenceActive() : doze.sleep()),
+  wake: () => doze.wake(),
+  // looked at: listen, unless Emkay is busy (listening, speaking, muted) or not started
+  look: () => { if (started && wake.active()) mic.listen({ quiet: true }); },
+});
+// any tap counts as someone there (the visage's taps come through mic.listen)
+addEventListener("pointerdown", () => presenceActive(), true);
+
+/**
  * Ask the browser to keep this site's storage (settings, downloads) even
  * when the phone runs low on space. Browsers grant it to installed apps
  * and to sites used often; the answer is shown in the menu.
@@ -506,8 +542,10 @@ const mic = {
     this.muted = muted;
     $("mic").classList.toggle("muted", muted);
   },
-  async listen() {
+  /** `quiet`: started by a look (presence.js) - hearing nothing then says nothing. */
+  async listen({ quiet = false } = {}) {
     if (this.busy || this.muted || !audioCtx) return;
+    presenceActive();
     this.busy = true;
     questionsAsked++;
     privacy.active("hear", true);
@@ -524,7 +562,7 @@ const mic = {
         const text = await browserSTT();
         wake.attach().catch(() => {});
         $("mic").className = "mic thinking";
-        if (!text) caption(t("mic.nothing"), null, 4000);
+        if (!text) quiet ? ($("caption").hidden = true) : caption(t("mic.nothing"), null, 4000);
         else {
           caption(`“${text}”`, null, 6000);
           const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
@@ -541,7 +579,8 @@ const mic = {
       });
       $("mic").className = "mic thinking";
       if (!pcm) {
-        caption(t("mic.nothing"), null, 4000);
+        if (quiet) $("caption").hidden = true;
+        else caption(t("mic.nothing"), null, 4000);
       } else {
         caption(t("mic.thinking"));
         const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
@@ -1081,6 +1120,7 @@ const speaker = {
       return this.next();
     }
     this.playing = true;
+    presenceActive();   // Emkay speaks: the screen wakes
     privacy.active("voice", true);
     if (item.meta.in_page) return this.speakInPage(item);
     try {

@@ -15,8 +15,9 @@
 Usage:
   python3 tools/build_site.py WHEELHOUSE PLAN.json [INTENT_CACHE_DIR ...]
   (EMKAY_M2V=<dir from tools/fetch_m2v_models.py> adds the m2v models,
-   EMKAY_OWW=<dir from tools/fetch_wakeword_models.py> the wake word models;
-   onnxruntime-web, which runs them, comes from node_modules)
+   EMKAY_OWW=<dir from tools/fetch_wakeword_models.py> the wake word models,
+   EMKAY_VISION=<dir from tools/fetch_vision_models.py> the camera's face
+   detector; onnxruntime-web, which runs them, comes from node_modules)
 """
 import hashlib
 import io
@@ -239,11 +240,30 @@ def add_wake_word(out: Path) -> list:
     src = os.environ.get("EMKAY_OWW")
     if not src:
         return []
+    add_ort(out)
+    shutil.copytree(src, out / "oww")
+    return sorted(f.name.rsplit("_v", 1)[0] for f in (out / "oww").glob("*_v*.onnx"))
+
+
+def add_ort(out: Path):
+    """onnxruntime-web into ort/ (once), for the wake word and the camera."""
+    if (out / "ort").exists():
+        return
     (out / "ort").mkdir()
     for name in ORT_FILES:
         shutil.copy(REPO / "node_modules/onnxruntime-web/dist" / name, out / "ort" / name)
-    shutil.copytree(src, out / "oww")
-    return sorted(f.name.rsplit("_v", 1)[0] for f in (out / "oww").glob("*_v*.onnx"))
+
+
+def add_vision(out: Path) -> bool:
+    """The camera's face detector into vision/ (web/presence-worker.js), with
+    onnxruntime-web; without EMKAY_VISION the camera presence still dozes the
+    screen in the dark and when nobody taps, but sees no faces."""
+    src = os.environ.get("EMKAY_VISION")
+    if not src:
+        return False
+    add_ort(out)
+    shutil.copytree(src, out / "vision")
+    return True
 
 
 #: piper-phonemize in WebAssembly (with espeak-ng's data), for web/piper.js
@@ -397,6 +417,7 @@ def main():
                                "source": (d / "SOURCE").read_text().strip()}
 
     wake_words = add_wake_word(OUT)
+    add_vision(OUT)
     add_piper(OUT)
     add_hivemind(OUT)
     add_whisper(OUT)

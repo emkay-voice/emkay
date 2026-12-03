@@ -12,13 +12,15 @@
 // Each API is used only where the browser has it; the rest stays silent.
 //
 // The sensors that ask the user (position, someone at the screen, the
-// microphone's level, motion values) are off until turned on in the plugin's
+// microphone's level, motion values, the camera seeing whether someone is
+// there - presence.js) are off until turned on in the plugin's
 // settings: off, they are never touched, so the browser never asks. Turned
 // on where the browser has not been allowed yet, they wait for a tap: a small
 // "Tap to allow" on the screen, since a browser asks only after a tap.
 
 import { t } from "./i18n.js";
 import { micAudio } from "./sound.js";
+import { startCameraPresence, DEFAULTS as PRESENCE_DEFAULTS } from "./presence.js";
 
 let call = null;               // app.js' call() into the worker
 // the PHAL plugin can ask (camera_check) before startDevice() has run: keep
@@ -277,12 +279,44 @@ async function startMotionValues(tapped) {
   return () => stops.forEach((s) => s());
 }
 
+/**
+ * Someone there, seen by the camera (presence.js): dozes and wakes the
+ * screen and starts listening when someone looks at Emkay - app.js gives
+ * the hooks for that (setPresenceHooks) - and reports camera_person,
+ * camera_looking and camera_light.
+ */
+let presenceOpts = { ...PRESENCE_DEFAULTS };
+let presenceCtl = null;
+let presenceHooks = {};
+const PRESENCE_SENSORS = {
+  person: { device_class: "occupancy", icon: "mdi:account-eye" },
+  looking: { icon: "mdi:eye" },
+  light: { device_class: "light", icon: "mdi:brightness-6" },
+};
+
+/** What the page does when the camera sees someone come, look or leave (app.js). */
+export function setPresenceHooks(hooks) { presenceHooks = hooks || {}; }
+
+/** Something happened on the screen (a tap, Emkay listened or spoke): awake, and the clock starts over. */
+export function presenceActive() { presenceCtl?.active(); }
+
+async function startPresenceCamera() {
+  presenceCtl = await startCameraPresence(presenceOpts, {
+    sleep: () => presenceHooks.sleep?.(),
+    wake: () => presenceHooks.wake?.(),
+    look: () => presenceHooks.look?.(),
+    report: (name, on) => sensor("camera", name, on, PRESENCE_SENSORS[name], true),
+  });
+  return () => { presenceCtl?.stop(); presenceCtl = null; };
+}
+
 const ASKING = {
   position: { perm: "geolocation", has: () => "geolocation" in navigator, start: startPosition },
   presence: { perm: "idle-detection", has: () => "IdleDetector" in self, start: startPresence },
   mic_level: { perm: "microphone", has: () => !!navigator.mediaDevices?.getUserMedia, start: startMicLevel },
   motion: { perm: "accelerometer", start: startMotionValues,
     has: () => "Accelerometer" in self || "DeviceMotionEvent" in self },
+  camera_presence: { perm: "camera", has: () => !!navigator.mediaDevices?.getUserMedia, start: startPresenceCamera },
 };
 const running = new Map();      // sensor -> its stop()
 const waiting = new Set();      // turned on, waiting for a tap to ask
@@ -403,6 +437,7 @@ async function reload() {
 /** Shut down: the screen goes dark until it is tapped. */
 function off() {
   cameraClose();
+  stopSensor("camera_presence");
   const el = document.getElementById("off");
   el.textContent = t("off");
   el.hidden = false;
@@ -423,6 +458,8 @@ export function onRequest(msg) {
     case "picture": picture(msg.id); return true;
     case "sensors":
       wanted = msg.on || {};
+      presenceOpts = { ...PRESENCE_DEFAULTS, ...(msg.camera_presence || {}) };
+      presenceCtl?.setOptions(presenceOpts);
       if (call) applySensors(wanted);
       return true;
   }
