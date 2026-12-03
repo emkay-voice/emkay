@@ -122,6 +122,16 @@ const devMode = params.has("dev");
 // written into the user configuration of this dev Emkay, whose storage is its own
 const devLang = devMode ? params.get("lang") : null;
 const brain = createBrain(devMode ? "local" : chosenBrain(params));
+// Added to an Emkay Home as one that thinks for itself (the house page's QR
+// code, "where should Emkay think?" -> here): #house=<the house's code>&name=…
+// Emkay keeps its own brain and joins the house to borrow its home
+// (ovos-PHAL-plugin-peers, #191). Read once, then out of the address.
+const houseJoin = (() => {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get("house")) return null;
+  history.replaceState(null, "", location.pathname + location.search);
+  return { code: h.get("house"), name: h.get("name") || "" };
+})();
 const call = brain.call;   // worker.js commands (local brain)
 // the control panel's code locks Emkay's own settings too (lock.js, #151)
 const lock = createLock({ call, t, can: !!brain.can.panel });
@@ -521,6 +531,21 @@ opening.start();
       if (!housePanel) $("menu-panel").onclick = () => { $("menu").hidden = true; window.open(info.house_panel, "_blank", "noopener"); };
     }
     offerSetup();
+    if (houseJoin && brain.kind === "local") {
+      // say so when peers has answered: joined, or why not
+      const answered = (raw) => {
+        let m;
+        try { m = JSON.parse(raw); } catch { return; }
+        if (m.type !== "ovos.peers.house.join.response") return;
+        brain.offMessage(answered);
+        if (m.data?.error) {
+          console.warn("[emkay] joining the house:", m.data.error, m.data.detail || "");
+          caption(t("house.join_failed"), null, 12000);
+        } else caption(t("house.joined"), null, 9000);
+      };
+      brain.onMessage(answered);
+      brain.emit("ovos.peers.house.join", houseJoin);
+    }
     startDevice(call);   // the phone's sensors and connectivity, for PHAL
     // Emkay with its own OVOS, connected to Home Assistant (ha-device.js)
     if (brain.kind === "local" && haLinkWanted()) {

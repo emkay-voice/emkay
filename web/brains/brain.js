@@ -48,13 +48,16 @@ export const BRAINS = ["local", "hivemind", "homeassistant"];
 
 /**
  * Which brain this start uses: ?brain=… for this start, else a pairing
- * link (#hivemind=…, which is also saved as the choice), else the saved
+ * link (#hivemind=…, or #house=… for an Emkay that thinks for itself and
+ * borrows from the house; also saved as the choice), else the saved
  * choice, else local – Emkay always starts without anything chosen. A
  * brain that doesn't exist yet falls back to local.
  * @param {URLSearchParams} params
  */
 export function chosenBrain(params) {
   if (/[#&]hivemind=/.test(location.hash)) setBrain("hivemind");
+  // added to the house as one that thinks for itself: its own OVOS (app.js houseJoin)
+  if (/[#&]house=/.test(location.hash)) setBrain("local");
   // back from Home Assistant's login page
   if (/^emkay-ha\./.test(params.get("state") || "") && params.get("code")) setBrain("homeassistant");
   const want = params.get("brain") || savedBrain() || "local";
