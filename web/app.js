@@ -24,6 +24,7 @@ import { createLock } from "./lock.js";
 import { chooseSpeech } from "./speech-choice.js";
 import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
+import { createPeers } from "./peers.js";
 
 // the page's warnings and errors, and its workers' (brain.on("log")), kept
 // for a log on the screen: ?log shows it (a tablet has no console at hand)
@@ -135,6 +136,9 @@ brain.on("gui", (d) => { for (const s of guiSockets) s.deliver(d.payload); });
 brain.onMessage((raw) => { for (const f of coreListeners) f(raw); });
 brain.on("audio", (d) => d.payload.sound ? speaker.playSound(d.data) : speaker.enqueue(d.data, d.payload));
 brain.on("phal", (d) => onPhal(JSON.parse(d.payload)));
+// borrowing from my other devices and the house: the WebRTC connections for
+// ovos-PHAL-plugin-peers in the worker (#191, web/peers.js)
+if (brain.kind === "local") createPeers(brain);
 brain.on("model", (d) => modelStatus.show(d.payload));   // whisper.js / piper.js downloads
 brain.on("bus", (d) => onBus(JSON.parse(d.payload), d.data));
 // the menus show what this brain has: the control panel, the skill store and

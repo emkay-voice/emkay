@@ -14,6 +14,8 @@ answers through the `js_post(kind, payload, data=None)` callable given to
   "bus"    one of the few bus events the page reacts to itself
   "phal"   from the browser PHAL plugin: a volume level, or a request
            such as {"request": "location"}
+  "peers"  for the page's WebRTC connections to my other devices and the
+           house (peers_link.py, web/peers.js)
 """
 import json
 import time
@@ -89,6 +91,10 @@ def start(js_post, user_config=None) -> str:
     # the phone's "hardware", also kiosk and local only (#23): the skills
     # send hardware-neutral bus messages, the plugin does the browser part
     phal.start(bus, lambda raw: _post("phal", raw), reload_speech=speech.reload)
+    # borrowing from my other devices and the house (ovos-PHAL-plugin-peers):
+    # the page holds the WebRTC connections, a worker has none (peers_link.py)
+    from . import peers_link
+    peers_link.post = lambda payload: _post("peers", payload)
     from . import phal_extra   # PHAL plugins the user installed (phal_extra.py)
     phal_extra.start(bus)
     boot.report("boot.services", 0.85)
@@ -719,6 +725,13 @@ def phal_position(lat=None, lon=None, error=None):
     """The browser's geolocation answer, for the PHAL plugin (ovos-phal-plugin-browser)."""
     if phal.plugin() is not None:
         phal.plugin().on_position(lat, lon, error)
+
+
+def peers_event(event, data_json):
+    """The page's WebRTC for ovos-PHAL-plugin-peers: an offer or answer
+    made, a channel opened or closed, a message on it (web/peers.js)."""
+    from . import peers_link
+    peers_link.event(event, json.loads(data_json))
 
 
 def phal_event(event, data_json):
