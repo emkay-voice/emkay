@@ -258,6 +258,8 @@ def _install(spec, constraints, opts, log, top=False, extras=(), seen=None):
     from . import github
     if isinstance(spec, str) and github.parse(spec):
         return _install_github(spec, constraints, opts, log, seen)
+    if isinstance(spec, str) and spec.endswith(".whl") and os.path.isfile(spec):
+        return _install_file(spec, constraints, opts, log, seen)
     req = Requirement(spec) if isinstance(spec, str) else spec
     key = canonicalize_name(req.name)
     if key in seen:
@@ -315,6 +317,38 @@ def _install_github(spec, constraints, opts, log, seen):
                 pass                   # one that shipped with Emkay: USER_SITE comes first
         _unpack(whl, log)
     log(f"Successfully installed {name}-{version}")
+
+
+def _install_file(path, constraints, opts, log, seen):
+    """A wheel file here, as `pip install ./x.whl`: a skill made in Emkay
+    Blocks that came through My Emkay (ovos-PHAL-plugin-sync hands its path
+    to ovos.pip.install, emkay-voice/emkay#199). Pure Python only, like
+    everything installed in the browser; a different version than the one
+    installed replaces it."""
+    from packaging.utils import canonicalize_name
+    name = os.path.basename(path)
+    if not name.endswith("-py3-none-any.whl"):
+        raise PipError(f"{name}: only pure-Python wheels can be installed in the browser")
+    with open(path, "rb") as f:
+        blob = f.read()
+    with zipfile.ZipFile(io.BytesIO(blob)) as whl:
+        meta = _wheel_metadata(whl)
+        dist, version = meta["Name"], meta["Version"]
+        seen.add(canonicalize_name(dist))
+        have = _installed(dist)
+        if have is not None and have.version == version:
+            log(f"Requirement already satisfied: {dist}=={version} (from {name})")
+            return
+        log(f"Processing {name}")
+        for dep in _requirements(meta, ()):
+            _install(dep, constraints, opts, log, seen=seen)
+        if have is not None:
+            try:
+                _uninstall(dist, log)
+            except PipError:
+                pass                   # one that shipped with Emkay: USER_SITE comes first
+        _unpack(whl, log)
+    log(f"Successfully installed {dist}-{version}")
 
 
 def _wheel_metadata(whl):
