@@ -165,6 +165,7 @@ brain.on("bus", (d) => onBus(JSON.parse(d.payload), d.data));
 // the network log belong to the OVOS in this browser
 $("menu-panel").hidden = !brain.can.panel;
 $("menu-my").hidden = !brain.can.panel;   // its page is in this Emkay's own panel
+$("menu-house").hidden = !brain.can.panel;
 $("menu-store").hidden = !brain.can.store;
 $("menu-network").hidden = !brain.can.netlog;
 $("local-only").hidden = !brain.can.netlog;     // the PHAL plugin of the OVOS in this browser
@@ -1718,6 +1719,9 @@ $("menu-panel").onclick = () => openFromMenu("panel", () => openPanel());
 /** My Emkay: the sync plugin's own page (My devices) in the control panel,
  * where this Emkay starts sharing, joins the others or shows its code. */
 $("menu-my").onclick = () => openFromMenu("panel", () => openPanel("sync"));
+/** The house: the peers plugin's page – join the house with a link or code,
+ * see the other devices, try it. */
+$("menu-house").onclick = () => openFromMenu("panel", () => openPanel("peers"));
 /** ⚙: Emkay's settings (the device, and the way on). */
 $("menu-button").onclick = () => {
   if (!$("menu").hidden) { $("menu").hidden = true; return; }
