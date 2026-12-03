@@ -357,6 +357,8 @@ const commands = {
     main.panel_request(method, path, query, JSON.stringify(headers), body ? new Uint8Array(body) : null),
   /** Something the page saw for the PHAL plugin (device.js, ovos-phal-plugin-browser). */
   phal_event: ({ event, data }) => promising(main.phal_event, event, JSON.stringify(data ?? {})),
+  /** The page's WebRTC for ovos-PHAL-plugin-peers (web/peers.js, py/emkay_mobile/peers_link.py). */
+  peers_event: ({ event, ...args }) => promising(main.peers_event, event, JSON.stringify(args)),
   /** Write the IndexedDB-backed folders now (before a reload). */
   sync: () => syncfs(false),
   /** The page's answer to the PHAL plugin's location request. */

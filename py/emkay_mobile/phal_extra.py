@@ -22,9 +22,10 @@ from pathlib import Path
 
 BUILT_IN = {"ovos-phal-plugin-browser"}
 #: in Emkay's build (requirements/browser.txt): the MIDI instrument that
-#: karaoke, the jam band and the music teacher play on, and My Emkay (sync
-#: with your other Emkays)
-SHIPPED = ("ovos-phal-plugin-midi", "ovos-PHAL-plugin-sync")
+#: karaoke, the jam band and the music teacher play on, My Emkay (sync
+#: with your other Emkays), and borrowing from my other devices and the
+#: house (peers - its connector is the page's WebRTC, peers_link.py)
+SHIPPED = ("ovos-phal-plugin-midi", "ovos-PHAL-plugin-sync", "ovos-PHAL-plugin-peers")
 _running: dict = {}
 _known: set | None = None    # the entry points there were before an install
 
@@ -69,6 +70,9 @@ def _start(bus, name, cls) -> bool:
             print(f"[emkay] PHAL plugin {name}: not for this device")
             return False
         _running[name] = cls(bus=bus, config=cfg)
+        if name == "ovos-PHAL-plugin-peers":
+            from . import peers_link
+            peers_link.attach(_running[name])
         print(f"[emkay] PHAL plugin {name} started")
         return True
     except Exception as e:
