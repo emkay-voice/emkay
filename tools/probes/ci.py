@@ -171,7 +171,8 @@ PROBES = [
     ("phal_browser.mjs", {}, [], [
         r'internet_check: \[\{"internet_connected": true',
         r'camera\.get: .*"b64_frame"',
-        r'sensors before: \{"position": "off", "presence": "off", "mic_level": "off", "motion": "off", "camera_presence": "off"\}',
+        # every sensor starts off; ones added later (midi, #173 MIDI keyboards) must be off too
+        r'sensors before: \{"position": "off", "presence": "off", "mic_level": "off", "motion": "off", "camera_presence": "off"(, "\w+": "off")*\}',
         r'sensors after: \{"states": \{"position": "on".*"position": "55\.9731,12\.4961"',
         r"capabilities: .*power=ovos-phal-plugin-browser",
         r"page reloaded: true",
