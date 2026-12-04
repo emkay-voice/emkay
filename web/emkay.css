@@ -242,6 +242,9 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .brain-choice .brain-sub input { margin-top: 3px; }
 .brain-choice .brain-sub span { display: flex; flex-direction: column; }
 .brain-choice .brain-sub small { opacity: .7; }
+.brain-choice .brain-sub-title { margin: 2px 0 8px 52px; font-size: 13px; opacity: .6; text-transform: uppercase; letter-spacing: .04em; }
+.brain-choice .brain-sub-note { margin: -2px 0 10px 52px; font-size: 14px; opacity: .7; }
+.brain-choice .brain-sub-note[hidden] { display: none; }
 /* Emkay Dev (?dev, web/dev.js): this Emkay runs a skill from an editor –
    bottom left, so the corners and the passing messages stay free */
 .dev-badge { position: fixed; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 50;
