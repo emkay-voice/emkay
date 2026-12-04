@@ -17,6 +17,10 @@ const OPTIONS = [
   { kind: "homeassistant", icon: "menu/smart-home.svg" },   // #29
 ];
 
+/** More rows under "on this device" (connections.js: My Emkay, sharing with the house). */
+let localRows = null;
+export function addLocalRows(make) { localRows = make; }
+
 /** Start again in `kind` (a reload: one brain per page). */
 function switchTo(kind) {
   setBrain(kind);
@@ -67,7 +71,11 @@ export function chooseBrain(current, onClose = () => {}, allow = async () => tru
       switchTo(o.kind);
     };
     card.append(b);
-    if (o.kind === "local") card.append(haLinkRow(box, allow));
+    if (o.kind === "local") {
+      card.append(haLinkRow(box, allow));
+      // what this Emkay shares while it thinks here – only when it does now
+      if (localRows && current === "local") card.append(...localRows(box));
+    }
   }
   const close = document.createElement("button");
   close.className = "secondary";
