@@ -17,7 +17,9 @@ const OPTIONS = [
   { kind: "homeassistant", icon: "menu/smart-home.svg" },   // #29
 ];
 
-/** More rows under "on this device" (connections.js: My Emkay, sharing with the house). */
+/** More rows under "on this device" (connections.js: My Emkay, sharing with the
+ * house, the house's assistant); `make(box, haRow)` returns them in order, the
+ * Home Assistant row last – it hides that row while the house lends the home. */
 let localRows = null;
 export function addLocalRows(make) { localRows = make; }
 
@@ -72,9 +74,14 @@ export function chooseBrain(current, onClose = () => {}, allow = async () => tru
     };
     card.append(b);
     if (o.kind === "local") {
-      card.append(haLinkRow(box, allow));
-      // what this Emkay shares while it thinks here – only when it does now
-      if (localRows && current === "local") card.append(...localRows(box));
+      // what goes with thinking here: My Emkay, the house, the house's
+      // assistant – only when it thinks here now – and Home Assistant last
+      const title = document.createElement("p");
+      title.className = "brain-sub-title";
+      title.dataset.i18n = "brain.local.while";
+      card.append(title);
+      const ha = haLinkRow(box, allow);
+      card.append(...(localRows && current === "local" ? localRows(box, ha) : [ha]));
     }
   }
   const close = document.createElement("button");

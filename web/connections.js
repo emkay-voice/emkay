@@ -6,6 +6,8 @@
 
 import { t, apply } from "./i18n.js";
 import { chooseBrain } from "./brains/choose.js";
+import { haSettings } from "./ha-link.js";
+import { dropHaLink } from "./ha-device.js";
 
 /**
  * @param {object} o
@@ -184,7 +186,7 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
     location.reload();
   }
 
-  async function openHouse(back = null, hereOnly = false) {
+  async function openHouse(back = null, hereOnly = false, afterJoin = null) {
     closeMenu();
     if (brain.kind === "hivemind") {
       // in the house already: the same choice as "Thinks" under the listening icon
@@ -240,6 +242,7 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
           if (!r || r.error) throw new Error(r?.error || "no answer");
           say(t("house.joined"));
           c.close();
+          afterJoin?.();
         } catch (e) {
           console.warn("[emkay] joining the house:", e.message);
           b.disabled = false;
@@ -257,7 +260,7 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
   /** Under "on this device" in "Where should Emkay think?": in My Emkay, and
    * sharing with the house, each on or off. On opens the card to join (a code
    * or link); off asks, then leaves. `box` is that window. */
-  function switches(box) {
+  function switches(box, haRow = null) {
     const row = (key, icon) => {
       const label = document.createElement("label");
       label.className = "check brain-sub";
@@ -268,6 +271,13 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
     };
     const my = row("my"), house = row("house"), persona = row("persona");
     persona.hidden = true;
+    // while the house lends the home, the lights go through the house: no
+    // second way to them through Home Assistant (which the house may or may
+    // not use itself – it isn't said here)
+    const homeNote = document.createElement("p");
+    homeNote.className = "brain-sub-note";
+    homeNote.textContent = t("conn.sw.home.house");
+    homeNote.hidden = true;
     const reopen = () => { box.hidden = false; refresh(); };
     async function refresh() {
       const [sync, peers] = await Promise.all([ask("ovos.sync.status"), ask("ovos.peers.get")]);
@@ -280,6 +290,10 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
       persona.hidden = !lends;
       persona.querySelector("input").checked = !!peers?.borrowing?.["ovos.persona"];
       persona.querySelector("input").disabled = !lends;
+      const home = !!peers?.borrowing?.["ovos.home"];
+      homeNote.hidden = !home;
+      // still shown while on, so it can be turned off
+      if (haRow) haRow.hidden = home && !haSettings().link;
     }
     // the OVOS way: a persona of this Emkay's own that asks the house's
     // (ovos-persona + ovos-peer-persona-plugin, installed by the switch and
@@ -314,9 +328,19 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
       };
     };
     wire(my, null, openMy, "ovos.sync.leave", "conn.my.leave.sure");
-    wire(house, null, (back) => openHouse(back, true), "ovos.peers.house.leave", "conn.house.leave.sure");
+    wire(house, null, (back) => {
+      // one way to the lights: sharing with the house takes over from Home
+      // Assistant here - turned off once this Emkay is in the house (the
+      // login is kept, for turning it on again; dropHaLink starts again)
+      let after = null;
+      if (haSettings().link) {
+        if (!confirm(t("conn.sw.house.ha"))) { back(); return; }
+        after = dropHaLink;
+      }
+      return openHouse(back, true, after);
+    }, "ovos.peers.house.leave", "conn.house.leave.sure");
     refresh();
-    return [my, house, persona];
+    return [my, house, persona, ...(haRow ? [haRow] : []), homeNote];
   }
 
   return { render, openMy, openHouse, switches };
