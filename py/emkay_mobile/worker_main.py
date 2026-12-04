@@ -692,6 +692,13 @@ async def gh_remove(name: str) -> str:
     return json.dumps(await _pip("ovos.pip.uninstall", {"packages": [name]}))
 
 
+async def house_persona(on: bool) -> str:
+    """The switch "Ask the house's assistant when I don't know" (house_persona.py).
+    JSON {ok, error?, detail?, lent?}."""
+    from . import house_persona as hp
+    return json.dumps(await hp.turn(bool(on), _pip))
+
+
 def gh_installed() -> str:
     """JSON list of what was installed from GitHub (github.installed)."""
     from . import github
