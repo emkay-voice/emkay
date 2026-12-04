@@ -146,6 +146,12 @@ STORE = {"name": "Emkay", "url": "https://store.emkay.ai/data/skills.json",
          # only what fits an Emkay on its own (the store also lists what only
          # runs on Emkay Home), with the browser test's verdict
          "device": "emkay"}
+#: ovos-skill-alerts' calendar and list intents, which ovos-skill-calendar
+#: and ovos-skill-lists answer instead (ovos-PHAL-plugin-calendar's SPEC.md
+#: part 6); its alarms, timers and reminders stay its own
+ALERTS_LEFT_OUT = tuple(f"ovos-skill-alerts.openvoiceos:{name}.intent" for name in (
+    "create_event", "create_list", "add_list_subitems", "query_list_names",
+    "query_list_entries", "delete_list_entries", "delete_list", "calendar_list"))
 DISTRIBUTION = {
     # My Emkay: the code another device joins with is a link to Emkay itself,
     # so the QR code on the My devices page, scanned with a phone's camera,
@@ -153,6 +159,9 @@ DISTRIBUTION = {
     # after "#" and never leaves that browser. Copied, it can still be pasted
     # under Join, and my.emkay.ai logs in with it too
     "PHAL": {"ovos-PHAL-plugin-sync": {"join_url": "https://app.emkay.ai/#join="}},
+    # ovos-skill-alerts keeps what rings; the calendar, lists and schedule
+    # skills answer the calendar and the lists (one sentence, one skill)
+    "intents": {"blacklisted_intents": list(ALERTS_LEFT_OUT)},
     # ovos-media-provider-local looks in ~/Music, which in a browser is empty:
     # Emkay's own (emkay_local_media) plays the folder the page was given
     "media_providers": {"local": {"enabled": False}},
