@@ -274,21 +274,28 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
       const m = my.querySelector("input"), h = house.querySelector("input");
       m.checked = !!sync?.joined; m.disabled = !sync;
       h.checked = !!peers?.house; h.disabled = !peers;
-      // the house's assistant (ovos-skill-house-persona): only when the house
+      // the house's assistant (a persona here that asks the house's): only when the house
       // lends one, and on only while this Emkay borrows it (off by default)
       const lends = !!peers?.house && (peers.devices || []).some((d) => (d.offers || []).includes("ovos.persona"));
       persona.hidden = !lends;
       persona.querySelector("input").checked = !!peers?.borrowing?.["ovos.persona"];
       persona.querySelector("input").disabled = !lends;
     }
-    // on and off is peers' borrowing; the text of what was asked goes to the
-    // house, so local only keeps it off (and turns it off: the skill)
+    // the OVOS way: a persona of this Emkay's own that asks the house's
+    // (ovos-persona + ovos-peer-persona-plugin, installed by the switch and
+    // taken out again; py/emkay_mobile/house_persona.py). The text of what was
+    // asked goes to the house, so local only keeps it off (and turns it off:
+    // the plugin)
     persona.querySelector("input").onchange = async (e) => {
-      const want = e.target.checked;
-      e.target.checked = !want;             // until it is done
+      const input = e.target, want = input.checked;
+      input.checked = !want;                // until it is done
       if (!(await allow())) return;
       if (want && localOnly()) return say(t("conn.sw.persona.local"));
-      await ask("ovos.peers.borrow.update", { ns: "ovos.persona", borrow: want });
+      input.disabled = true;
+      persona.querySelector("small").textContent = t(want ? "conn.sw.persona.installing" : "conn.sw.persona.removing");
+      const r = await brain.call("house_persona", { on: want }).catch((err) => ({ ok: false, error: String(err) }));
+      persona.querySelector("small").textContent = t("conn.sw.persona.hint");
+      if (!r?.ok) say(t("conn.sw.persona.failed"));
       refresh();
     };
     const wire = (label, isOn, open, leave, sure) => {

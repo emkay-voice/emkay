@@ -430,6 +430,13 @@ const commands = {
     await syncfs(false);   // the package is in ~/.local: kept for the next reload
     return out;
   },
+  // "Ask the house's assistant when I don't know": installs or removes
+  // ovos-persona and ovos-peer-persona-plugin (py/emkay_mobile/house_persona.py)
+  house_persona: async ({ on }) => {
+    const out = JSON.parse(await main.house_persona(!!on));
+    await syncfs(false);
+    return out;
+  },
   gh_remove: async ({ name }) => {
     const out = JSON.parse(await main.gh_remove(name));
     await syncfs(false);

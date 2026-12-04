@@ -10,7 +10,9 @@
 # plugins (ovos-bidirectional-translation-plugin, ovos-translate-server-plugin:
 # OVOS' translation servers, which a web page may not ask and which would send
 # what you say out of the house; offline translation needs native code) and
-# ovos-persona (no persona is set up, and it brings ovos-openai-plugin along).
+# ovos-persona (no persona is set up, and it brings ovos-openai-plugin along;
+# "Ask the house's assistant" installs it with ovos-peer-persona-plugin,
+# py/emkay_mobile/house_persona.py).
 # Any of them can be installed from the control panel. Check against
 # ovos-core's "plugins" extra when it changes.
 ovos-core
@@ -151,10 +153,6 @@ ovos-PHAL-plugin-peers>=0.0.1a11  # offers name their answer; the house's assist
 # the sentence then goes straight to Home Assistant's Assist when linked; with
 # a home borrowed from the house (peers) it controls the house's lights
 ovos-skill-home>=0.1.0a3
-# when nothing here knows: ask the house's assistant (its ovos-persona, lent
-# by peers, peers' docs/LENDING.md part 4). Off until turned on under "Where
-# should Emkay think?" - the text of what was asked goes to the house
-ovos-skill-house-persona>=0.0.1a1
 
 # who the assistant is, as Emkay: takes the place of ovos-skill-personal,
 # which boot.py blacklists (REPLACED_SKILLS)
