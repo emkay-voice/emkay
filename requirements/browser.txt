@@ -146,7 +146,7 @@ ovos-skill-my-devices
 # the home's lights from a Pi by the router (#191). Each Emkay keeps its own
 # brain; only the command and its answer cross, over WebRTC on the LAN, no
 # STUN. The page holds the connections (web/peers.js, peers_link.py)
-ovos-PHAL-plugin-peers>=0.0.1a9   # The house page: simple on top, the rest under Advanced
+ovos-PHAL-plugin-peers>=0.0.1a11  # offers name their answer; the house's assistant is opt-in
 # the home by voice: lights, heat, blinds. On its own an Emkay has no home -
 # the sentence then goes straight to Home Assistant's Assist when linked; with
 # a home borrowed from the house (peers) it controls the house's lights
