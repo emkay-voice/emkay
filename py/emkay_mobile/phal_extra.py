@@ -24,8 +24,10 @@ BUILT_IN = {"ovos-phal-plugin-browser"}
 #: in Emkay's build (requirements/browser.txt): the MIDI instrument that
 #: karaoke, the jam band and the music teacher play on, My Emkay (sync
 #: with your other Emkays), and borrowing from my other devices and the
-#: house (peers - its connector is the page's WebRTC, peers_link.py)
-SHIPPED = ("ovos-phal-plugin-midi", "ovos-PHAL-plugin-sync", "ovos-PHAL-plugin-peers")
+#: house (peers - its connector is the page's WebRTC, peers_link.py), and
+#: the calendar and lists (yours, and the house's alongside)
+SHIPPED = ("ovos-phal-plugin-midi", "ovos-PHAL-plugin-sync", "ovos-PHAL-plugin-peers",
+           "ovos-PHAL-plugin-calendar")
 _running: dict = {}
 _known: set | None = None    # the entry points there were before an install
 
