@@ -14,7 +14,7 @@ import { createMediaPlayer } from "./media.js";
 import { createLocalMedia } from "./localmedia.js";
 import { createBrain, chosenBrain } from "./brains/brain.js";
 import { haLinkWanted, startHaDevice } from "./ha-device.js";
-import { chooseBrain } from "./brains/choose.js";
+import { chooseBrain, addLocalRows } from "./brains/choose.js";
 import { createActivity } from "./activity.js";
 import { createPrivacy } from "./privacy.js";
 import { createHappened } from "./happened.js";
@@ -170,6 +170,8 @@ const connections = createConnections({ brain, openPanel: (p) => openFromMenu("p
   say: (text) => caption(text, null, 9000), allow: () => lock.allow(), closeMenu: () => { $("menu").hidden = true; } });
 $("connections").hidden = brain.kind !== "local" && brain.kind !== "hivemind";
 connections.render();
+// … and as switches under "on this device" in "Where should Emkay think?"
+if (brain.kind === "local") addLocalRows((box) => connections.switches(box));
 $("menu-store").hidden = !brain.can.store;
 $("menu-network").hidden = !brain.can.netlog;
 $("local-only").hidden = !brain.can.netlog;     // the PHAL plugin of the OVOS in this browser

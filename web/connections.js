@@ -58,7 +58,7 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
   }
 
   // ------------------------------------------------------------ a card
-  function card(title, icon) {
+  function card(title, icon, back = null) {
     document.getElementById("conn-card")?.remove();
     const box = document.createElement("div");
     box.id = "conn-card";
@@ -69,7 +69,8 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
     form.querySelector("h2 span").textContent = title;
     box.append(form);
     document.body.append(box);
-    const close = () => { box.remove(); $("menu").hidden = false; render(); };
+    // back to where the card was opened: ⚙, or "Where should Emkay think?"
+    const close = () => { box.remove(); if (back) back(); else $("menu").hidden = false; render(); };
     const el = (tag, cls, text) => {
       const e = document.createElement(tag);
       if (cls) e.className = cls;
@@ -104,9 +105,9 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
   }
 
   // ------------------------------------------------------------ My Emkays
-  async function openMy() {
+  async function openMy(back = null) {
     closeMenu();
-    const c = card(t("menu.my"), "menu/my-emkay.svg");
+    const c = card(t("menu.my"), "menu/my-emkay.svg", back);
     const sync = await ask("ovos.sync.status");
     if (sync?.joined) {
       c.form.append(c.el("p", "", t("conn.my.with")));
@@ -114,6 +115,11 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
       for (const d of sync.devices || []) ul.append(c.el("li", "", d.name || "Emkay"));
       c.form.append(ul);
       c.form.append(c.button(t("conn.my.add"), () => { c.box.remove(); openPanel("sync"); }));
+      c.form.append(c.button(t("conn.my.leave"), async () => {
+        if (!confirm(t("conn.my.leave.sure")) || !(await allow())) return;
+        await ask("ovos.sync.leave", {}, 15000);
+        c.close();
+      }, "secondary"));
     } else {
       c.form.append(c.el("p", "", t("conn.my.intro")));
       const label = c.el("label", "", t("conn.my.code"));
@@ -176,13 +182,13 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
     location.reload();
   }
 
-  async function openHouse() {
+  async function openHouse(back = null, hereOnly = false) {
     closeMenu();
     if (brain.kind === "hivemind") {
       // in the house already: the same choice as "Thinks" under the listening icon
       return chooseBrain(brain.kind, () => { $("menu").hidden = false; }, allow);
     }
-    const c = card(t("menu.house"), "menu/emkay-home.svg");
+    const c = card(t("menu.house"), "menu/emkay-home.svg", back);
     const peers = await ask("ovos.peers.get");
     if (peers?.house) {
       const home = peers.borrowing && Object.keys(peers.borrowing).length;
@@ -210,7 +216,9 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
     const input = c.el("input");
     Object.assign(input, { type: "text", autocapitalize: "off", spellcheck: false, placeholder: "http://…/#t=…" });
     label.append(input);
-    c.form.append(label, c.el("p", "conn-ask", t("conn.house.where")));
+    // from "Share with the house" (Emkay thinks here): only that choice
+    c.form.append(label);
+    if (!hereOnly) c.form.append(c.el("p", "conn-ask", t("conn.house.where")));
     const choice = (kind) => {
       const b = c.el("button", "menu-item conn-choice");
       b.type = "button";
@@ -238,9 +246,52 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
       };
       return b;
     };
-    c.form.append(choice("here"), choice("house"));
+    c.form.append(choice("here"));
+    if (!hereOnly) c.form.append(choice("house"));
     c.finish();
   }
 
-  return { render, openMy, openHouse };
+  // ------------------------------------------------------------ as switches
+  /** Under "on this device" in "Where should Emkay think?": in My Emkay, and
+   * sharing with the house, each on or off. On opens the card to join (a code
+   * or link); off asks, then leaves. `box` is that window. */
+  function switches(box) {
+    const row = (key, icon) => {
+      const label = document.createElement("label");
+      label.className = "check brain-sub";
+      label.innerHTML = `<input type="checkbox" disabled><span><b></b><small></small></span>`;
+      label.querySelector("b").textContent = t(`conn.sw.${key}`);
+      label.querySelector("small").textContent = t(`conn.sw.${key}.hint`);
+      return label;
+    };
+    const my = row("my"), house = row("house");
+    const reopen = () => { box.hidden = false; refresh(); };
+    async function refresh() {
+      const [sync, peers] = await Promise.all([ask("ovos.sync.status"), ask("ovos.peers.get")]);
+      const m = my.querySelector("input"), h = house.querySelector("input");
+      m.checked = !!sync?.joined; m.disabled = !sync;
+      h.checked = !!peers?.house; h.disabled = !peers;
+    }
+    const wire = (label, isOn, open, leave, sure) => {
+      label.querySelector("input").onchange = async (e) => {
+        const want = e.target.checked;
+        e.target.checked = !want;           // until it is done
+        if (!(await allow())) return;
+        if (want) {
+          box.hidden = true;
+          return open(reopen);
+        }
+        if (!confirm(t(sure))) return;
+        await ask(leave, {}, 15000);
+        refresh();
+        render();
+      };
+    };
+    wire(my, null, openMy, "ovos.sync.leave", "conn.my.leave.sure");
+    wire(house, null, (back) => openHouse(back, true), "ovos.peers.house.leave", "conn.house.leave.sure");
+    refresh();
+    return [my, house];
+  }
+
+  return { render, openMy, openHouse, switches };
 }
