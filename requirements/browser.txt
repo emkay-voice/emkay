@@ -151,6 +151,10 @@ ovos-PHAL-plugin-peers>=0.0.1a11  # offers name their answer; the house's assist
 # the sentence then goes straight to Home Assistant's Assist when linked; with
 # a home borrowed from the house (peers) it controls the house's lights
 ovos-skill-home>=0.1.0a3
+# when nothing here knows: ask the house's assistant (its ovos-persona, lent
+# by peers, peers' docs/LENDING.md part 4). Off until turned on under "Where
+# should Emkay think?" - the text of what was asked goes to the house
+ovos-skill-house-persona>=0.0.1a1
 
 # who the assistant is, as Emkay: takes the place of ovos-skill-personal,
 # which boot.py blacklists (REPLACED_SKILLS)
