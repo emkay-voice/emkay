@@ -168,7 +168,8 @@ export function createActivity({ on, call, t, $, el }) {
       case "ovos.common_play.skill.search_end":
         return null;
       case "speak":
-        return ["answered", "🗣", `“${d.utterance || ""}”`, t("act.said_by", {
+        // a line with SSML (say … slowly, emkay-voice/blocks#3): the words, without the markup
+        return ["answered", "🗣", `“${String(d.utterance || "").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")}”`, t("act.said_by", {
           skill: skill(d.meta?.skill || msg.skill_id), engine: nice(msg.voice || setup?.tts), where: where(msg.voice || setup?.tts) })];
       case "mycroft.stop":
         return ["note", "⏹", t("act.stop"), ""];

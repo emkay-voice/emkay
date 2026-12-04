@@ -233,6 +233,43 @@ def _stand_in(what: str):
     return None
 
 
+#: SSML's <prosody rate> as a speed (emkay-voice/blocks#3: "say … slowly")
+_RATES = {"x-slow": 0.6, "slow": 0.8, "medium": 1.0, "default": 1.0, "fast": 1.25, "x-fast": 1.5}
+
+
+def _ssml(utterance: str):
+    """(the words without markup, the speed its <prosody rate> asks for). A
+    line with SSML is said by a TTS that reads it (its `ssml_tags`) as it is;
+    any other gets the plain words, as ovos-audio's validate_ssml does - the
+    caption and the mouth always get the plain words."""
+    import html
+    import re
+    if "<" not in (utterance or ""):
+        return utterance, 1.0
+    speed = 1.0
+    found = re.search(r"""<prosody[^>]*\brate\s*=\s*["']([^"']+)["']""", utterance)
+    if found:
+        rate = found.group(1).strip().lower()
+        try:
+            speed = float(rate[:-1]) / 100 if rate.endswith("%") else _RATES.get(rate, 1.0)
+        except ValueError:
+            speed = 1.0
+    plain = html.unescape(re.sub(r"<[^>]*>", "", utterance)).replace("  ", " ").strip()
+    return plain, max(0.3, min(3.0, speed))
+
+
+def _for(engine, utterance: str) -> str:
+    """The sentence as this TTS should get it: with the SSML it reads, else plain."""
+    if "<" not in (utterance or ""):
+        return utterance
+    try:
+        if "prosody" in (getattr(engine, "ssml_tags", None) or []):
+            return engine.validate_ssml(utterance)
+    except Exception:
+        pass
+    return _ssml(utterance)[0]
+
+
 def _get_tts(utterance, path, lang):
     """The configured TTS; if it fails, the plugin from before the last
     settings change, else a stand-in (_stand_in), as ovos-audio does with its
@@ -243,14 +280,15 @@ def _get_tts(utterance, path, lang):
     global _fallback
     try:
         _check_browser("tts")
-        out = tts().get_tts(utterance, path, lang=lang)
+        engine = tts()
+        out = engine.get_tts(_for(engine, utterance), path, lang=lang)
         _previous["tts"] = None      # the new one works: the old one can go
         return out
     except Exception as e:
         if _previous["tts"] is not None and _keep_previous("tts"):
             print(f"[emkay] tts failed ({e!r}); the previous TTS speaks meanwhile")
             _interim("tts", "previous", _previous_names["tts"])
-            return _previous["tts"].get_tts(utterance, path, lang=lang)
+            return _previous["tts"].get_tts(_for(_previous["tts"], utterance), path, lang=lang)
         cfg = _config().get("tts", {})
         name = _stand_in("tts")
         if not name:
@@ -262,7 +300,7 @@ def _get_tts(utterance, path, lang):
             from ovos_plugin_manager.tts import OVOSTTSFactory
             _fallback = OVOSTTSFactory.create({"tts": {"module": name, name: cfg.get(name, {}),
                                                        "lang": _config().get("lang")}})
-        return _fallback.get_tts(utterance, path, lang=lang)
+        return _fallback.get_tts(_for(_fallback, utterance), path, lang=lang)
 
 
 def reload(keep_previous: bool = False):
@@ -498,6 +536,9 @@ def _speak_in_page(message, utterance: str, lang: str, ident: str) -> bool:
     if not getattr(engine, "speaks_in_page", False):
         return False
     settings = engine.page_settings() if hasattr(engine, "page_settings") else {}
+    utterance, speed = _ssml(utterance)   # the browser's voice: SSML's rate as its rate
+    if speed != 1.0:
+        settings = dict(settings, rate=float(settings.get("rate") or 1) * speed)
     words = max(1, len(utterance.split()))
     seconds = words / 2.6 / float(settings.get("rate") or 1)   # about 2.6 words a second
     _pending[ident] = message
@@ -551,11 +592,12 @@ def on_speak(message):
     except Exception as e:
         print(f"[emkay] tts failed: {e!r}")
         if isinstance(e, SpeechNotReady):
-            _waiting("tts", e, utterance)   # the page shows the sentence as text
+            _waiting("tts", e, _ssml(utterance)[0])   # the page shows the sentence as text
         from ovos_bus_client.message import Message
         message.forward("ovos.audio.output.error", {"error": repr(e)})
         return
     seconds = _wav_seconds(data)
+    utterance = _ssml(utterance)[0]   # the caption and the mouth: the words, without markup
     visemes = None
     if phonemes and not _blocked("tts"):   # a stand-in spoke: don't make Piper for its visemes
         try:

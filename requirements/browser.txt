@@ -193,7 +193,7 @@ ovos-control-panel>=0.0.1a105   # pages fold the rest under Advanced
 # ovos-audio's player for music, radio and podcasts, and Whisper speech
 # recognition on the phone (offline)
 ovos-stt-plugin-browser
-ovos-tts-plugin-piper-browser>=0.1.0a3
+ovos-tts-plugin-piper-browser>=0.1.0a7
 ovos-tts-plugin-browser>=0.1.0a1   # the browser's own voices (#152)
 ovos-phal-plugin-browser>=0.1.0a12   # the sensors that ask (off until turned on), attention (#173), camera presence, MIDI keyboards
 ovos-audio-plugin-browser>=0.1.0a3   # file:// tracks (your own music, #108)

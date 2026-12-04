@@ -169,10 +169,11 @@ function wav(samples, rate) {
 }
 
 /**
- * Speak `text` with `voice` (a piper-voices name, e.g. "en_GB-alan-low").
+ * Speak `text` with `voice` (a piper-voices name, e.g. "en_GB-alan-low"),
+ * at `speed` (1 is the voice's own; 0.8 a little slower).
  * Returns a WAV as a Uint8Array. The first call for a voice downloads it.
  */
-export async function synth(text, voice, speaker = 0) {
+export async function synth(text, voice, speaker = 0, speed = 1) {
   const t = performance.now();
   const [{ cfg, session: s }, o] = await Promise.all([session(voice), ort()]);
   const rate = cfg.audio.sample_rate;
@@ -183,7 +184,7 @@ export async function synth(text, voice, speaker = 0) {
     const feeds = {
       input: new o.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
       input_lengths: new o.Tensor("int64", BigInt64Array.from([BigInt(ids.length)]), [1]),
-      scales: new o.Tensor("float32", Float32Array.from([noise_scale, length_scale, noise_w]), [3]),
+      scales: new o.Tensor("float32", Float32Array.from([noise_scale, length_scale / Math.max(0.3, Math.min(3, +speed || 1)), noise_w]), [3]),
     };
     if (cfg.num_speakers > 1) feeds.sid = new o.Tensor("int64", BigInt64Array.from([BigInt(speaker)]), [1]);
     const { output } = await s.run(feeds);

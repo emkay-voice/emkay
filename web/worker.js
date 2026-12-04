@@ -102,7 +102,8 @@ globalThis.emkayNet.setLocalOnly = (on) => {
 // Piper TTS (web/piper.js), for ovos-tts-plugin-piper-browser through `js`;
 // loaded the first time a Piper voice speaks
 globalThis.emkayPiper = {
-  synth: (text, voice, speaker) => speechCall("piper", "synth", [String(text), String(voice), Number(speaker ?? 0)]),
+  // speed: 1 is normal, 0.8 a little slower (SSML <prosody rate>, emkay-voice/blocks#3)
+  synth: (text, voice, speaker, speed) => speechCall("piper", "synth", [String(text), String(voice), Number(speaker ?? 0), Number(speed ?? 1) || 1]),
   ready: (voice) => speechCall("piper", "ready", [String(voice)]),
 };
 
