@@ -167,7 +167,8 @@ brain.on("bus", (d) => onBus(JSON.parse(d.payload), d.data));
 $("menu-panel").hidden = !brain.can.panel;
 // My Emkays and the house, at the top of ⚙ (connections.js)
 const connections = createConnections({ brain, openPanel: (p) => openFromMenu("panel", () => openPanel(p)),
-  say: (text) => caption(text, null, 9000), allow: () => lock.allow(), closeMenu: () => { $("menu").hidden = true; } });
+  say: (text) => caption(text, null, 9000), allow: () => lock.allow(), closeMenu: () => { $("menu").hidden = true; },
+  localOnly: () => privacy.isLocalOnly });
 $("connections").hidden = brain.kind !== "local" && brain.kind !== "hivemind";
 connections.render();
 // … and as switches under "on this device" in "Where should Emkay think?"

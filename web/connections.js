@@ -14,8 +14,9 @@ import { chooseBrain } from "./brains/choose.js";
  * @param {(text: string) => void} o.say         a short message on the face
  * @param {() => Promise<boolean>} o.allow       may settings be changed? (lock.js)
  * @param {() => void} o.closeMenu
+ * @param {() => boolean} [o.localOnly]   is local only on? (privacy.js)
  */
-export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
+export function createConnections({ brain, openPanel, say, allow, closeMenu, localOnly = () => false }) {
   const $ = (id) => document.getElementById(id);
   const local = brain.kind === "local";
 
@@ -51,7 +52,8 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
       my.querySelector("small").textContent = sync.joined ? t("conn.my.on", { n: Math.max(n, 1) }) : t("conn.my.off");
     }
     if (peers) {
-      const home = peers.borrowing && Object.keys(peers.borrowing).length;
+      // the home only: borrowing the house's assistant is its own switch
+      const home = !!peers.borrowing?.["ovos.home"];
       house.querySelector("small").textContent = !peers.house ? t("conn.house.off")
         : home ? t("conn.house.borrow") : t("conn.house.on");
     }
@@ -264,14 +266,31 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
       label.querySelector("small").textContent = t(`conn.sw.${key}.hint`);
       return label;
     };
-    const my = row("my"), house = row("house");
+    const my = row("my"), house = row("house"), persona = row("persona");
+    persona.hidden = true;
     const reopen = () => { box.hidden = false; refresh(); };
     async function refresh() {
       const [sync, peers] = await Promise.all([ask("ovos.sync.status"), ask("ovos.peers.get")]);
       const m = my.querySelector("input"), h = house.querySelector("input");
       m.checked = !!sync?.joined; m.disabled = !sync;
       h.checked = !!peers?.house; h.disabled = !peers;
+      // the house's assistant (ovos-skill-house-persona): only when the house
+      // lends one, and on only while this Emkay borrows it (off by default)
+      const lends = !!peers?.house && (peers.devices || []).some((d) => (d.offers || []).includes("ovos.persona"));
+      persona.hidden = !lends;
+      persona.querySelector("input").checked = !!peers?.borrowing?.["ovos.persona"];
+      persona.querySelector("input").disabled = !lends;
     }
+    // on and off is peers' borrowing; the text of what was asked goes to the
+    // house, so local only keeps it off (and turns it off: the skill)
+    persona.querySelector("input").onchange = async (e) => {
+      const want = e.target.checked;
+      e.target.checked = !want;             // until it is done
+      if (!(await allow())) return;
+      if (want && localOnly()) return say(t("conn.sw.persona.local"));
+      await ask("ovos.peers.borrow.update", { ns: "ovos.persona", borrow: want });
+      refresh();
+    };
     const wire = (label, isOn, open, leave, sure) => {
       label.querySelector("input").onchange = async (e) => {
         const want = e.target.checked;
@@ -290,7 +309,7 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu }) {
     wire(my, null, openMy, "ovos.sync.leave", "conn.my.leave.sure");
     wire(house, null, (back) => openHouse(back, true), "ovos.peers.house.leave", "conn.house.leave.sure");
     refresh();
-    return [my, house];
+    return [my, house, persona];
   }
 
   return { render, openMy, openHouse, switches };
