@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 18
+DEFAULTS_VERSION = 19
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -450,6 +450,9 @@ def _browser_defaults(done: int) -> dict:
          its language has one (LOCAL_STT's `light`; Danish: Alvenir's 95 MB
          instead of Røst's 320 MB, which closed the page on a 4 GB tablet):
          where the browser reports less than 8 GB, or nothing (_small_device)
+     18. installing a skill that is there already installs its newest release
+     19. a profile: Emkay Light or the full Emkay, chosen for the device
+         (profile.py, emkay#210) – in boot() itself, after these steps
     The m2v model folders and the unused pipeline plugins are written on
     every boot, since they follow whatever the site shipped and the
     pipeline the user chose.
@@ -679,34 +682,52 @@ def _phone_language():
 
 
 def _small_device() -> bool:
-    """Whether the device is too small for a big STT model (defaults v17).
+    """Whether the device is too small for a big STT model (defaults v17):
+    the same as Emkay Light's choice (profile.for_device)."""
+    from . import profile
+    return profile.for_device() == profile.LIGHT
 
-    The browser's navigator.deviceMemory (EMKAY_DEVICE_MEMORY, worker.js):
-    Chrome rounds it down to a power of two, so a 6 GB phone says 4; under
-    8 is small. Safari and Firefox say nothing: small
-    too, since Safari gives a tab even less than Chrome does."""
-    try:
-        return float(os.environ.get("EMKAY_DEVICE_MEMORY") or 0) < 8
-    except ValueError:
+
+def _profile_step() -> bool:
+    """Emkay Light or the full Emkay (defaults v19, profile.py): chosen for
+    the device at the first start, or by ?profile= in the address. True when
+    it was chosen now (the first start says which)."""
+    from . import profile
+    now = profile.current()
+    force = os.environ.get("EMKAY_PROFILE_FORCE")
+    if not now:
+        profile.apply(profile.for_device())
         return True
+    if force in (profile.LIGHT, profile.FULL) and force != now:
+        profile.apply(force)
+    return False
 
 
-def _light_after_crash() -> bool:
+def _light_after_crash() -> str:
     """The last start ended with the page closed by the browser before the
-    ears opened (app.js, opening): too little memory for the STT model.
-    The light model is turned on, also over the user's own choice, or the
-    page would close again at every start; the page says so, and the
-    control panel can turn it off again. True when it was turned on now."""
+    ears opened (app.js, opening): too little memory. One step lighter, also
+    over the user's own choice, or the page would close again at every
+    start; the page says so, and it can be changed back:
+      - the full STT model → the light one: "model"
+      - the light model already → Emkay Light (profile.py): "profile"
+    "" when nothing was changed now."""
     if not os.environ.get("EMKAY_LAST_START_CRASHED"):
-        return False
+        return ""
     from ovos_config import Configuration
+    from . import profile
     stt = Configuration().get("stt", {})
-    if stt.get("module") != LOCAL_STT or (stt.get(LOCAL_STT) or {}).get("light"):
-        return False
-    write_user_config({"stt": {LOCAL_STT: {"light": True}}})
-    Configuration.reload()
-    print("[emkay] the last start closed the page before the ears opened: light STT model")
-    return True
+    if stt.get("module") != LOCAL_STT:
+        return ""
+    if not (stt.get(LOCAL_STT) or {}).get("light"):
+        write_user_config({"stt": {LOCAL_STT: {"light": True}}})
+        Configuration.reload()
+        print("[emkay] the last start closed the page before the ears opened: light STT model")
+        return "model"
+    if profile.current() != profile.LIGHT:
+        profile.apply(profile.LIGHT)
+        print("[emkay] the page closed again with the light model: Emkay Light")
+        return "profile"
+    return ""
 
 
 def _phone_timezone():
@@ -916,6 +937,7 @@ def start(on_message=None, user_config=None) -> dict:
     Configuration.reload()
     write_user_config(_browser_defaults(done))
     Configuration.reload()
+    profile_new = _profile_step()
     light_after_crash = _light_after_crash()
     # the default session keeps its own copy of the configuration from when
     # it was made (location and time zone, but also the intent pipeline and
@@ -963,7 +985,11 @@ def start(on_message=None, user_config=None) -> dict:
             "hotword": Configuration().get("hotwords", {}).get(
                 Configuration().get("listener", {}).get("wake_word") or "", {}),
             "stt_module": Configuration().get("stt", {}).get("module"),
-            "light_after_crash": light_after_crash,   # app.js says so
+            "light_after_crash": light_after_crash,   # "model" / "profile": app.js says so
+            # Emkay Light or the full Emkay (profile.py, #210), and whether
+            # this start chose it (the first start says which)
+            "profile": (read_user_config().get("emkay") or {}).get("profile") or "full",
+            "profile_new": profile_new,
             # where it hears and speaks, for the privacy chip (web/privacy.js)
             "speech_route": privacy.route(),
             # how the page listens, from OVOS' own listener settings

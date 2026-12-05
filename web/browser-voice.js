@@ -48,6 +48,14 @@ export async function canSpeak(lang) {
   return !!pickVoice(lang);
 }
 
+/** The languages ("da-DK", …) the browser has a voice for on the device
+ * itself – Emkay Light speaks with one of them (profile.py, #210). */
+export async function localLangs() {
+  if (!synth) return [];
+  await loaded;
+  return [...new Set(voices.filter((v) => v.localService).map((v) => v.lang).filter(Boolean))];
+}
+
 /** The voice in use for `lang` is on the net (what Emkay says leaves the device). */
 export async function voiceOnNet(lang, settings = {}) {
   if (!synth) return false;

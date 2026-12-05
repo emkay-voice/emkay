@@ -519,15 +519,36 @@ const opening = {
 };
 opening.start();
 
+/**
+ * What the worker needs to choose Emkay Light or the full Emkay at the first
+ * start (py/emkay_mobile/profile.py, #210); the memory it reads itself.
+ * A phone or tablet: Safari and Firefox don't tell the memory, so for them
+ * this decides (an iPad says it is a Mac, but has a touch screen). The
+ * voices on the device: Emkay Light speaks with one of them. ?profile=light
+ * or ?profile=full in the address chooses (tests, or to try the other).
+ */
+async function deviceInfo() {
+  const ua = navigator.userAgent || "";
+  const mobile = navigator.userAgentData?.mobile ||
+    /android|iphone|ipad|ipod|mobi/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  const localVoices = await Promise.race([browserVoice.localLangs().catch(() => []),
+    new Promise((r) => setTimeout(() => r([]), 1500))]);
+  const profile = new URLSearchParams(location.search).get("profile");
+  return { mobile: !!mobile, localVoices, profile: ["light", "full"].includes(profile) ? profile : "" };
+}
+
 (async () => {
   try {
     keepStorage();
-    const info = await call("boot", { userConfig: devLang ? { lang: devLang } : null, crashed: opening.crashed, dev: devMode });
+    const info = await call("boot", { userConfig: devLang ? { lang: devLang } : null, crashed: opening.crashed, dev: devMode,
+      device: await deviceInfo() });
     // no ears on the device to wait for (a server, another brain): nothing can close the page there
     if (!/whisper-browser/.test(info.stt_module || "")) opening.done();
     console.log("[emkay] OVOS up", info);
     setLang(info.lang);   // from here on Emkay's texts follow OVOS' language
-    if (info.light_after_crash) caption(t("light.after_crash"), null, 9000);
+    if (info.light_after_crash) caption(t(info.light_after_crash === "profile" ? "light.profile_after_crash" : "light.after_crash"), null, 9000);
+    // Emkay Light (#210): the first start says so, under its text
+    $("first-light").hidden = info.profile !== "light";
     bootInfo = info;
     ovosLang = info.lang || ovosLang;
     sttModule = info.stt_module;
@@ -1749,6 +1770,7 @@ function browserVoiceWhere() {
 function openWhere() {
   $("menu").hidden = true;
   localOnlySwitch();
+  profileSwitch();
   $("where").hidden = false;
   lock.refresh().then(() => { lockBars(); privacy.render(); });
 }
@@ -1772,6 +1794,31 @@ function localOnlySwitch() {
 }
 $("local-only").onclick = () => busSend("ovos.local_only", { enabled: !privacy.isLocalOnly });
 onLangChange(localOnlySwitch);
+
+/**
+ * Emkay Light (py/emkay_mobile/profile.py, #210): lighter speech, and
+ * offline Wikipedia and listening to the room off, for a device with little
+ * memory. Shown where Emkay hears and speaks, with what it means and how
+ * to get better recognition; switching starts Emkay again. Only for the
+ * Emkay on this device: a satellite's speech is the house's.
+ */
+function profileSwitch() {
+  const light = bootInfo?.profile === "light";
+  $("profile-light").hidden = !bootInfo || brain.kind !== "local";
+  $("profile-light").setAttribute("aria-checked", String(light));
+  $("profile-light").classList.toggle("on", light);
+  $("profile-light-hint").textContent = t(light ? "light.hint.on" : "light.hint.off");
+  $("profile-light-better").hidden = !light || brain.kind !== "local";
+}
+$("profile-light").onclick = async () => {
+  if (!(await lock.allow())) return;
+  const want = bootInfo?.profile === "light" ? "full" : "light";
+  caption(t("light.restart"), null, 4000);
+  await call("set_profile", { profile: want });
+  await call("sync").catch(() => {});
+  setTimeout(() => location.reload(), 1200);
+};
+onLangChange(profileSwitch);
 
 /** Microphone and speaker (sound.js, #128): a new microphone opens the listener's again. */
 const sound = createSound({ t, $,

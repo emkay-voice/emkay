@@ -110,6 +110,9 @@ try {
   report.booted = { s: Math.round((Date.now() - t0) / 1000), rss: rss() };
   report.booted.byKind = rss.byKind;
   log(`OVOS up, browser ${report.booted.rss} MB ${JSON.stringify(rss.byKind)}`);
+  // Emkay Light or the full Emkay (profile.py, #210): the start page shows which
+  report.profile = (await js(`!document.getElementById("first-light")?.hidden`)) ? "light" : "full";
+  log(`profile: ${report.profile}`);
   await js(`document.getElementById("start").click(); true`);
   for (let s = 0; s < settle; s += 15) {
     await sleep(15000);
