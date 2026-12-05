@@ -20,6 +20,10 @@ ovos-core
 ovos-adapt-parser
 ovos-padatious
 ovos-m2v-pipeline
+# model2vec 0.12 (4 Dec 2026) imports model2vec_rs, a Rust library with no
+# WebAssembly wheel: m2v then fails to load ("No module named 'model2vec_rs'")
+# and every sentence it should match falls through. 0.11 runs in numpy.
+model2vec<0.12
 ovos-common-query-pipeline-plugin
 ovos-ocp-pipeline-plugin
 # utterance and intent transformers, as ovos-config turns them on

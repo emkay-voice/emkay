@@ -114,7 +114,7 @@ try {
 
   // change the answer and load again: the new one is spoken
   const changed = filesOf(skillDir);
-  changed[`locale/${hello.lang}/hello.dialog`] = Buffer.from("Reloaded and ready.\n").toString("base64");
+  changed[`locale/${hello.lang.toLowerCase()}/hello.dialog`] = Buffer.from("Reloaded and ready.\n").toString("base64");
   const r2 = await op("load", { skillId, files: changed, requirements: [] });
   log(`reload: ok=${r2.ok} ${r2.result?.ok} intents=${JSON.stringify(r2.result?.intents)}`);
   await sleep(1500);
