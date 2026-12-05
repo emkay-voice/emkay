@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  actions: read     # the Pages build of the tagged commit (its site)
 
 jobs:
   release:
@@ -40,3 +41,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --title "Emkay ${GITHUB_REF_NAME#v}" --notes-file notes.md --prerelease
+      # the site of this commit, as built and tested by Pages (pages.yml), on
+      # the release: app.emkay.ai/stable/ is the newest release's site
+      # (tools/kept_builds.py, #216), and it stays when the build is no
+      # longer kept. Waits for that build if it is still running.
+      - name: Attach the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 30); do
+            run=$(gh run list -w pages.yml -c "$GITHUB_SHA" -L 1 --json databaseId -q '.[0].databaseId')
+            [ -n "$run" ] && break
+            sleep 20
+          done
+          [ -n "$run" ] || { echo "no Pages build of $GITHUB_SHA"; exit 1; }
+          gh run watch "$run" --exit-status > /dev/null
+          gh run download "$run" -n emkay-site -D site
+          gh release upload "$GITHUB_REF_NAME" site/emkay-site.tar.gz site/emkay-site.tar.gz.sha256 site/emkay-site.json
