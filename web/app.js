@@ -27,6 +27,10 @@ import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
 
+// a kept build waits for its own service worker, and a device staying on
+// another version is on its way there (kept.js, #216)
+if (window.emkayHold) await window.emkayHold;
+
 // the page's warnings and errors, and its workers' (brain.on("log")), kept
 // for a log on the screen: ?log shows it (a tablet has no console at hand)
 capture(screen.add, "page");
