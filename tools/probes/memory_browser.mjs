@@ -21,8 +21,10 @@ const url = process.argv[2] || "https://app.emkay.ai/";
 const settle = Number(process.argv[3] || 120);
 const lang = process.env.PHONE_LANG || "da-DK";
 const port = 9345;
+// the browser profile (its name must hold "emkay-chrome-memory": rss() finds the processes by it)
+const PROFILE = process.env.PROFILE_DIR || "/tmp/emkay-chrome-memory";
 const chrome = spawn(process.env.CHROME, [
-  "--headless=new", `--remote-debugging-port=${port}`, "--user-data-dir=/tmp/emkay-chrome-memory",
+  "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${PROFILE}`,
   "--window-size=390,844", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream",
   "--use-fake-ui-for-media-stream", "--no-first-run", `--lang=${lang}`, `--accept-lang=${lang}`, "about:blank"],
   { stdio: "ignore" });
@@ -52,11 +54,12 @@ function rss() {
   rss.byKind = Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, Math.round(v / 1024)]));
   return Math.round(total / 1024);
 }
-let peak = 0;
+let peak = 0, rendererPeak = 0;
 const timeline = [];
 const sampler = setInterval(() => {
   const r = rss();
   peak = Math.max(peak, r);
+  rendererPeak = Math.max(rendererPeak, rss.byKind?.renderer || 0);
   timeline.push([Math.round((Date.now() - t0) / 1000), r]);
 }, 2000);
 
@@ -116,9 +119,9 @@ try {
   await js(`document.getElementById("start").click(); true`);
   for (let s = 0; s < settle; s += 15) {
     await sleep(15000);
-    log(`browser ${rss()} MB (peak ${peak} MB) ${JSON.stringify(rss.byKind)}`);
+    log(`browser ${rss()} MB (peak ${peak} MB, page peak ${rendererPeak} MB) ${JSON.stringify(rss.byKind)}`);
   }
-  report.settled = { rss: rss(), peak, byKind: rss.byKind };
+  report.settled = { rss: rss(), peak, rendererPeak, byKind: rss.byKind };
   report.heaps = await heaps();
   log(`JS heaps: ${report.heaps.join(", ")}`);
   // EMKAY_* variables reach the report as os.environ (EMKAY_MEMORY_SKILL, EMKAY_RELEASE, ...)

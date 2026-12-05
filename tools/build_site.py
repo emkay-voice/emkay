@@ -6,6 +6,10 @@
     bundle-<hash>.zip                    every pure-Python package OVOS needs
                                          (from the wheelhouse) and emkay_mobile,
                                          unpacked into site-packages by the worker
+                                         where it can't keep files-<hash> on disk
+    files-<hash>.gz, files-<hash>.json   the same files one after another, and
+                                         their index: kept on disk and mounted
+                                         by the worker (web/bundle-fs.js)
     intents-<lang>-<hash>.zip            pre-trained padatious cache per language
     build.json                           what to load, for the worker
     hivemind-js/                         Jarbas' HiveMind-js and the @noble files it
@@ -126,6 +130,30 @@ def add_tree(zf, root: Path, arc_root: str):
     for f in sorted(root.rglob("*")):
         if f.is_file() and not SKIP_PARTS & set(f.relative_to(root).parts) and f.suffix != ".pyc":
             zf.write(f, f"{arc_root}/{f.relative_to(root)}")
+
+
+def build_bundle_files(bundle: bytes) -> dict:
+    """The bundle's files as the worker keeps them on disk (web/bundle-fs.js):
+    files-<hash>.gz, every file's bytes one after another, gzipped as one
+    stream (the browser unpacks it straight into its cache in one go, where
+    the zip's 33,000 entries one by one took ~19 s), and files-<hash>.json,
+    the index [[name, offset, size], ...]. The zip stays, for older pages and
+    for serving Emkay yourself."""
+    import gzip
+    index, data, off = [], io.BytesIO(), 0
+    with zipfile.ZipFile(io.BytesIO(bundle)) as z:
+        for item in z.infolist():
+            if item.is_dir():
+                continue
+            body = z.read(item)
+            index.append([item.filename, off, len(body)])
+            data.write(body)
+            off += len(body)
+    packed = gzip.compress(data.getvalue(), compresslevel=9, mtime=0)
+    h = short_hash(packed)
+    (OUT / f"files-{h}.gz").write_bytes(packed)
+    (OUT / f"files-{h}.json").write_text(json.dumps(index, separators=(",", ":")))
+    return {"data": f"files-{h}.gz", "index": f"files-{h}.json", "bytes": len(packed), "size": off}
 
 
 def build_bundle(wheelhouse: Path, plan: dict) -> bytes:
@@ -394,6 +422,7 @@ def main():
     bundle = build_bundle(Path(wheelhouse), plan)
     bundle_name = f"bundle-{short_hash(bundle)}.zip"
     (OUT / bundle_name).write_bytes(bundle)
+    bundle_files = build_bundle_files(bundle)
 
     intents = {}
     for lang, data in build_intents(cache_dirs).items():
@@ -436,6 +465,7 @@ def main():
         "pyodide_bytes": pyodide_bytes,
         "bundle": bundle_name,
         "bundle_bytes": len(bundle),
+        "bundle_files": bundle_files,
         "intent_cache": intents,
         "m2v_models": m2v,
         "wake_words": wake_words,
