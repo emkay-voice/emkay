@@ -136,9 +136,9 @@ ovos-skill-exercise-coach
 # AUDIO_TRANSFORMERS, on by default): good manners about swearing overheard
 # (with ovos-good-manners-pipeline-plugin, first in the pipeline, GOOD_MANNERS),
 # and auto volume, with its voice skill
-ovos-audio-transformer-plugin-overheard-manners>=0.1.0a3   # works without threads (Pyodide)
+ovos-audio-transformer-plugin-overheard-manners>=0.1.0   # works without threads (Pyodide)
 ovos-good-manners-pipeline-plugin
-ovos-audio-transformer-plugin-autovolume>=0.0.1a3   # works without threads (Pyodide)
+ovos-audio-transformer-plugin-autovolume>=0.1.0   # works without threads (Pyodide)
 ovos-skill-autovolume
 
 # My Emkay: your Emkays as one - the skills' settings, language and place,
@@ -146,17 +146,17 @@ ovos-skill-autovolume
 # choose (a private GitHub repository, WebDAV), sealed with a key only your
 # devices have; skills go on a device when you say so (my.emkay.ai). Synced,
 # not connected: looks are timers, no thread that waits (Pyodide)
-ovos-PHAL-plugin-sync>=0.0.1a7
+ovos-PHAL-plugin-sync>=0.1.0
 ovos-skill-my-devices
 # borrowing what a browser can't do from my other devices and the house -
 # the home's lights from a Pi by the router (#191). Each Emkay keeps its own
 # brain; only the command and its answer cross, over WebRTC on the LAN, no
 # STUN. The page holds the connections (web/peers.js, peers_link.py)
-ovos-PHAL-plugin-peers>=0.0.1a15  # the house's music too (ovos.media)
+ovos-PHAL-plugin-peers>=0.1.0  # the house's music too (ovos.media)
 # the home by voice: lights, heat, blinds. On its own an Emkay has no home -
 # the sentence then goes straight to Home Assistant's Assist when linked; with
 # a home borrowed from the house (peers) it controls the house's lights
-ovos-skill-home>=0.1.0a3
+ovos-skill-home>=0.1.0
 
 # the calendar, the lists and schedules by voice: "what are we doing today?",
 # "put milk on the shopping list", "what does Emil have tomorrow?". The
@@ -165,7 +165,7 @@ ovos-skill-home>=0.1.0a3
 # peers alongside: one answer, and the shopping list is the house's.
 # ovos-skill-alerts keeps what rings; its own calendar and list intents are
 # left out (boot.py, ALERTS_LEFT_OUT), so a sentence has one answer
-ovos-PHAL-plugin-calendar>=0.1.0a4   # no thread of its own here
+ovos-PHAL-plugin-calendar>=0.1.0   # no thread of its own here
 ovos-calendar-plugin-sync
 ovos-skill-calendar
 ovos-skill-lists
@@ -197,11 +197,11 @@ ovos-control-panel>=0.0.1a105   # pages fold the rest under Advanced
 # ovos-audio's player for music, radio and podcasts, and Whisper speech
 # recognition on the phone (offline)
 ovos-stt-plugin-browser
-ovos-tts-plugin-piper-browser>=0.1.0a7
-ovos-tts-plugin-browser>=0.1.0a1   # the browser's own voices (#152)
-ovos-phal-plugin-browser>=0.1.0a12   # the sensors that ask (off until turned on), attention (#173), camera presence, MIDI keyboards
-ovos-audio-plugin-browser>=0.1.0a3   # file:// tracks (your own music, #108)
-ovos-stt-plugin-whisper-browser>=0.1.0a8   # "light" (boot.py v17)
+ovos-tts-plugin-piper-browser>=0.1.0
+ovos-tts-plugin-browser>=0.1.0   # the browser's own voices (#152)
+ovos-phal-plugin-browser>=0.1.0   # the sensors that ask (off until turned on), attention (#173), camera presence, MIDI keyboards
+ovos-audio-plugin-browser>=0.1.0   # file:// tracks (your own music, #108)
+ovos-stt-plugin-whisper-browser>=0.1.0   # "light" (boot.py v17)
 
 # browser glue
 pyodide-http
