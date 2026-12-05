@@ -78,10 +78,12 @@ jobs:
       fail-fast: false
       matrix:
         # the OVOS languages with 80 % or more of the skills translated
-        # (openvoiceos.github.io/ovos-localize, stats); Emkay's own texts for
-        # each are in locale/
+        # (openvoiceos.github.io/ovos-localize, stats), plus Swedish – machine
+        # translated, see emkay-voice/design's languages.json; Emkay's own
+        # texts for each are in locale/. Norwegian (nb-NO) has its texts too,
+        # but joins here once OVOS' skills speak it (emkay-voice/design#3)
         lang: [en-US, da-DK, de-DE, fr-FR, it-IT, es-ES, gl-ES, ca-ES, eu-ES,
-               pt-PT, pt-BR, nl-NL]
+               pt-PT, pt-BR, nl-NL, sv-SE]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -49,6 +49,7 @@ const VOICES = {
   "de-de": "de_DE-thorsten-medium", "es-es": "es_ES-davefx-medium", "fr-fr": "fr_FR-siwis-medium",
   "it-it": "it_IT-paola-medium", "nl-nl": "nl_NL-pim-medium", "pt-pt": "pt_PT-tugão-medium",
   "pt-br": "pt_BR-faber-medium", "ca-es": "ca_ES-upc_ona-medium", "eu-es": "eu_ES-antton-medium",
+  "sv-se": "sv_SE-nst-medium", "nb-no": "no_NO-talesyntese-medium",
 };
 export const voiceFor = (lang) => VOICES[lang.toLowerCase()]
   || Object.entries(VOICES).find(([k]) => k.split("-")[0] === lang.split("-")[0].toLowerCase())?.[1];
