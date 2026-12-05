@@ -38,6 +38,18 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
     });
   }
 
+  /** What this Emkay borrows from the house, in words: "the home, the house's
+   * music and the family's calendar" (the offers peers borrows, LENDING.md part 6). */
+  function lentWords(peers) {
+    const order = ["ovos.home", "ovos.media", "ovos.calendar", "ovos.lists", "ovos.persona"];
+    const lent = Object.keys(peers?.borrowing || {})
+      .sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99)
+      .map((ns) => t(`conn.lent.${ns.replace(/\./g, "_")}`))
+      .filter((w) => !w.startsWith("conn.lent."));
+    if (lent.length < 2) return lent.join("");
+    return `${lent.slice(0, -1).join(", ")} ${t("conn.and")} ${lent[lent.length - 1]}`;
+  }
+
   // ------------------------------------------------------------ the two rows
   async function render() {
     const my = $("menu-my"), house = $("menu-house");
@@ -54,10 +66,9 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
       my.querySelector("small").textContent = sync.joined ? t("conn.my.on", { n: Math.max(n, 1) }) : t("conn.my.off");
     }
     if (peers) {
-      // the home only: borrowing the house's assistant is its own switch
-      const home = !!peers.borrowing?.["ovos.home"];
+      const what = lentWords(peers);
       house.querySelector("small").textContent = !peers.house ? t("conn.house.off")
-        : home ? t("conn.house.borrow") : t("conn.house.on");
+        : what ? t("conn.house.borrows", { what }) : t("conn.house.on");
     }
   }
 
@@ -195,8 +206,9 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
     const c = card(t("menu.house"), "menu/emkay-home.svg", back);
     const peers = await ask("ovos.peers.get");
     if (peers?.house) {
-      const home = peers.borrowing && Object.keys(peers.borrowing).length;
-      c.form.append(c.el("p", "", t(home ? "conn.house.with_home" : "conn.house.with")));
+      const what = lentWords(peers);
+      const home = !!what;
+      c.form.append(c.el("p", "", what ? t("conn.house.with_lent", { what }) : t("conn.house.with")));
       if (home) {
         c.form.append(c.button(t("conn.house.try"), async () => {
           const r = await ask("ovos.peers.test", {}, 10000);
