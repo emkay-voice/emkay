@@ -87,6 +87,7 @@ def start(js_post, user_config=None) -> str:
     local_media.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     _start_audio_service(bus)
     _ha_music_without_link(bus)
+    _attach_media_peer(bus)
     boot.report("boot.services", 0.6)
     # the phone's "hardware", also kiosk and local only (#23): the skills
     # send hardware-neutral bus messages, the plugin does the browser part
@@ -145,6 +146,20 @@ def _ha_music_without_link(bus):
         bus.emit(message.response(data))
     for kind in ("players", "search", "play", "control", "state"):
         bus.on(f"ovos.ha.music.{kind}", lambda m, k=kind: answer(m, k))
+
+
+def _attach_media_peer(bus):
+    """ovos-media-provider-peer (the house's music, #208) asks peers over the
+    bus. Given none, it makes its own client of OVOS' messagebus - which a
+    browser doesn't have: every "play ..." then waited 10 s for it to
+    connect and more for answers that never came (~40 s before a song
+    played, longer than media_browser waits on CI). Its attach() takes the
+    bus a host has at hand: Emkay's."""
+    try:
+        import ovos_media_provider_peer
+    except ImportError:
+        return
+    ovos_media_provider_peer.attach(bus)
 
 
 def _start_audio_service(bus):
