@@ -109,7 +109,7 @@ ovos-media-provider-ha-music
 # docs/LENDING.md part 3); without a house it answers nothing, at once.
 # "... i stuen" plays it on the house's speaker in that room instead, while
 # the house's speakers are borrowed too (part 3.4)
-ovos-media-provider-peer>=0.1.0a2
+ovos-media-provider-peer>=0.1.0
 
 # short, current facts ("who is the prime minister of denmark", "where is the
 # eiffel tower") from Wikidata and OpenStreetMap, which a browser may read -
