@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>Emkay</title>
+  <!-- GitHub Pages' page for a path that isn't there. A kept build that is
+       no longer kept (#216) goes to /boot/ to choose another one; a device
+       that stayed on it forgets it (web/kept.js) -->
+  <style>
+    html, body { background: #000; color: #9aa; font-family: system-ui, sans-serif; margin: 0; height: 100%; }
+    body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+    a { color: #9cd3f5; }
+  </style>
+  <script>
+    (function () {
+      var m = location.pathname.match(/^(.*?\/)(?:b\/(\d+)|(stable))\//);
+      if (!m) return;
+      var path = m[2] ? "b/" + m[2] + "/" : "stable/";
+      try { if (localStorage.getItem("emkay.pin") === path) localStorage.removeItem("emkay.pin"); } catch (e) {}
+      location.replace(m[1] + "boot/?gone=" + (m[2] || "stable"));
+    })();
+  </script>
+</head>
+<body>
+  <p>404</p>
+  <p><a href="/">Emkay</a></p>
+</body>
+</html>

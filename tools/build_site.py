@@ -380,8 +380,10 @@ def release_info() -> dict:
                                     capture_output=True, text=True).stdout.strip()
         except OSError:
             commit = ""
+    # kept: this build can be kept next to newer ones (/b/<n>/, #216) – its
+    # kept.js and sw.js fetch the files it shares from where kept.json says
     return {"version": version, "build": os.environ.get("GITHUB_RUN_NUMBER", "local"),
-            "commit": commit[:7]}
+            "commit": commit[:7], "kept": 1}
 
 
 def main():

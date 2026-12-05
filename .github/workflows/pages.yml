@@ -1,7 +1,7 @@
 # Build Emkay from the OVOS alpha channel and publish it on GitHub Pages.
 #
 #   wheelhouse ──┬── intents (en-US) ──┐
-#                ├── intents (da-DK) ──┼── site ── deploy
+#                ├── intents (da-DK) ──┼── site ── pages ── deploy
 #                └── intents (...)   ──┘
 #
 # wheelhouse  every package the browser runs, built with `pip wheel --pre`
@@ -16,6 +16,9 @@
 # site        Pyodide + the OVOS bundle + the intent caches + one m2v model
 #             per language, assembled into a static site, then tested in a
 #             headless Chrome (tools/probes/ci.py) before it may deploy
+# pages       that site with the latest builds before it and the newest
+#             release kept next to it (/b/<n>/, /stable/, chosen at /boot/;
+#             tools/kept_builds.py), tested again in headless Chrome
 # deploy      GitHub Pages
 #
 # To add a language: add it to `matrix.lang` below. The site job takes the
@@ -206,9 +209,6 @@ jobs:
           name: probe-logs
           path: build/probe-logs
           retention-days: 7
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/site
       # the same site as one download, for serving Emkay yourself (Emkay
       # Home, issue #30); published by the bundle job once it is deployed
       - name: Pack the site for self-hosting
@@ -224,8 +224,53 @@ jobs:
             build/emkay-site.tar.gz
             build/emkay-site.tar.gz.sha256
             build/emkay-site.json
-          retention-days: 3
+          # kept 90 days: the next builds keep this one next to them on the
+          # site (/b/<n>/, tools/kept_builds.py, #216)
+          retention-days: 90
           compression-level: 0
+
+  # The Pages site: the newest build with the latest builds before it and
+  # the newest release kept next to it (/b/<n>/, /stable/, chosen at
+  # /boot/), sharing the files they have in common (tools/kept_builds.py,
+  # #215/#216). Tested in a real headless Chrome before it may deploy.
+  pages:
+    needs: site
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read      # the earlier builds' emkay-site artifacts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # what changed between kept builds (/boot/)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: emkay-site
+          path: build
+      - name: The newest build
+        run: mkdir -p build/site && tar -xzf build/emkay-site.tar.gz -C build/site
+      - name: The kept builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/kept_builds.py fetch build/kept
+      - name: Assemble the site
+        run: |
+          python tools/kept_builds.py assemble build/site build/pages build/kept
+          du -sh build/pages
+      - name: Browser test (kept builds)
+        run: |
+          EMKAY_SITE=build/pages python tools/serve.py &
+          sleep 1
+          CHROME="$(command -v google-chrome || command -v chromium)" node tools/probes/kept_browser.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/pages
 
   # What app.emkay.ai runs, as the release "site" (a moving tag on the
   # deployed commit): emkay-site.tar.gz, its .sha256 and emkay-site.json
@@ -257,7 +302,7 @@ jobs:
           gh release upload site bundle/emkay-site.tar.gz bundle/emkay-site.tar.gz.sha256 bundle/emkay-site.json --clobber
 
   deploy:
-    needs: site
+    needs: pages
     runs-on: ubuntu-latest
     environment:
       name: github-pages

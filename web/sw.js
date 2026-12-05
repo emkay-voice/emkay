@@ -101,8 +101,43 @@ self.addEventListener("fetch", (event) => {
     // (https://<house>/emkay/) asks the house's /api/house-info and /api/home
     return event.respondWith(askedByPanel(event).then((panel) => (panel ? serve(event, path, url) : fetch(event.request))));
   }
+  if (KEPT && url.origin === self.location.origin && url.pathname.startsWith(SCOPE.pathname)
+      && event.request.method === "GET") {
+    if (event.request.mode === "navigate") { keptMap = null; return; }   // a new start: ask kept.json again
+    return event.respondWith(keptFile(event.request, url));
+  }
   if (fresh(event.request, url)) event.respondWith(revalidated(event.request));
 });
+
+// ------------------------------------------------------------ kept builds
+/**
+ * A kept build (#216: /b/<n>/, /stable/) leaves out the big files it shares
+ * with another build on the site; its kept.json says where each one is
+ * (tools/kept_builds.py). They are fetched from there and answered as a new
+ * Response, so a module's own URL (import.meta.url) stays this build's.
+ */
+const SCOPE = new URL(self.registration.scope);
+const KEPT = /\/(b\/[^/]+|stable)\/$/.test(SCOPE.pathname);
+let keptMap = null;
+
+function keptFiles() {
+  keptMap ??= fetch(new URL("kept.json", SCOPE), { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  return keptMap;
+}
+
+async function keptFile(req, url) {
+  const where = (await keptFiles())[decodeURIComponent(url.pathname.slice(SCOPE.pathname.length))];
+  if (!where) return fresh(req, url) ? revalidated(req) : fetch(req);
+  const range = req.headers.has("range");
+  let r;
+  try {
+    r = await fetch(new URL(where, SCOPE), { headers: req.headers, cache: range ? "default" : "no-cache" });
+  } catch {
+    r = await fetch(new URL(where, SCOPE), { headers: req.headers, cache: "force-cache" });   // offline
+  }
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: r.headers });
+}
 
 /**
  * The site's own files are served with max-age=14400 (Cloudflare), and a
