@@ -27,6 +27,8 @@
          with the steps Emkay chose for it (boot.py, DISTRIBUTION) -->
     <div id="first" class="first" hidden>
       <p data-i18n="first.text"></p>
+      <!-- a device with little memory: Emkay Light (#210) -->
+      <p id="first-light" class="first-light" data-i18n="first.light" hidden></p>
     </div>
     <button id="start" data-i18n="start" hidden></button>
     <button id="first-setup" class="secondary" data-i18n="first.setup" hidden></button>
@@ -134,6 +136,12 @@
       <section id="privacy" class="privacy">
         <div id="privacy-rows" class="privacy-rows"></div>
       </section>
+      <!-- Emkay Light (#210): for a device with little memory; switching starts Emkay again -->
+      <button id="profile-light" class="local-only" role="switch" hidden>
+        <span><b data-i18n="light.title"></b><small id="profile-light-hint"></small></span>
+        <span class="switch" aria-hidden="true"></span>
+      </button>
+      <p id="profile-light-better" class="small profile-light-better" data-i18n="light.better" hidden></p>
       <!-- local only: the same as "go offline" by voice (ovos-skill-guardian) -->
       <button id="local-only" class="local-only" role="switch">
         <span><b data-i18n="local.title"></b><small id="local-only-hint"></small></span>

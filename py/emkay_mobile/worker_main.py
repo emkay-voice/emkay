@@ -699,6 +699,13 @@ async def house_persona(on: bool) -> str:
     return json.dumps(await hp.turn(bool(on), _pip))
 
 
+def set_profile(name: str) -> str:
+    """The switch "Emkay Light" in the listening icon's menu (profile.py,
+    #210): JSON {profile}. The page starts again for it to take effect."""
+    from . import profile
+    return json.dumps({"profile": profile.apply(str(name))})
+
+
 def gh_installed() -> str:
     """JSON list of what was installed from GitHub (github.installed)."""
     from . import github

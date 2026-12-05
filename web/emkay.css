@@ -395,3 +395,7 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .conn .conn-choice { width: 100%; border: 0; cursor: pointer; }
 .conn .conn-choice:disabled { opacity: .6; }
 .conn button.link { background: none; border: 0; color: #9cd3f5; font-size: 13px; padding: 6px; cursor: pointer; }
+
+/* Emkay Light (#210): on the first start, and where Emkay hears and speaks */
+.first p.first-light { font-size: 13px; color: #8a96a8; margin-top: 0; }
+.profile-light-better { font-size: 12px; color: #8a96a8; margin: -4px 4px 8px; line-height: 1.4; }

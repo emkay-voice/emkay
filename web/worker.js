@@ -215,7 +215,7 @@ function bootLanguages(siteLangs, want = null) {
  * m2v models of the languages OVOS boots in are fetched (bootLanguages);
  * downloads already on this device (same hash) are skipped.
  */
-async function boot({ userConfig, crashed = false, dev = false }) {
+async function boot({ userConfig, crashed = false, dev = false, device = {} }) {
   const b = await build;
   status("boot.python");
   const index = new URL(b.pyodide_index, self.location).href;  // served with the site
@@ -294,6 +294,14 @@ importlib.invalidate_caches()
   // with the page closed (app.js, opening): boot.py picks the light STT model
   py.runPython(`import os; os.environ["EMKAY_DEVICE_MEMORY"] = ${JSON.stringify(String(self.navigator.deviceMemory ?? ""))}; ` +
     `os.environ["EMKAY_LAST_START_CRASHED"] = ${JSON.stringify(crashed ? "1" : "")}`);
+  // Emkay Light or the full Emkay (boot.py, profile.py, #210): a phone or
+  // tablet, the voices the browser has on the device, and ?profile= (app.js, deviceInfo)
+  py.globals.set("DEVICE_INFO", JSON.stringify({
+    EMKAY_DEVICE_MOBILE: device.mobile ? "1" : "",
+    EMKAY_LOCAL_VOICES: (device.localVoices || []).join(","),
+    EMKAY_PROFILE_FORCE: device.profile || "",
+  }));
+  py.runPython(`import json, os; os.environ.update(json.loads(DEVICE_INFO))`);
   // OVOS' default language is the phone's when the site has intents for it
   // (boot._phone_language); these are the phone's languages and the site's
   py.globals.set("PHONE_LANGS", (self.navigator.languages || [self.navigator.language]).join(","));
@@ -435,6 +443,12 @@ const commands = {
   // ovos-persona and ovos-peer-persona-plugin (py/emkay_mobile/house_persona.py)
   house_persona: async ({ on }) => {
     const out = JSON.parse(await main.house_persona(!!on));
+    await syncfs(false);
+    return out;
+  },
+  // the switch "Emkay Light" (py/emkay_mobile/profile.py, #210); the page starts again after it
+  set_profile: async ({ profile }) => {
+    const out = JSON.parse(main.set_profile(String(profile)));
     await syncfs(false);
     return out;
   },

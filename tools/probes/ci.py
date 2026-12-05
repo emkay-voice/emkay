@@ -182,7 +182,16 @@ PROBES = [
     # budget fails the deploy, so the default skills can't quietly outgrow
     # the small devices. Measured 2,002 MB on 5 Dec 2026.
     ("memory_browser.mjs", {"PHONE_LANG": "da-DK", "BUDGET_MB": "2400"}, [URL, "90"], [
+        r"profile: full",
         r"memory budget: peak \d+ MB of 2400 MB: ok",
+    ]),
+    # the same as Emkay Light (?profile=light, profile.py): the light STT
+    # model, no offline Wikipedia, nobody listening to the room. Measured
+    # 1,670 MB on 5 Dec 2026 – the budget follows it down as the start
+    # itself gets lighter (#13); the goal is ~1 GB for a 4 GB tablet
+    ("memory_browser.mjs", {"PHONE_LANG": "da-DK", "BUDGET_MB": "1800"}, [URL + "?profile=light", "90"], [
+        r"memory budget: peak \d+ MB of 1800 MB: ok",
+        r"profile: light",
     ]),
 ]
 

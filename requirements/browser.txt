@@ -82,7 +82,7 @@ ovos-skill-geometry
 # general knowledge from Wikipedia's ~10,000 vital articles, bundled (no
 # server): answers in English, Spanish, French and Danish when the phone is
 # offline or "go offline" is on, and competes with Wikipedia in common query
-ovos-skill-wiki-offline
+ovos-skill-wiki-offline>=0.2.2   # its summaries load one language at a time, not at import (#210)
 # "tell me a joke" is among the first things people try (the default skills
 # have no jokes); works in a browser (the store's test)
 ovos-skill-icanhazdadjokes
