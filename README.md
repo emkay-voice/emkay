@@ -239,7 +239,8 @@ forces a workaround:
   panel and, as on a device, load when the audio side starts.
 - **Language:** the site ships the OVOS languages with 80 % or more of the
   skills translated (en-US, da-DK, de-DE, fr-FR, it-IT, es-ES, gl-ES, ca-ES,
-  eu-ES, pt-PT, pt-BR, nl-NL). OVOS' default language is the phone's, when
+  eu-ES, pt-PT, pt-BR, nl-NL), plus Swedish (sv-SE), machine translated;
+  Norwegian (nb-NO) follows once OpenVoiceOS' skills speak it. OVOS' default language is the phone's, when
   it is one of them, else OVOS' own en-US. It is written to the assistant
   layer, as ipgeo does with the location, so a language chosen in the
   control panel always wins. A phone downloads only the pre-trained intents
