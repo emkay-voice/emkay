@@ -106,8 +106,10 @@ ovos-media-provider-local
 ovos-media-provider-ha-music
 # the house's music (its folder of music, radio, YouTube, SoundCloud …), borrowed
 # with peers and played here, from the house's address (#191, peers'
-# docs/LENDING.md part 3); without a house it answers nothing, at once
-ovos-media-provider-peer
+# docs/LENDING.md part 3); without a house it answers nothing, at once.
+# "... i stuen" plays it on the house's speaker in that room instead, while
+# the house's speakers are borrowed too (part 3.4)
+ovos-media-provider-peer>=0.1.0a2
 
 # short, current facts ("who is the prime minister of denmark", "where is the
 # eiffel tower") from Wikidata and OpenStreetMap, which a browser may read -
@@ -152,7 +154,7 @@ ovos-skill-my-devices
 # the home's lights from a Pi by the router (#191). Each Emkay keeps its own
 # brain; only the command and its answer cross, over WebRTC on the LAN, no
 # STUN. The page holds the connections (web/peers.js, peers_link.py)
-ovos-PHAL-plugin-peers>=0.1.0  # the house's music too (ovos.media)
+ovos-PHAL-plugin-peers>=0.1.1  # the house's music and speakers too (ovos.media, ovos.media.output)
 # the home by voice: lights, heat, blinds. On its own an Emkay has no home -
 # the sentence then goes straight to Home Assistant's Assist when linked; with
 # a home borrowed from the house (peers) it controls the house's lights
