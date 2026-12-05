@@ -3,7 +3,7 @@
 // "Where should Emkay think?" → on this device → "Connect to my Home
 // Assistant". Emkay keeps thinking with its own OVOS, and through one
 // connection to HA (ha-link.js, the general OpenVoiceOS integration,
-// andlo/ha-ovos-integration):
+// emkay-voice/ha-ovos-integration):
 //
 //   - Emkay is a device in HA: what HA asks over the OVOS bus goes onto
 //     Emkay's own bus, and Emkay's OVOS answers as any OVOS does (volume and
@@ -146,7 +146,7 @@ export function startHaDevice(brain, { lang, version, onStatus = () => {} } = {}
     }
   }
 
-  /** HA's call to the control panel in the worker (andlo/ha-ovos-integration#15). */
+  /** HA's call to the control panel in the worker (emkay-voice/ha-ovos-integration#15). */
   async function panel({ id, method, path, body, binary }) {
     let status = 400, out = { detail: "bad request" };
     if (/^\/[^]*$/.test(path || "") && !path.includes("..")) {

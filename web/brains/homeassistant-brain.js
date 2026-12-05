@@ -6,7 +6,7 @@
 // Two things run over one connection to HA's WebSocket API:
 //
 //   the device   ovos/connect + ovos/bus, from the general OpenVoiceOS
-//                integration (andlo/ha-ovos-integration, docs/protocol.md):
+//                integration (emkay-voice/ha-ovos-integration, docs/protocol.md):
 //                Emkay becomes a device in HA with volume, listening on/off,
 //                state, its sensors, "say something" – HA asks over the OVOS
 //                bus and this brain answers, as an OVOS would

@@ -474,7 +474,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
   }
 
   // ------------------------------------------------- this Emkay as a device
-  // The house (or Home Assistant through it, andlo/ha-ovos-integration#12)
+  // The house (or Home Assistant through it, emkay-voice/ha-ovos-integration#12)
   // asks for the volume and the microphone in OVOS' words; answered as an
   // OVOS would. Emkay Home lets these answers onto its bus.
   const level = { volume: 0.75, muted: false };

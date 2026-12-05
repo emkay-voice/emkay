@@ -6,7 +6,7 @@
 //   local          OVOS in this browser (worker.js + Pyodide) – today's Emkay
 //   hivemind       a hivemind-core in the house (#11)
 //   homeassistant  Home Assistant's Assist, with Emkay as a device through
-//                  the general OVOS integration (andlo/ha-ovos-integration, #29)
+//                  the general OVOS integration (emkay-voice/ha-ovos-integration, #29)
 //
 // The language between body and brain is the OVOS bus. Every brain hands
 // the page bus messages (onMessage) and takes bus messages from it (emit),

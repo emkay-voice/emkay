@@ -1,7 +1,7 @@
 // Emkay – the connection to Home Assistant, whatever Emkay thinks with.
 //
 // One address, one login, used for everything Emkay does with Home
-// Assistant (#29, andlo/ha-ovos-integration):
+// Assistant (#29, emkay-voice/ha-ovos-integration):
 //
 //   - Home Assistant as the brain (brains/homeassistant-brain.js)
 //   - Emkay with its own OVOS, connected to Home Assistant (ha-device.js):
