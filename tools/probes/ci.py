@@ -177,6 +177,13 @@ PROBES = [
         r"capabilities: .*power=ovos-phal-plugin-browser",
         r"page reloaded: true",
     ]),
+    # the memory budget (emkay#210): the browser's peak through a first
+    # start and first tap, in Danish (Røst, the heaviest model); over the
+    # budget fails the deploy, so the default skills can't quietly outgrow
+    # the small devices. Measured 2,002 MB on 5 Dec 2026.
+    ("memory_browser.mjs", {"PHONE_LANG": "da-DK", "BUDGET_MB": "2400"}, [URL, "90"], [
+        r"memory budget: peak \d+ MB of 2400 MB: ok",
+    ]),
 ]
 
 

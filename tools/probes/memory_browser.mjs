@@ -9,6 +9,11 @@
 //
 // The browser profile is kept in /tmp/emkay-chrome-memory, so a second run
 // finds the models in the cache (as a phone does on its second start).
+//
+// BUDGET_MB=2400 makes it a test (tools/probes/ci.py, emkay#210): it logs
+// "memory budget: peak … MB of … MB: ok" or "…: OVER" and exits 1 when the
+// browser's peak went over – so Emkay doesn't grow out of the small devices
+// again without anyone noticing.
 import { spawn, execSync } from "child_process";
 import { readFileSync, writeFileSync } from "fs";
 
@@ -128,6 +133,12 @@ try {
   report.timeline = timeline;
   writeFileSync(process.env.OUT || "/tmp/emkay-memory.json", JSON.stringify(report, null, 1));
   log(`report: ${process.env.OUT || "/tmp/emkay-memory.json"}`);
+  const budget = Number(process.env.BUDGET_MB || 0);
+  if (budget) {
+    const ok = !report.error && peak <= budget;
+    log(`memory budget: peak ${peak} MB of ${budget} MB: ${ok ? "ok" : "OVER"}`);
+    if (!ok) process.exitCode = 1;
+  }
   ws.close();
   chrome.kill();
 }
