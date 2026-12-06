@@ -180,18 +180,20 @@ PROBES = [
     # the memory budget (emkay#210): the browser's peak through a first
     # start and first tap, in Danish (Røst, the heaviest model); over the
     # budget fails the deploy, so the default skills can't quietly outgrow
-    # the small devices. Measured 2,002 MB on 5 Dec 2026.
-    ("memory_browser.mjs", {"PHONE_LANG": "da-DK", "BUDGET_MB": "2400"}, [URL, "90"], [
+    # the small devices. Measured 2,002 MB on 5 Dec 2026; 1,853 MB on GitHub's
+    # runner on 6 Dec with the bundle read from disk (#225).
+    ("memory_browser.mjs", {"PHONE_LANG": "da-DK", "BUDGET_MB": "2100"}, [URL, "90"], [
         r"profile: full",
-        r"memory budget: peak \d+ MB of 2400 MB: ok",
+        r"memory budget: peak \d+ MB of 2100 MB: ok",
     ]),
     # the same as Emkay Light (?profile=light, profile.py): the light STT
     # model, no offline Wikipedia, nobody listening to the room. Measured
-    # 1,634–1,777 MB on GitHub's runner on 5–6 Dec 2026 (more once m2v loads
-    # again, #226) – the budget follows it down as the start itself gets
-    # lighter (#13, bundle from disk #225); the goal is ~1 GB for a 4 GB tablet
-    ("memory_browser.mjs", {"PHONE_LANG": "da-DK", "BUDGET_MB": "1900"}, [URL + "?profile=light", "90"], [
-        r"memory budget: peak \d+ MB of 1900 MB: ok",
+    # 1,634–1,777 MB on GitHub's runner on 5–6 Dec 2026, 1,618 MB with the
+    # bundle read from disk (#225); runs differ by ~150 MB. The budget
+    # follows it down as the start itself gets lighter (#13); the goal is
+    # ~1 GB for a 4 GB tablet
+    ("memory_browser.mjs", {"PHONE_LANG": "da-DK", "BUDGET_MB": "1800"}, [URL + "?profile=light", "90"], [
+        r"memory budget: peak \d+ MB of 1800 MB: ok",
         r"profile: light",
     ]),
 ]
