@@ -26,7 +26,10 @@ ovos-m2v-pipeline
 # 0.10 runs in numpy and has all ovos-m2v-pipeline uses.
 model2vec<0.11
 ovos-common-query-pipeline-plugin
-ovos-ocp-pipeline-plugin
+# 1.5 is the OCP that loads MediaProviders (Emkay's music, radio, the house's):
+# an older one would be taken quietly if a dependency clashes (it happened:
+# mediavocab, ovos-media-provider-peer 0.1.0), and "play ..." stops working
+ovos-ocp-pipeline-plugin>=1.5.8a1
 # utterance and intent transformers, as ovos-config turns them on
 ovos-utterance-normalizer
 ovos-utterance-plugin-cancel
@@ -114,7 +117,7 @@ ovos-media-provider-ha-music
 # docs/LENDING.md part 3); without a house it answers nothing, at once.
 # "... i stuen" plays it on the house's speaker in that room instead, while
 # the house's speakers are borrowed too (part 3.4)
-ovos-media-provider-peer>=0.1.0
+ovos-media-provider-peer>=0.1.1   # 0.1.0 wanted mediavocab 2, which OCP 1.5 can't have
 
 # short, current facts ("who is the prime minister of denmark", "where is the
 # eiffel tower") from Wikidata and OpenStreetMap, which a browser may read -
