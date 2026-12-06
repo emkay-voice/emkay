@@ -248,6 +248,10 @@ def main():
                 print(f"{label} {probe}{' (retry)' if attempt == 2 else ''} ({time.time() - t:.0f} s)")
                 for e in missing:
                     print(f"     missing: {e}")
+                # the memory budget's numbers, also when it passed: the
+                # budgets are tightened from what the runner measures (#210)
+                for line in re.findall(r"^.*(?:profile: \w+|memory budget: .*)$", text, re.M):
+                    print(f"     {line.strip()}")
                 if not missing:
                     break
             if missing:
