@@ -162,11 +162,17 @@ ovos-skill-my-devices
 # the home's lights from a Pi by the router (#191). Each Emkay keeps its own
 # brain; only the command and its answer cross, over WebRTC on the LAN, no
 # STUN. The page holds the connections (web/peers.js, peers_link.py)
-ovos-PHAL-plugin-peers>=0.1.1  # the house's music and speakers too (ovos.media, ovos.media.output)
+ovos-PHAL-plugin-peers>=0.1.3  # the house's music and speakers, who is home and the internet too
 # the home by voice: lights, heat, blinds. On its own an Emkay has no home -
 # the sentence then goes straight to Home Assistant's Assist when linked; with
 # a home borrowed from the house (peers) it controls the house's lights
 ovos-skill-home>=0.1.0
+# "who is home?", "is the internet down?" by voice. A browser can't look at
+# the network: the house does (ovos-PHAL-plugin-network-scanner) and lends it
+# with peers - ovos.netscan, and someone coming home or leaving
+# (ovos.presence), the internet going (ovos.internet), for Blocks' skills
+# too. On its own the skill says it needs Emkay Home
+ovos-skill-network-scanner>=0.1.0
 
 # the calendar, the lists and schedules by voice: "what are we doing today?",
 # "put milk on the shopping list", "what does Emil have tomorrow?". The

@@ -41,7 +41,7 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
   /** What this Emkay borrows from the house, in words: "the home, the house's
    * music and the family's calendar" (the offers peers borrows, LENDING.md part 6). */
   function lentWords(peers) {
-    const order = ["ovos.home", "ovos.media", "ovos.media.output", "ovos.calendar", "ovos.lists", "ovos.persona"];
+    const order = ["ovos.home", "ovos.media", "ovos.media.output", "ovos.calendar", "ovos.lists", "ovos.netscan", "ovos.persona"];
     const lent = Object.keys(peers?.borrowing || {})
       .sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99)
       .map((ns) => t(`conn.lent.${ns.replace(/\./g, "_")}`))
