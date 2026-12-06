@@ -14,6 +14,7 @@
 
 import { matchLang } from "./langs.js";
 import * as netlog from "./netlog.js";
+import { MOUNT, mountBundle, release as releaseBundle } from "./bundle-fs.js";
 import { capture } from "./screenlog.js";
 
 // its warnings and errors, for the page's log (?log, screenlog.js)
@@ -240,8 +241,16 @@ async function boot({ userConfig, crashed = false, dev = false, device = {} }) {
   status("boot.packages");
   await py.loadPackage(b.pyodide_packages, { messageCallback: () => {} });
 
-  const bundle = await fetchBytes(b.bundle, "boot.ovos");
-  py.FS.writeFile("/tmp/bundle.zip", bundle);
+  // the OVOS packages from disk (bundle-fs.js); else unpacked into memory
+  const abs = (u) => new URL(u, self.location).href;
+  const fromDisk = await mountBundle(py, {
+    zipUrl: abs(b.bundle),
+    files: b.bundle_files && { data: abs(b.bundle_files.data), index: abs(b.bundle_files.index), size: b.bundle_files.size },
+    zip: () => fetchBytes(b.bundle, "boot.ovos"),
+    progress: (f) => status("boot.ovos", f),
+  });
+  if (!fromDisk) py.FS.writeFile("/tmp/bundle.zip", await fetchBytes(b.bundle, "boot.ovos"));
+  py.globals.set("BUNDLE_MOUNT", fromDisk ? MOUNT : "");
 
   // which downloads this device already has, by hash
   const stamp = `${home}/.local/share/emkay-mobile/downloads.json`;
@@ -271,9 +280,18 @@ async function boot({ userConfig, crashed = false, dev = false, device = {} }) {
   py.globals.set("DOWNLOADS", JSON.stringify(have));
   await py.runPythonAsync(`
 import glob, os, site, zipfile, importlib
-# the OVOS packages: a fresh copy every boot, from the browser's HTTP cache
-zipfile.ZipFile("/tmp/bundle.zip").extractall(site.getsitepackages()[0])
-os.remove("/tmp/bundle.zip")
+# the OVOS packages: mounted from disk (bundle-fs.js), before site-packages,
+# where they were unpacked before (theirs win over Pyodide's own); else a
+# fresh copy every boot, from the browser's HTTP cache, into memory
+if BUNDLE_MOUNT:
+    import sys
+    site.addsitedir(BUNDLE_MOUNT)
+    sys.path.remove(BUNDLE_MOUNT)
+    sp = site.getsitepackages()[0]
+    sys.path.insert(sys.path.index(sp) if sp in sys.path else 0, BUNDLE_MOUNT)
+else:
+    zipfile.ZipFile("/tmp/bundle.zip").extractall(site.getsitepackages()[0])
+    os.remove("/tmp/bundle.zip")
 # pre-trained padatious networks, where padatious keeps its cache
 for z in glob.glob("/tmp/intents-*.zip"):
     zipfile.ZipFile(z).extractall(os.path.expanduser("~/.local/share/mycroft"))
@@ -311,6 +329,9 @@ importlib.invalidate_caches()
   status("boot.start");
   main = py.pyimport("emkay_mobile.worker_main");
   const info = JSON.parse(main.start(post, userConfig ? py.toPy(userConfig) : null));
+  // OVOS is up and the speech models start opening: the bundle's files are
+  // read from disk from now on, not kept in memory (bundle-fs.js)
+  releaseBundle();
   info.site_langs = Object.keys(b.intent_cache || {});
   info.wake_words = b.wake_words || [];   // what wakeword.js can hear (app.js)
   info.precise_models = b.precise_models || {};   // Precise models on the site, by OVOS' model URL
