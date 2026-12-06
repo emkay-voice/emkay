@@ -62,7 +62,15 @@ def parse(spec: str):
 
 def _get(url, **kw):
     import requests
-    r = requests.get(url, timeout=60, headers={"Accept": "application/vnd.github+json"}, **kw)
+    headers = {"Accept": "application/vnd.github+json"}
+    # a token for GitHub's API, where one is set (EMKAY_GITHUB_TOKEN): the
+    # browser tests on CI share a runner's address, and its 60 requests an
+    # hour without a login are often used up by others. Only ever sent to
+    # api.github.com; nothing on the site sets it.
+    token = os.environ.get("EMKAY_GITHUB_TOKEN")
+    if token and url.startswith("https://api.github.com/"):
+        headers["Authorization"] = f"Bearer {token}"
+    r = requests.get(url, timeout=60, headers=headers, **kw)
     if r.status_code == 404:
         raise GithubError(f"Not found on GitHub: {url}")
     if r.status_code == 403 and "rate limit" in r.text.lower():

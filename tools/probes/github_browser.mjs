@@ -65,6 +65,13 @@ async function until(expression, seconds, what) {
 const text = (elId) => js(`document.getElementById(${JSON.stringify(elId)})?.textContent || ""`);
 const shown = (elId) => `!document.getElementById(${JSON.stringify(elId)}).hidden`;
 const py = (code) => js(`window.emkay.call("python", {code: ${JSON.stringify(code)}})`);
+// GITHUB_TOKEN (CI: the workflow's own): Emkay's GitHub install uses it for
+// api.github.com (github.py, EMKAY_GITHUB_TOKEN), so the runner's shared
+// 60 requests an hour without a login can't fail the test. Set after each
+// boot (a new worker), never logged.
+const ghToken = () => process.env.GITHUB_TOKEN
+  ? py(`import os; os.environ["EMKAY_GITHUB_TOKEN"] = ${JSON.stringify(process.env.GITHUB_TOKEN)}; ""`)
+  : Promise.resolve();
 const skills = async () => JSON.parse(await py("import json; from emkay_mobile import boot; json.dumps(sorted(boot._manager.plugin_skills))"));
 
 try {
@@ -72,6 +79,7 @@ try {
   await send("Page.enable");
   await send("Page.navigate", { url: `${base}?install=github:${repo}` });
   await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 400, "OVOS boot");
+  await ghToken();
   await js(`document.getElementById("start").click(); true`);
   await until(shown("github"), 60, "the GitHub card");
   await until(`document.getElementById("gh-facts").textContent.includes("·") || document.getElementById("gh-about").textContent`, 30, "repo info");
@@ -108,6 +116,7 @@ None`);
   await send("Page.navigate", { url: base });
   await sleep(3000);
   await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 400, "OVOS boot after reload");
+  await ghToken();
   await js(`document.getElementById("start").click(); true`);
   await sleep(3000);
   log(`after reload: still loaded=${(await skills()).some((s) => !before.includes(s))}`);
