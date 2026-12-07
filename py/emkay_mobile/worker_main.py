@@ -228,6 +228,10 @@ _STATE_TOPICS = {
     # asks the microphone for a recording to a file (ovos-skill-jamband: a
     # hummed melody); the page records, speech.recorded writes it
     "recognizer_loop:state.set", "recognizer_loop:record_stop",
+    # the listening mode (listener.py, as dinkum's hybrid / continuous): the
+    # page listens on without the wake word; a skill becoming active (a
+    # conversation) keeps hybrid listening open
+    "emkay.listen_mode", "intent.service.skills.activated",
 }
 
 

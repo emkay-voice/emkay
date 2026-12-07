@@ -13,7 +13,7 @@ import os
 import sys
 import time
 
-from . import browser, privacy
+from . import browser, listener, privacy
 
 if sys.platform == "emscripten":
     browser.install()
@@ -998,6 +998,8 @@ def start(on_message=None, user_config=None) -> dict:
             "listener": {k: Configuration().get("listener", {}).get(k) for k in
                          ("silence_end", "recording_timeout", "recording_timeout_with_silence")},
             "confirm_listening": Configuration().get("confirm_listening", True),
+            # wakeword / hybrid / continuous, as ovos-dinkum-listener (listener.py)
+            "listen_mode": listener.listen_mode(),
             "start_listening_sound": Configuration().get("sounds", {}).get(
                 "start_listening", "snd/start_listening.wav"),
             "error_sound": Configuration().get("sounds", {}).get("error", "snd/error.mp3"),

@@ -202,6 +202,16 @@ forces a workaround:
 - **The listener's microphone controls** (`mycroft.mic.get_status`, `mute`,
   `unmute`) are answered as ovos-dinkum-listener does; a muted mic does not
   listen.
+- **The listening modes** are dinkum's: `wakeword` (the default), `hybrid`
+  (`listener.hybrid_listen`: after a question it listens on without the wake
+  word for 10 s, and a skill becoming active – a skill in a conversation –
+  starts the 10 s again), `continuous` (`listener.continuous_listen`) and
+  `sleeping`. A skill can ask with `recognizer_loop:state.get` and change it
+  with `recognizer_loop:state.set {"mode": ...}`, as on a device – a teacher
+  asks for hybrid listening during a lesson, so a child thinking before the
+  answer needs no wake word ([`listener.py`](py/emkay_mobile/listener.py),
+  `listenOn` in [`app.js`](web/app.js)). Listening on is quiet: no listening
+  sound, and nothing said when nobody spoke.
 - **The control panel has no port to listen on.** The stock FastAPI app is
   built with `create_app(bus=..., connect_bus=False)`, as its own tests do,
   and called as ASGI inside the worker ([`panel.py`](py/emkay_mobile/panel.py));
