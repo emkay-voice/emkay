@@ -20,6 +20,23 @@ A transformer that needs STT on the device (`use_stt`, as
 ovos-audio-transformer-plugin-overheard-manners) gets Emkay's own when that
 runs on the device (Whisper in the browser), so no second model is loaded.
 Never a server, and never the fallback: room audio does not leave the device.
+
+Listening modes, as dinkum has them (`listen_mode()`):
+
+- `wakeword` – the wake word before each question (the default)
+- `hybrid` (`listener.hybrid_listen`) – after a question it listens again
+  without the wake word for 10 s; the wake word, or a skill becoming active
+  (`intent.service.skills.activated`: a skill in a conversation), starts the
+  10 s again
+- `continuous` (`listener.continuous_listen`) – always listening, no wake
+  word
+- `sleeping` – only the wake-up word
+
+`recognizer_loop:state.get` answers `recognizer_loop:state` {mode, state} and
+`recognizer_loop:state.set` {mode} changes it, as in dinkum – so a skill can
+ask for hybrid listening during a conversation and put it back after. The
+page does the listening (web/app.js, listenOn); it is told the mode with
+`emkay.listen_mode`.
 """
 from ovos_utils.log import LOG
 
@@ -137,9 +154,61 @@ def _load_and_announce():
         _announce(names())
 
 
+# ---- listening modes, as ovos-dinkum-listener has them ------------------
+
+WAKEWORD, CONTINUOUS, HYBRID, SLEEPING = "wakeword", "continuous", "hybrid", "sleeping"
+MODES = (WAKEWORD, CONTINUOUS, HYBRID, SLEEPING)
+_mode = None
+
+
+def _config_mode() -> str:
+    """The mode at the start, from the listener's settings (DinkumVoiceLoop.start)."""
+    from ovos_config import Configuration
+    cfg = Configuration().get("listener", {})
+    if cfg.get("continuous_listen", False):
+        return CONTINUOUS
+    if cfg.get("hybrid_listen", False):
+        return HYBRID
+    return WAKEWORD
+
+
+def listen_mode() -> str:
+    global _mode
+    if _mode is None:
+        _mode = _config_mode()
+    return _mode
+
+
+def _state(message):
+    """recognizer_loop:state.get: the mode and state, as dinkum answers."""
+    from ovos_bus_client.message import Message
+    message = Message.deserialize(message) if isinstance(message, str) else message
+    _bus.emit(message.reply("recognizer_loop:state",
+                            {"mode": listen_mode(), "state": "detect_wakeword"}))
+
+
+def _state_set(message):
+    """recognizer_loop:state.set {mode}: change the listening mode (the page
+    follows), then answer with the state, as dinkum does. {state: recording}
+    is the page's own (it records)."""
+    global _mode
+    from ovos_bus_client.message import Message
+    message = Message.deserialize(message) if isinstance(message, str) else message
+    mode = message.data.get("mode")
+    if mode:
+        if mode in MODES:
+            _mode = mode
+            _bus.emit(Message("emkay.listen_mode", {"mode": mode}))
+        else:
+            LOG.error(f"Invalid listen mode: {mode}")
+    _state(message)
+
+
 def start(bus, announce=None):
     """After the start (LOAD_AFTER): load the transformers, then tell the page."""
     global _bus, _announce
     _bus, _announce = bus, announce
+    bus.on("recognizer_loop:state.get", _state)
+    bus.on("recognizer_loop:state.set", _state_set)
     import asyncio
     asyncio.get_event_loop().call_later(LOAD_AFTER, _load_and_announce)

@@ -554,6 +554,7 @@ async function deviceInfo() {
     // Emkay Light (#210): the first start says so, under its text
     $("first-light").hidden = info.profile !== "light";
     bootInfo = info;
+    listenMode = info.listen_mode || "wakeword";
     ovosLang = info.lang || ovosLang;
     sttModule = info.stt_module;
     privacy.boot(info);
@@ -632,24 +633,34 @@ const mic = {
     this.muted = muted;
     $("mic").classList.toggle("muted", muted);
   },
-  /** `quiet`: started by a look (presence.js) - hearing nothing then says nothing. */
-  async listen({ quiet = false } = {}) {
+  /**
+   * `quiet`: started by a look (presence.js), or listening on in the hybrid
+   * or continuous mode (listenOn) – no listening sound, and hearing nothing
+   * then says nothing. `wait`: seconds to wait for someone to start
+   * speaking; without it the listener's recording_timeout_with_silence.
+   */
+  async listen({ quiet = false, wait = 0 } = {}) {
     if (this.busy || this.muted || !audioCtx) return;
     presenceActive();
     this.busy = true;
+    let failed = false;
     questionsAsked++;
     privacy.active("hear", true);
     $("mic").className = "mic listening";
     caption(t("mic.listening"), 0);
     // OVOS' confirm-listening sound, before the recording (so it is not in it)
-    if (bootInfo?.confirm_listening && this.startSound) await speaker.playSound(this.startSound);
+    if (!quiet && bootInfo?.confirm_listening && this.startSound) await speaker.playSound(this.startSound);
     call("record_begin");
     try {
       if (sttModule === BROWSER_STT && SpeechRecognitionAPI) {
         // the browser's recognition wants the microphone to itself: an open
         // stream of ours makes it fail ("audio-capture") on some devices
         releaseMic();
-        const text = await browserSTT();
+        // the browser's recognition gives up after a few seconds of silence:
+        // while listening on (`wait`), start it again until someone speaks
+        const until = Date.now() + wait * 1000;
+        let text = await browserSTT();
+        while (!text && wait && Date.now() < until && !this.muted && listening()) text = await browserSTT();
         wake.attach().catch(() => {});
         $("mic").className = "mic thinking";
         if (!text) quiet ? ($("caption").hidden = true) : caption(t("mic.nothing"), null, 4000);
@@ -664,8 +675,8 @@ const mic = {
       const pcm = await record({
         level: (v) => caption(t("mic.listening"), v),
         silenceMs: (l.silence_end ?? 0.7) * 1000,
-        maxSeconds: l.recording_timeout ?? 10,
-        noSpeechMs: (l.recording_timeout_with_silence ?? 3) * 1000,
+        maxSeconds: (l.recording_timeout ?? 10) + wait,
+        noSpeechMs: (wait || (l.recording_timeout_with_silence ?? 3)) * 1000,
       });
       $("mic").className = "mic thinking";
       if (!pcm) {
@@ -683,13 +694,41 @@ const mic = {
     } catch (e) {
       console.warn("[emkay] mic", e);
       caption(t("mic.error", { msg: e.message || String(e) }), null, 6000);
+      failed = true;
     } finally {
       $("mic").className = this.muted ? "mic muted" : "mic";
       privacy.active("hear", false);
       this.busy = false;
+      if (!failed) listenOn();
     }
   },
 };
+
+/**
+ * ovos-dinkum-listener's listening modes (py/emkay_mobile/listener.py): in
+ * "continuous" it listens again after every question, without the wake word;
+ * in "hybrid" it does so while the wake word – or a skill becoming active,
+ * a skill in a conversation (intent.service.skills.activated) – was heard
+ * within the last 10 s. Then the wake word is needed again.
+ */
+let listenMode = "wakeword";
+let lastWake = 0;
+const HYBRID_SECONDS = 10;
+
+function listening() {
+  return listenMode === "continuous" ||
+    (listenMode === "hybrid" && Date.now() - lastWake < HYBRID_SECONDS * 1000);
+}
+
+async function listenOn() {
+  if (listenMode !== "continuous" && listenMode !== "hybrid") return;
+  // first what Emkay says in answer (dinkum doesn't listen while it speaks)
+  while (speaker.playing) await new Promise((r) => setTimeout(r, 250));
+  await new Promise((r) => setTimeout(r, 250));
+  if (mic.busy || mic.muted || document.visibilityState !== "visible" || !listening()) return;
+  const left = listenMode === "continuous" ? 30 : HYBRID_SECONDS - (Date.now() - lastWake) / 1000;
+  if (left > 0.5) mic.listen({ quiet: true, wait: left });
+}
 
 /**
  * The listener's recording mode (recognizer_loop:state.set "recording", as in
@@ -1037,6 +1076,7 @@ const wake = {
     return !mic.busy && !mic.muted && !speaker.playing && document.visibilityState === "visible";
   },
   heard(name) {
+    lastWake = Date.now();     // hybrid listening: 10 s without the wake word from here
     call("wakeword", { name });
     mic.listen();
   },
@@ -1521,6 +1561,9 @@ function onBus(msg, data) {
     return;
   }
   if (msg.type === "mycroft.mic.listen") setTimeout(() => mic.listen(), 150);  // a skill asked a question
+  if (msg.type === "emkay.listen_mode") { listenMode = msg.data?.mode || "wakeword"; return; }
+  // hybrid listening: a skill in a conversation keeps it open (dinkum's _handle_extend_listening)
+  if (msg.type === "intent.service.skills.activated") { if (listenMode === "hybrid") lastWake = Date.now(); return; }
   if (msg.type === "recognizer_loop:state.set" && msg.data?.state === "recording") {
     recording.start(msg.data.recording_name || String(Date.now()));
     return;
