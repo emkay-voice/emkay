@@ -42,9 +42,12 @@ RAW = "https://raw.githubusercontent.com/{owner}/{repo}/{sha}/{path}"
 
 #: what is fetched: no more files or bytes than this (a skill is small).
 #: The file count is generous on purpose: a skill in all Emkay languages has
-#: hundreds of small locale files (#92); MAX_BYTES is what keeps it small.
-MAX_FILES = 2000
+#: thousands of small locale files (#92) – one dialog per sentence and
+#: language; MAX_BYTES is what keeps it small. A release on PyPI is not
+#: fetched file by file at all (pypi_release).
+MAX_FILES = 20000
 MAX_BYTES = 20_000_000
+PYPI = "https://pypi.org/pypi/{name}/{version}/json"
 #: folders a skill's package never needs
 SKIP_DIRS = {".git", ".github", ".vscode", ".devcontainer", "test", "tests", "docs",
              "node_modules", "build", "dist", "venv", ".venv", "__pycache__"}
@@ -91,11 +94,13 @@ def fetch(owner, repo, ref=None, log=print):
              and not (set(e["path"].split("/")[:-1]) & SKIP_DIRS)
              and not e["path"].split("/")[-1].startswith(".")]
     if tree.get("truncated") or len(blobs) > MAX_FILES:
-        raise GithubError(f"{owner}/{repo} has more files than a skill ({len(blobs)}+)")
+        raise GithubError(f"{owner}/{repo} has more files than a skill ({len(blobs)}+); "
+                          "a release of it on PyPI can be installed instead")
     total = sum(e.get("size", 0) for e in blobs)
     if total > MAX_BYTES:
         raise GithubError(f"{owner}/{repo} is {total // 1_000_000} MB; a skill is far smaller")
-    log(f"Fetching {owner}/{repo}@{ref} ({sha[:7]}): {len(blobs)} files")
+    log(f"Fetching {owner}/{repo}@{ref} ({sha[:7]}): {len(blobs)} files"
+        + (" – this takes a while" if len(blobs) > 1000 else ""))
     files = {}
     for e in blobs:
         url = RAW.format(owner=owner, repo=repo, sha=sha, path=quote(e["path"]))
@@ -304,11 +309,116 @@ def build_wheel(root: Path, meta: dict, url: str, sha: str, ref: str) -> tuple:
     return f"{dist}-{version}-py3-none-any.whl", buf.getvalue()
 
 
+# --- a release that is also on PyPI ----------------------------------------
+#
+# A browser can't clone, so a repo is fetched file by file: for a skill in
+# many languages that is thousands of requests. But when the commit asked for
+# is a release – its version tagged on that very commit (v1.2.0 or 1.2.0) –
+# and that version is on PyPI as a pure wheel, the wheel is the same code in
+# one file. It is installed instead, with the commit recorded as for any
+# GitHub install (direct_url.json), so updates and the list of what came
+# from GitHub work the same.
+
+def _commit_and_ref(owner, repo, ref):
+    api = API.format(owner=owner, repo=repo)
+    if not ref:
+        ref = _get(api).json()["default_branch"]
+    return _get(f"{api}/commits/{quote(ref, safe='')}").json()["sha"], ref
+
+
+def _tag_commit(owner, repo, tag):
+    """The commit a tag points at, or None."""
+    api = API.format(owner=owner, repo=repo)
+    try:
+        obj = _get(f"{api}/git/ref/tags/{quote(tag, safe='')}").json()["object"]
+    except (GithubError, KeyError):
+        return None
+    if obj.get("type") == "tag":                      # an annotated tag: its commit
+        obj = _get(obj["url"]).json()["object"]
+    return obj.get("sha")
+
+
+def pypi_release(owner, repo, ref=None, log=print):
+    """(name, version, commit, ref, wheel url) when the commit is a release on
+    PyPI as a pure wheel, else None. Never raises: if anything is unclear the
+    repo is fetched as before."""
+    import requests
+    try:
+        import tomllib
+    except ImportError:                                # pragma: no cover
+        return None
+    try:
+        sha, ref = _commit_and_ref(owner, repo, ref)
+        raw = RAW.format(owner=owner, repo=repo, sha=sha, path="pyproject.toml")
+        r = requests.get(raw, timeout=60)
+        if r.status_code != 200:
+            return None
+        project = tomllib.loads(r.text).get("project") or {}
+        name, version = project.get("name"), project.get("version")
+        if not name or not version:                    # dynamic: can't tell without building
+            return None
+        if sha not in (_tag_commit(owner, repo, f"v{version}"), _tag_commit(owner, repo, version)):
+            return None                                # not the released commit
+        r = requests.get(PYPI.format(name=name, version=version), timeout=60)
+        if r.status_code != 200:
+            return None
+        wheels = [u for u in r.json().get("urls", []) if u.get("packagetype") == "bdist_wheel"
+                  and u.get("filename", "").endswith("-py3-none-any.whl")]
+        if not wheels:
+            return None
+        log(f"{owner}/{repo}@{ref} ({sha[:7]}) is release {version}: installing its wheel from PyPI")
+        return name, version, sha, ref, wheels[0]["url"]
+    except Exception as e:                             # GitHub or PyPI not answering: as before
+        log(f"  (not checked on PyPI: {e})")
+        return None
+
+
+def with_origin(blob: bytes, url: str, sha: str, ref: str) -> bytes:
+    """A wheel with the commit it came from recorded (PEP 610 direct_url.json,
+    added to its RECORD), as for a wheel built from the repo."""
+    import base64
+    import hashlib
+    import json
+    src = zipfile.ZipFile(io.BytesIO(blob))
+    names = src.namelist()
+    info = next(n.split("/")[0] for n in names if n.split("/")[0].endswith(".dist-info"))
+    direct = json.dumps({"url": url, "vcs_info": {"vcs": "git", "commit_id": sha,
+                                                  "requested_revision": ref}}).encode()
+    digest = base64.urlsafe_b64encode(hashlib.sha256(direct).digest()).rstrip(b"=").decode()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as out:
+        for n in names:
+            data = src.read(n)
+            if n == f"{info}/direct_url.json":
+                continue
+            if n == f"{info}/RECORD":
+                lines = [l for l in data.decode().splitlines() if not l.startswith(f"{info}/direct_url.json,")]
+                rec = [l for l in lines if not l.startswith(f"{info}/RECORD,")]
+                data = ("\n".join(rec + [f"{info}/direct_url.json,sha256={digest},{len(direct)}",
+                                         f"{info}/RECORD,,"]) + "\n").encode()
+            out.writestr(n, data)
+        out.writestr(f"{info}/direct_url.json", direct)
+    return buf.getvalue()
+
+
 def wheel_for(spec: str, log=print) -> tuple:
-    """(name, version, wheel file name, wheel bytes) for a GitHub requirement."""
+    """(name, version, wheel file name, wheel bytes) for a GitHub requirement:
+    the release's wheel from PyPI when the commit is one (pypi_release), else
+    the wheel built from the repo's files."""
     p = parse(spec)
     if not p:
         raise GithubError(f"not a GitHub requirement: {spec}")
+    release = pypi_release(p["owner"], p["repo"], p["ref"], log)
+    if release:
+        import requests
+        name, version, sha, ref, wheel_url = release
+        r = requests.get(wheel_url, timeout=120)
+        r.raise_for_status()
+        url = f"https://github.com/{p['owner']}/{p['repo']}"
+        blob = with_origin(r.content, url, sha, p["ref"] or "")
+        filename = wheel_url.rsplit("/", 1)[-1]
+        log(f"  Downloaded {filename} ({len(blob) // 1024} kB) from PyPI for {url}@{sha[:7]}")
+        return name, version, filename, blob
     sha, files = fetch(p["owner"], p["repo"], p["ref"], log)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)

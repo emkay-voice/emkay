@@ -241,6 +241,12 @@ forces a workaround:
   and installs them ([`updates.py`](py/emkay_mobile/updates.py); off with
   `"auto_update": false` under `skills.installer`). What ships with the site
   follows the site; what came from GitHub is updated from there.
+  A GitHub repo can't be cloned in a browser, so its files are fetched one by
+  one ([`github.py`](py/emkay_mobile/github.py)) – thousands of requests for
+  a skill in many languages. When the commit asked for is a release (its
+  version tagged on that commit) that is on PyPI as a pure wheel, that wheel
+  is installed instead: the same code in one file, with the commit recorded
+  as for any GitHub install.
 - **Speaking** is ovos-audio's speak handler without its playback queue
   ([`speech.py`](py/emkay_mobile/speech.py)): ovos-audio's own dialog
   transformer service, the configured TTS, ovos-audio's TTS transformer
