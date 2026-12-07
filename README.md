@@ -201,7 +201,13 @@ forces a workaround:
   automatic gain are off (they distort speech); echo cancellation is on.
 - **The listener's microphone controls** (`mycroft.mic.get_status`, `mute`,
   `unmute`) are answered as ovos-dinkum-listener does; a muted mic does not
-  listen.
+  listen. `mycroft.mic.listen` listens once, as on a device, and takes two
+  optional fields for a skill that waits for a slow answer (a child thinking,
+  ovos-teacher-core): `"wait"` – seconds to wait for someone to start
+  speaking, instead of the listener's `recording_timeout_with_silence` (the
+  browser's own recognition is started again until then) – and `"quiet"` – no
+  listening sound, and no "I didn't hear anything" when nobody spoke. A
+  device's listener ignores them.
 - **The control panel has no port to listen on.** The stock FastAPI app is
   built with `create_app(bus=..., connect_bus=False)`, as its own tests do,
   and called as ASGI inside the worker ([`panel.py`](py/emkay_mobile/panel.py));

@@ -632,8 +632,14 @@ const mic = {
     this.muted = muted;
     $("mic").classList.toggle("muted", muted);
   },
-  /** `quiet`: started by a look (presence.js) - hearing nothing then says nothing. */
-  async listen({ quiet = false } = {}) {
+  /**
+   * `quiet`: started by a look (presence.js), or a skill waiting quietly for a
+   * late answer - no listening sound, and hearing nothing then says nothing.
+   * `wait`: seconds to wait for someone to start speaking (a skill asked with
+   * mycroft.mic.listen {"wait": 8}: a child thinking before answering);
+   * without it the listener's own recording_timeout_with_silence.
+   */
+  async listen({ quiet = false, wait = 0 } = {}) {
     if (this.busy || this.muted || !audioCtx) return;
     presenceActive();
     this.busy = true;
@@ -642,14 +648,18 @@ const mic = {
     $("mic").className = "mic listening";
     caption(t("mic.listening"), 0);
     // OVOS' confirm-listening sound, before the recording (so it is not in it)
-    if (bootInfo?.confirm_listening && this.startSound) await speaker.playSound(this.startSound);
+    if (!quiet && bootInfo?.confirm_listening && this.startSound) await speaker.playSound(this.startSound);
     call("record_begin");
     try {
       if (sttModule === BROWSER_STT && SpeechRecognitionAPI) {
         // the browser's recognition wants the microphone to itself: an open
         // stream of ours makes it fail ("audio-capture") on some devices
         releaseMic();
-        const text = await browserSTT();
+        // the browser's recognition gives up after a few seconds of silence:
+        // while a skill waits, start it again until someone speaks
+        const until = Date.now() + wait * 1000;
+        let text = await browserSTT();
+        while (!text && wait && Date.now() < until && !this.muted) text = await browserSTT();
         wake.attach().catch(() => {});
         $("mic").className = "mic thinking";
         if (!text) quiet ? ($("caption").hidden = true) : caption(t("mic.nothing"), null, 4000);
@@ -664,8 +674,8 @@ const mic = {
       const pcm = await record({
         level: (v) => caption(t("mic.listening"), v),
         silenceMs: (l.silence_end ?? 0.7) * 1000,
-        maxSeconds: l.recording_timeout ?? 10,
-        noSpeechMs: (l.recording_timeout_with_silence ?? 3) * 1000,
+        maxSeconds: (l.recording_timeout ?? 10) + wait,
+        noSpeechMs: (wait || (l.recording_timeout_with_silence ?? 3)) * 1000,
       });
       $("mic").className = "mic thinking";
       if (!pcm) {
@@ -1520,7 +1530,8 @@ function onBus(msg, data) {
     wake.restart(msg.data.wake_word, msg.data.hotword).catch((e) => { wake.state = `error: ${e.message || e}`; });
     return;
   }
-  if (msg.type === "mycroft.mic.listen") setTimeout(() => mic.listen(), 150);  // a skill asked a question
+  if (msg.type === "mycroft.mic.listen")      // a skill asked a question - or waits quietly for the answer
+    setTimeout(() => mic.listen({ quiet: !!msg.data?.quiet, wait: Math.max(0, Number(msg.data?.wait) || 0) }), 150);
   if (msg.type === "recognizer_loop:state.set" && msg.data?.state === "recording") {
     recording.start(msg.data.recording_name || String(Date.now()));
     return;
