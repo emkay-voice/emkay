@@ -648,8 +648,12 @@ const mic = {
     privacy.active("hear", true);
     $("mic").className = "mic listening";
     caption(t("mic.listening"), 0);
-    // OVOS' confirm-listening sound, before the recording (so it is not in it)
-    if (!quiet && bootInfo?.confirm_listening && this.startSound) await speaker.playSound(this.startSound);
+    // OVOS' confirm-listening sound, before the recording (so it is not in it).
+    // Not when the browser's own recognition listens on Android: Android
+    // beeps itself when it starts listening, and a page can't turn that off -
+    // two sounds, and only the second one means "speak now"
+    const browserBeeps = sttModule === BROWSER_STT && SpeechRecognitionAPI && /android/i.test(navigator.userAgent);
+    if (!quiet && !browserBeeps && bootInfo?.confirm_listening && this.startSound) await speaker.playSound(this.startSound);
     call("record_begin");
     try {
       if (sttModule === BROWSER_STT && SpeechRecognitionAPI) {
