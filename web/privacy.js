@@ -102,6 +102,20 @@ export function speechPart(p) {
   return { what: "server", host: hosts.find((h) => !isHomeHost(h)) };
 }
 
+/** Where a part is, in words (the chip, its menu and the x-ray, xray.js). */
+export function partLabel(t, part) {
+  switch (part?.what) {
+    case "house": return t("privacy.house");
+    case "ha": return t("privacy.ha");
+    case "own": return t("privacy.own", { host: part.host });
+    case "browser": return t("privacy.browser");
+    case "browser-local": return t("privacy.browser.local");
+    case "public": return t("privacy.public");
+    case "server": return t("privacy.external", { host: part.host });
+    default: return t("privacy.device");
+  }
+}
+
 /** device | house | external, for a part. */
 export function whereOf(part) {
   if (!part || part.what === "device" || part.what === "browser-local") return "device";
@@ -130,18 +144,7 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
   let hearLocal = false;         // the browser recognises on the device (processLocally, #158)
   let switched = null;           // "Local only" / "Online again", shown a moment after a switch
 
-  const label = (part) => {
-    switch (part?.what) {
-      case "house": return t("privacy.house");
-      case "ha": return t("privacy.ha");
-      case "own": return t("privacy.own", { host: part.host });
-      case "browser": return t("privacy.browser");
-      case "browser-local": return t("privacy.browser.local");
-      case "public": return t("privacy.public");
-      case "server": return t("privacy.external", { host: part.host });
-      default: return t("privacy.device");
-    }
-  };
+  const label = (part) => partLabel(t, part);
 
   /** The voice: the browser's own (ovos-tts-plugin-browser) is on the device or on the net, by the voice in use. */
   const voicePart = (p) => (p?.module === BROWSER_TTS ? { what: voiceNet ? "browser" : "browser-local" } : speechPart(p));
@@ -233,6 +236,8 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
       setTimeout(() => { switched = null; render(); }, 3000);
     },
     get isLocalOnly() { return localOnly; },
+    /** Where Emkay hears ("hear") or speaks ("voice") right now, as a part (the x-ray, xray.js). */
+    part: (kind) => now(kind),
     /** Listening ("hear") or speaking ("voice") starts (true) or ends (false). */
     active(kind, on) {
       clearTimeout(closeTimer);

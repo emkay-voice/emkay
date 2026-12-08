@@ -23,7 +23,7 @@ capture((line) => self.postMessage({ kind: "log", line }), "ovos");
 // every request this worker makes goes into the network log (netlog.js),
 // which also keeps "local only" (ovos-phal-plugin-browser switches it through emkayNet)
 netlog.install();
-globalThis.emkayNet = { setLocalOnly: netlog.setLocalOnly, isLocalOnly: netlog.isLocalOnly };
+globalThis.emkayNet = { setLocalOnly: netlog.setLocalOnly, isLocalOnly: netlog.isLocalOnly, recent: netlog.recent };
 
 // JavaScript Promise Integration (Chrome/Edge 137+, Firefox 153+, Safari 27+):
 // Python can wait for a Promise where it is. Without it Python's waits return
@@ -398,6 +398,8 @@ const commands = {
   net_clear: () => netlog.clear(),
   /** How Emkay hears and speaks now, for "What's happening?" (activity.js). */
   activity_setup: () => JSON.parse(main.activity_setup()),
+  /** The last sentences step by step, for the x-ray (xray.js, py/emkay_mobile/xray.py). */
+  xray_turns: () => JSON.parse(main.xray_turns()),
   /** Where Emkay listens and speaks, now and can (#151, web/speech-choice.js). */
   speech_options: () => JSON.parse(main.speech_options()),
   set_speech: ({ what, module }) => {

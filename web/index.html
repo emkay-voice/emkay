@@ -241,7 +241,23 @@
       <p class="small" data-i18n="act.intro"></p>
       <div id="activity-list" class="activity-list" aria-live="polite"></div>
       <details class="activity-more"><summary data-i18n="act.setup"></summary><div id="activity-setup" class="activity-setup"></div></details>
+      <button id="activity-xray" class="secondary" data-i18n="xray.open"></button>
       <button id="activity-close" class="secondary" data-i18n="close"></button>
+    </div>
+  </div>
+
+  <!-- The x-ray (xray.js, AI Teacher): how Emkay understood a sentence – heard,
+       understood (each pipeline stage, how sure), what left the house, said -->
+  <div id="xray" class="menu" hidden>
+    <div class="menu-card xray-card">
+      <h2 class="card-title" data-i18n="xray.title"></h2>
+      <div class="xray-nav">
+        <button id="xray-prev" class="link" data-i18n-aria="xray.prev">‹</button>
+        <span id="xray-when" class="small"></span>
+        <button id="xray-next" class="link" data-i18n-aria="xray.next">›</button>
+      </div>
+      <div id="xray-body" class="xray-body" aria-live="polite"></div>
+      <button id="xray-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 
