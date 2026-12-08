@@ -195,17 +195,23 @@ export function createXray({ call, t, $, el, privacy }) {
     /** emkay.xray.* from the worker. */
     onBus(msg) {
       if (msg.type === "emkay.xray.turn") { add(msg.data); return true; }
-      if (msg.type === "emkay.xray.show") { api.show(); return true; }
+      if (msg.type === "emkay.xray.show") { api.show(msg.data?.id); return true; }
       if (msg.type === "emkay.xray.hide") { api.hide(); return true; }
       return false;
     },
     /** The local OVOS' speech settings (speech_route), to know which plugin is in use now. */
     route(r) { route = r || route; },
-    async show() {
+    /** Open on the newest sentence (and follow the new ones), or on sentence
+     * `id` (its utterance_id) – a skill showing the question it answered. */
+    async show(id) {
       at = -1;
       open = true;
       $("xray").hidden = false;
       try { for (const x of await call("xray_turns")) add(x); } catch {}
+      if (id) {
+        const i = shown().findIndex((x) => x.id === id);
+        if (i >= 0) at = i;
+      }
       render();
     },
     hide() {
