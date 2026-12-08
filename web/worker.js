@@ -402,6 +402,9 @@ const commands = {
   xray_turns: () => JSON.parse(main.xray_turns()),
   /** The code behind one step of a sentence ("Show the code", depth 2). */
   xray_code: ({ turn, part }) => JSON.parse(main.xray_code(turn || "", part)),
+  /** A sentence's recorded code ("Follow the code", depth 3), and recording on or off. */
+  xray_trace: ({ turn }) => JSON.parse(main.xray_trace(turn || "")),
+  xray_record: ({ on }) => main.xray_record(!!on),
   /** Where Emkay listens and speaks, now and can (#151, web/speech-choice.js). */
   speech_options: () => JSON.parse(main.speech_options()),
   set_speech: ({ what, module }) => {

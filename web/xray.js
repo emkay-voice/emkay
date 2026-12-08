@@ -20,6 +20,11 @@
 // the skill that answered, the voice) the function that did the work, from
 // the installed package, with the lines that matter marked. Asked for when
 // tapped (xray_code), never before.
+//
+// Depth 3, "Follow the code": with the switch on (or a skill's
+// emkay.xray.record), each sentence's skill is followed line by line while it
+// answers (py/emkay_mobile/xray_trace.py), and played back here as slowly as
+// wanted: the line, the variables, step by step.
 
 import { ICONS, iconOf, partLabel, speechPart, whereOf } from "./privacy.js";
 import { skillName } from "./activity.js";
@@ -93,6 +98,84 @@ export function createXray({ call, t, $, el, privacy }) {
         t(part === "winner" && c.answers ? "xray.code.answers" : "xray.code.start"),
         c.url ? " · " : "",
         c.url ? el("a", { href: c.url, target: "_blank", rel: "noopener", textContent: t("xray.code.project") }) : ""));
+  }
+
+  // ------------------------------------------------------------ follow the code (depth 3)
+  const traces = new Map();  // utterance id -> the recording (xray_trace.py), or null while asked
+  let traceOpen = "";        // the sentence whose recording is shown
+  let pos = 0;               // the step shown
+  let playing = null;        // the timer while it plays
+  const SPEED = 900;         // ms per step when playing
+
+  function stopPlaying() { if (playing) { clearInterval(playing); playing = null; } }
+
+  /** "Follow the code" at the skill that answered, and the player when open. */
+  function traceAt(x) {
+    const isOpen = traceOpen === x.id;
+    const btn = el("button", { className: "link xr-code-btn xr-trace-btn", type: "button",
+      textContent: t(isOpen ? "xray.trace.hide" : "xray.trace.show") });
+    btn.onclick = async () => {
+      stopPlaying();
+      traceOpen = isOpen ? "" : x.id;
+      pos = 0;
+      if (!isOpen && !traces.has(x.id)) {
+        traces.set(x.id, null);
+        render();
+        try { traces.set(x.id, await call("xray_trace", { turn: x.id })); }
+        catch { traces.set(x.id, { error: "none" }); }
+      }
+      render();
+      if (traceOpen) requestAnimationFrame(() => $("xray-body").querySelector(".xr-trace")?.scrollIntoView({ block: "nearest" }));
+    };
+    return el("div", { className: "xr-code-at" }, btn, isOpen ? player(traces.get(x.id)) : "");
+  }
+
+  function player(rec) {
+    if (!rec) return el("p", { className: "xr-sub", textContent: t("xray.code.loading") });
+    const steps = rec.steps || [];
+    if (rec.error || !steps.length) return el("p", { className: "xr-sub", textContent: t("xray.trace.none") });
+    pos = Math.max(0, Math.min(pos, steps.length - 1));
+    const s = steps[pos];
+    const go = (n) => { pos = Math.max(0, Math.min(steps.length - 1, n)); render(); };
+    const button = (label, key, fn, disabled) => el("button", { className: "link xr-trace-ctl", type: "button",
+      textContent: label, title: t(key), ariaLabel: t(key), disabled, onclick: fn });
+    const play = () => {
+      if (playing) { stopPlaying(); render(); return; }
+      if (pos >= steps.length - 1) pos = 0;
+      playing = setInterval(() => {
+        if (pos >= steps.length - 1 || traceOpen !== rec.id || !open) { stopPlaying(); render(); return; }
+        pos += 1;
+        render();
+      }, SPEED);
+      render();
+    };
+    const what = s.ev === "call" ? t("xray.trace.call", { fn: s.fn })
+      : s.ev === "return" ? t("xray.trace.return", { fn: s.fn, value: s.value ?? "None" })
+      : t("xray.trace.line", { fn: s.fn, line: s.line });
+    // the lines around the one running now
+    const file = rec.files?.[s.file] || { start: 1, lines: [] };
+    const from = Math.max(1, s.line - 6);
+    const to = Math.min(file.lines.length, s.line + 6);
+    const pre = el("pre", { className: "xr-code" });
+    for (let n = from; n <= to; n++) {
+      pre.append(el("span", { className: `xr-line${n === s.line ? ` mark ${s.ev}` : ""}` },
+        el("i", { textContent: String(n) }), file.lines[n - 1] || " "));
+    }
+    const vars = Object.entries(s.vars || {});
+    return el("div", { className: "xr-code-box xr-trace" },
+      el("div", { className: "xr-trace-bar" },
+        button("⏮", "xray.trace.first", () => go(0), pos === 0),
+        button("◀", "xray.trace.prev", () => go(pos - 1), pos === 0),
+        button(playing ? "⏸" : "▶", playing ? "xray.trace.pause" : "xray.trace.play", play, false),
+        button("▶|", "xray.trace.next", () => go(pos + 1), pos >= steps.length - 1),
+        el("span", { className: "xr-sub", textContent: t("xray.trace.step", { n: pos + 1, total: steps.length }) })),
+      el("p", { className: "xr-trace-what", textContent: what }),
+      el("div", { className: "xr-sub", textContent: `${s.file}` }),
+      pre,
+      vars.length ? el("table", { className: "xr-vars" },
+        el("caption", { textContent: t("xray.trace.vars") }),
+        ...vars.map(([k, v]) => el("tr", {}, el("th", { textContent: k }), el("td", { textContent: v })))) : "",
+      rec.more ? el("div", { className: "xr-sub", textContent: t("xray.trace.more", { n: rec.more }) }) : "");
   }
 
   /** Where a sentence's speech plugin is. For the plugin in use now the
@@ -177,6 +260,7 @@ export function createXray({ call, t, $, el, privacy }) {
       el("p", { className: "xr-big", textContent: x.winner
         ? t("xray.winner", { who: guessText(x.winner) }) : t("xray.nobody") }),
       x.winner ? codeAt(x, "winner") : "",
+      x.recorded ? traceAt(x) : "",
       list,
       quiet.length ? el("div", { className: "xr-sub", textContent: t("xray.no_guesses",
         { names: [...new Set(quiet)].join(", ") }) }) : "",
@@ -242,31 +326,46 @@ export function createXray({ call, t, $, el, privacy }) {
   $("xray-prev").onclick = () => { const n = shown().length; at = Math.max(0, (at < 0 ? n - 1 : at) - 1); render(); };
   $("xray-next").onclick = () => { const n = shown().length; at = at < 0 ? -1 : at + 1; if (at >= n - 1) at = -1; render(); };
   $("xray-close").onclick = () => api.hide();
+  // depth 3: follow the code of each sentence from now on (xray_trace.py)
+  $("xray-record").onchange = async (e) => {
+    try { e.target.checked = !!(await call("xray_record", { on: e.target.checked })); }
+    catch { e.target.checked = false; }
+  };
 
   const api = {
     /** emkay.xray.* from the worker. */
     onBus(msg) {
       if (msg.type === "emkay.xray.turn") { add(msg.data); return true; }
-      if (msg.type === "emkay.xray.show") { api.show(msg.data?.id); return true; }
+      if (msg.type === "emkay.xray.show") { api.show(msg.data?.id, msg.data?.follow); return true; }
       if (msg.type === "emkay.xray.hide") { api.hide(); return true; }
+      if (msg.type === "emkay.xray.recording") { $("xray-record").checked = !!msg.data?.on; return true; }
       return false;
     },
     /** The local OVOS' speech settings (speech_route), to know which plugin is in use now. */
     route(r) { route = r || route; },
     /** Open on the newest sentence (and follow the new ones), or on sentence
-     * `id` (its utterance_id) – a skill showing the question it answered. */
-    async show(id) {
+     * `id` (its utterance_id) – a skill showing the question it answered;
+     * `follow`: with its recording open in the player (depth 3). */
+    async show(id, follow = false) {
       at = -1;
       open = true;
       $("xray").hidden = false;
+      $("xray-record-row").hidden = false;
       try { for (const x of await call("xray_turns")) add(x); } catch {}
       if (id) {
         const i = shown().findIndex((x) => x.id === id);
         if (i >= 0) at = i;
       }
+      if (id && follow) {   // a teacher shows a sentence's recording: the player, open on its first step
+        stopPlaying();
+        traceOpen = id;
+        pos = 0;
+        try { traces.set(id, await call("xray_trace", { turn: id })); } catch {}
+      }
       render();
     },
     hide() {
+      stopPlaying();
       open = false;
       $("xray").hidden = true;
     },
