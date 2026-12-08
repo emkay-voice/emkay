@@ -12,7 +12,7 @@ This fills them, from what is already on the bus:
 
 - ovos.common_play.play: what OCP asked ovos-media to play, with title,
   artist and image;
-- ovos.common_play.player.state: playing, paused or stopped;
+- ovos.common_play.player.state: paused, playing again, or stopped;
 - ovos.common_play.playback_time: the player's position and length.
 
 The page's buttons come back as ovos.common_play.pause / resume / stop /
@@ -60,6 +60,13 @@ class NowPlaying:
             return
         self.entry = entry
         self._fill(entry)
+        # ovos-media answers the same message before this handler hears it,
+        # so its "playing" has been said already: the page shows now, and a
+        # stream that fails is taken away by the "stopped" that follows
+        self.gui["status"] = "Playing"
+        if not self.showing:
+            self.gui.show_page(PAGE, override_idle=True)
+            self.showing = True
 
     def _fill(self, entry: dict):
         g = self.gui

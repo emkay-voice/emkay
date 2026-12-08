@@ -65,6 +65,17 @@ if not trained.wait(int(os.environ.get("EMKAY_TRAIN_WAIT", 1800))):
         diag.report()
     sys.exit("padatious did not report training finished in time")
 print(f"trained in {time.time() - t:.1f} s", flush=True)
+# ovos-media's own voice skill (its "favorites" intents) starts after the core
+# in the browser (worker_main._start_media_service), and padatious trains its
+# intents then: trained here too, so the browser finds them in the cache
+from emkay_mobile import worker_main  # noqa: E402
+trained.clear()
+worker_main._start_media_service(boot.bus())
+t = time.time()
+if trained.wait(int(os.environ.get("EMKAY_MEDIA_TRAIN_WAIT", 600))):
+    print(f"ovos-media's intents trained in {time.time() - t:.1f} s", flush=True)
+else:
+    print("ovos-media's intents: no training reported", flush=True)
 if os.environ.get("EMKAY_DIAG"):
     diag.report()
 

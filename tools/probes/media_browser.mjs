@@ -124,6 +124,8 @@ try {
     if (await js(`!!window.emkay.media.state().uri`)) throw new Error("a game played something in <audio>");
     log(`bus: ${(await js(`window.__bus.join(" ")`)).slice(0, 2000)}`);
     log("media ok");
+    ws.close();
+    chrome.kill();      // the next probe needs the port and the profile
     process.exit(0);
   }
   await until(`window.emkay.media.state().uri && !window.emkay.media.state().paused`, process.env.SAY ? 90 : 30, "the page to play");

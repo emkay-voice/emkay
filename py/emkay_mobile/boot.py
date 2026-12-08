@@ -565,7 +565,11 @@ def _browser_defaults(done: int) -> dict:
         out.setdefault("intents", {}).setdefault(
             "ovos-ocp-pipeline-plugin", {})["legacy"] = False
         out["media"] = {
-            "audio_players": {"browser": {"module": "ovos-media-audio-plugin-browser", "active": True}},
+            # the speakers in the house are remote players: ovos-media
+            # only loads those it is told about
+            "audio_players": {"browser": {"module": "ovos-media-audio-plugin-browser", "active": True},
+                              "ha-music": {"module": "ovos-media-audio-plugin-ha-music"},
+                              "house-room": {"module": "ovos-media-audio-plugin-house-room"}},
             "preferred_audio_services": ["browser"],
             "enable_mpris": False}
     if done < 17 and _small_device():

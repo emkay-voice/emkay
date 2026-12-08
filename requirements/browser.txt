@@ -122,13 +122,13 @@ ovos-media-provider-local
 # plays on a Music Assistant speaker. It asks through Emkay's link to HA
 # (web/ha-music.js), so nothing about Music Assistant is set up in Emkay;
 # without HA it answers nothing, at once (worker_main._ha_music_without_link)
-ovos-media-provider-ha-music
+ovos-media-provider-ha-music>=0.2.0   # 0.2.0: its player for ovos-media
 # the house's music (its folder of music, radio, YouTube, SoundCloud …), borrowed
 # with peers and played here, from the house's address (#191, peers'
 # docs/LENDING.md part 3); without a house it answers nothing, at once.
 # "... i stuen" plays it on the house's speaker in that room instead, while
 # the house's speakers are borrowed too (part 3.4)
-ovos-media-provider-peer>=0.1.1   # 0.1.0 wanted mediavocab 2, which OCP 1.5 can't have
+ovos-media-provider-peer>=0.2.0   # 0.2.0: its player for ovos-media (0.1.0 wanted mediavocab 2)
 
 # short, current facts ("who is the prime minister of denmark", "where is the
 # eiffel tower") from Wikidata and OpenStreetMap, which a browser may read -
