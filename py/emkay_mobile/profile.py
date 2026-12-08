@@ -24,8 +24,10 @@ import os
 LIGHT = "light"
 FULL = "full"
 
-#: skills that keep more than ~10 MB: not loaded on Emkay Light
-HEAVY_SKILLS = ("ovos-skill-wiki-offline.emkay-voice",)
+#: skills that keep more than ~10 MB, or keep the device busy when nobody
+#: asks (the screensaver): not loaded on Emkay Light
+HEAVY_SKILLS = ("ovos-skill-wiki-offline.emkay-voice",
+                "ovos-skill-hygge.emkay-voice")
 #: audio transformers that work between wake words, all the time
 ROOM_LISTENERS = ("ovos-audio-transformer-plugin-overheard-manners",
                   "ovos-audio-transformer-plugin-autovolume")

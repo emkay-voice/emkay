@@ -65,7 +65,7 @@ ovos-skill-randomness
 # internet
 ovos-skill-weather
 # ovos-skill-wikipedia: browser-nodeps.txt
-ovos-skill-wikihow
+# (ovos-skill-wikihow: in the store, not a default)
 # audio
 ovos-skill-volume
 # ovos-skill-naptime: browser-nodeps.txt
@@ -105,11 +105,9 @@ ovos-skill-wiki-offline>=0.2.2   # its summaries load one language at a time, no
 # "tell me a joke" is among the first things people try (the default skills
 # have no jokes); works in a browser (the store's test)
 ovos-skill-icanhazdadjokes
-# reading aloud (ovos-common-reading-pipeline-plugin) and the providers whose
-# sources a browser may read (they send CORS headers). The fairy tale
-# providers (andersenstories.com, grimmstories.com) do not, so they wait.
+# reading aloud (ovos-common-reading-pipeline-plugin); the providers are the
+# stories and your own documents below (ovos-skill-ovosblog is in the store)
 ovos-common-reading-pipeline-plugin
-ovos-skill-ovosblog
 # something to play: OCP's media providers whose sources a browser may read
 # and play (tried in Emkay on 2026-11-17: "play jazz radio", "play the
 # news"); radio-browser stations through pyradios, and the news bulletins
@@ -197,6 +195,23 @@ ovos-calendar-plugin-sync
 ovos-skill-calendar
 ovos-skill-lists
 ovos-skill-schedule
+
+# teach Emkay an answer: what nobody could answer is remembered, and "let's
+# learn" asks about it; learned answers only fill the holes (fallback), and
+# with My Emkay your other Emkays know them too
+ovos-skill-fallback-learn
+
+# games with the family, Emkay one more player: Ludo and Yatzy with your own
+# board and dice, draw and guess, and a voice adventure (the engine comes
+# with the adventure) - more games and adventures are in the store
+ovos-skill-ludo
+ovos-skill-yatzy
+ovos-skill-drawing
+ovos-adventure-plugin-emkay-in-space
+
+# hygge on the screen when nothing else is going on (fish, candles, snow);
+# not on Emkay Light (profile.py)
+ovos-skill-hygge
 
 # who the assistant is, as Emkay: takes the place of ovos-skill-personal,
 # which boot.py blacklists (REPLACED_SKILLS)
