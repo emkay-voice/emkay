@@ -181,8 +181,12 @@ async function fetchBytes(url, label, vars) {
   return out;
 }
 
+/** Safe mode (#217): what is stored is read, never written back. */
+let readOnly = false;
+
 /** Copy the IndexedDB-backed folders in (populate=true) or out (false). */
 function syncfs(populate) {
+  if (!populate && readOnly) return Promise.resolve();
   return new Promise((ok, fail) => py.FS.syncfs(populate, (e) => (e ? fail(e) : ok())));
 }
 
@@ -211,12 +215,23 @@ function bootLanguages(siteLangs, want = null) {
   return [...new Set([lang, ...extra])].filter(Boolean);
 }
 
+/** A folder and everything in it, gone from Python's file system (not from IndexedDB). */
+function removeTree(path) {
+  let st;
+  try { st = py.FS.lstat(path); } catch { return; }
+  if (!py.FS.isDir(st.mode)) { py.FS.unlink(path); return; }
+  for (const name of py.FS.readdir(path)) {
+    if (name !== "." && name !== "..") removeTree(`${path}/${name}`);
+  }
+  py.FS.rmdir(path);
+}
+
 /**
  * Start Python, unpack OpenVoiceOS and boot it. Only the intent caches and
  * m2v models of the languages OVOS boots in are fetched (bootLanguages);
  * downloads already on this device (same hash) are skipped.
  */
-async function boot({ userConfig, crashed = false, dev = false, device = {} }) {
+async function boot({ userConfig, crashed = false, dev = false, safe = false, device = {} }) {
   const b = await build;
   status("boot.python");
   const index = new URL(b.pyodide_index, self.location).href;  // served with the site
@@ -236,6 +251,16 @@ async function boot({ userConfig, crashed = false, dev = false, device = {} }) {
     if (dev) { py.FS.mkdirTree(home); py.FS.symlink(disk, `${home}/${d}`); }
   }
   await syncfs(true);
+  // Safe mode (?safe, #217): nothing is written back from here on, and the
+  // settings (~/.config: mycroft.conf, the skills' settings), the skills
+  // installed here (~/.local/lib) and Emkay Dev's skills are left out - in
+  // memory only, so the next normal start has them all again. Downloads
+  // (models, intent caches) are still used.
+  if (safe) {
+    readOnly = true;
+    for (const d of [".config/mycroft", ".local/lib", ".local/share/emkay-dev"]) removeTree(`${home}/${d}`);
+    console.info("[emkay] safe mode: no installed skills, default settings, nothing saved");
+  }
   netlog.attach(py.FS);   // the log's file is in ~/.local
 
   status("boot.packages");

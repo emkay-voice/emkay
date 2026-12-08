@@ -18,6 +18,12 @@
     <p id="notice" class="notice" hidden><span id="notice-text"></span>
       <button id="notice-newest" class="link" data-i18n="versions.back_newest" hidden></button></p>
     <div id="cards"></div>
+    <!-- safe mode (#217): without installed skills, on default settings, saving nothing -->
+    <section class="card safe">
+      <h2 data-i18n="safe.title"></h2>
+      <p class="sub" data-i18n="safe.text"></p>
+      <div class="buttons"><button id="safe" class="secondary" data-i18n="safe.start"></button></div>
+    </section>
     <p id="note" class="note" data-i18n="versions.note" hidden></p>
     <p class="back"><a id="back" href="../" data-i18n="versions.back"></a></p>
   </main>
