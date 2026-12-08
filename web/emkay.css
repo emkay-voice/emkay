@@ -460,6 +460,8 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 
 /* a newer Emkay is out (#17): above the line under the face, in the same style as the language restart */
 .restart-lang.update { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 52px); }
+/* safe mode (#217): above that again, so both can show */
+.restart-lang.safe { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 104px); }
 
 /* connections (connections.js): My Emkays and the house at the top of ⚙ */
 #connections { display: flex; flex-direction: column; gap: 8px; }

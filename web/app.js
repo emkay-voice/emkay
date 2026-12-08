@@ -127,7 +127,10 @@ const devMode = params.has("dev");
 // … in the language the page driving it works in (?dev&lang=da-DK, #135):
 // written into the user configuration of this dev Emkay, whose storage is its own
 const devLang = devMode ? params.get("lang") : null;
-const brain = createBrain(devMode ? "local" : chosenBrain(params));
+// Safe mode (?safe, from /boot/, #217): the OVOS in this browser without the
+// skills you installed, on default settings, saving nothing (worker.js)
+const safeMode = params.has("safe");
+const brain = createBrain(devMode || safeMode ? "local" : chosenBrain(params));
 // Added to an Emkay Home as one that thinks for itself (the house page's QR
 // code, "where should Emkay think?" -> here): #house=<the house's code>&name=…
 // Emkay keeps its own brain and joins the house to borrow its home
@@ -517,6 +520,7 @@ const opening = {
   crashed: (() => { try { return !!localStorage.getItem("emkay.opening"); } catch { return false; } })(),
   start() {
     if (devMode) return;   // a dev Emkay may share this storage with the Emkay you use (from the house)
+    if (safeMode) return;  // safe mode changes nothing stored
     try { localStorage.setItem(this.KEY, String(Date.now())); } catch {}
     addEventListener("pagehide", () => this.done());
   },
@@ -546,7 +550,7 @@ async function deviceInfo() {
   try {
     keepStorage();
     const info = await call("boot", { userConfig: devLang ? { lang: devLang } : null, crashed: opening.crashed, dev: devMode,
-      device: await deviceInfo() });
+      safe: safeMode, device: await deviceInfo() });
     // no ears on the device to wait for (a server, another brain): nothing can close the page there
     if (!/whisper-browser/.test(info.stt_module || "")) opening.done();
     console.log("[emkay] OVOS up", info);
@@ -2034,6 +2038,15 @@ async function checkUpdate() {
 }
 setInterval(checkUpdate, UPDATE_EVERY);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
+
+// in safe mode one button says so and starts Emkay normally again
+if (safeMode) {
+  $("safe-mode").hidden = false;
+  $("safe-mode").onclick = () => {
+    params.delete("safe");
+    location.assign(location.pathname + (params.size ? `?${params}` : "") + location.hash);
+  };
+}
 
 /** About: who made Emkay and what it stands on; version, build and date. */
 $("menu-about").onclick = async () => {

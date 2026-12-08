@@ -110,5 +110,8 @@ function render() {
   $("note").hidden = false;
 }
 
+// safe mode (#217): the version this device starts, with ?safe (app.js, worker.js)
+$("safe").onclick = () => go(`${getPin() || ""}?safe`);
+
 document.documentElement.lang = navigator.language || "en";
 render();

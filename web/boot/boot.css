@@ -17,6 +17,8 @@ h1 { font-weight: 300; letter-spacing: .08em; font-size: 24px; margin: 0 0 8px; 
 #cards { display: flex; flex-direction: column; gap: 12px; width: 100%; }
 .card { background: #111; border: 1px solid #222; border-radius: 18px; padding: 16px; text-align: left; }
 .card.current { border-color: #22a7f0; }
+/* safe mode (#217): under the versions, with the same space as between them */
+.card.safe { width: 100%; box-sizing: border-box; margin-top: 12px; }
 .card h2 { font-size: 18px; font-weight: 500; margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .chip { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px;
   border-radius: 10px; background: #22a7f0; color: #fff; }
