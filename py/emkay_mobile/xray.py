@@ -31,7 +31,8 @@ Bus messages (emkay.xray.*):
   emkay.xray.show/.hide  open/close the screen. It opens on the newest
                          sentence that wasn't about the x-ray itself (not
                          "show me how you understood that", but the one
-                         before it) and follows each new sentence live
+                         before it) and follows each new sentence live;
+                         {"id": <utterance_id>} opens on that sentence
   emkay.xray.ping        -> .response {"available": true}: is there an x-ray?
   emkay.xray.last        -> .response {"turn": the last sentence that wasn't
                          about the x-ray, or None}

@@ -33,7 +33,7 @@ the sentence before. The screen is `web/xray.js`.
 | Message | |
 |---|---|
 | `emkay.xray.turn` | one sentence (below). Sent when it is handled, and again a moment later with `"final": true`, once the voice has spoken and the network log has caught up |
-| `emkay.xray.show` | open the screen, on the newest sentence that wasn't about the x-ray itself; it follows each new sentence while open |
+| `emkay.xray.show` | open the screen, on the newest sentence that wasn't about the x-ray itself; it follows each new sentence while open. With `{"id": <utterance_id>}`, on that sentence – a skill showing the question it answered, after "yes, show me" |
 | `emkay.xray.hide` | close it |
 | `emkay.xray.ping` | answered with `.response` `{"available": true, "depth": 1}` – on an OVOS without the x-ray nothing answers |
 | `emkay.xray.last` | answered with `.response` `{"turn": …}`: the newest sentence that wasn't about the x-ray. From a skill's handler that is the one before the sentence being answered |
