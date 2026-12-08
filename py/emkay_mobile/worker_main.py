@@ -353,6 +353,25 @@ def _local_file(uri):
         return None
 
 
+#: how the next answer is wanted, when a skill says (ovos-teacher-core's ask):
+#: "answer_mode" ("speech", "text" or "either") and "request_lang". The skill
+#: puts them in the data of the speak that asks and in the message context, so
+#: the mycroft.mic.listen that follows carries them in its context
+_ANSWER_HINT = ("answer_mode", "request_lang")
+
+
+def _with_answer_hint(t, msg) -> dict:
+    """A message's data for the page; for mycroft.mic.listen with the answer
+    hint from its context too, so the page can open its keyboard for a typed
+    answer (web/app.js)."""
+    data = msg.get("data") or {}
+    if t != "mycroft.mic.listen":
+        return data
+    ctx = msg.get("context") or {}
+    hint = {k: ctx[k] for k in _ANSWER_HINT if ctx.get(k) and k not in data}
+    return {**data, **hint} if hint else data
+
+
 def _watch(raw):
     """Forward the bus events in _STATE_TOPICS to the page."""
     try:
@@ -373,7 +392,7 @@ def _watch(raw):
         _post("bus", json.dumps({"type": t, "data": msg.get("data", {})}),
               _local_file(msg.get("data", {}).get("uri")))
     elif t in _STATE_TOPICS or (t or "").startswith(_MEDIA_PREFIX) and t != _MEDIA_PREFIX + "state":
-        _post("bus", json.dumps({"type": t, "data": msg.get("data", {})}))
+        _post("bus", json.dumps({"type": t, "data": _with_answer_hint(t, msg)}))
     elif t in ("configuration.updated", "configuration.patch", "configuration.patch.clear"):
         # the page's own texts follow OVOS' language (web/i18n.js); read it
         # once ovos-config's handler has applied the change (the control
