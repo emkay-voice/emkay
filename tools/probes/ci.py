@@ -12,6 +12,7 @@ The logs go to LOG_DIR (default build/probe-logs).
 """
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -248,12 +249,22 @@ def main():
                 for d in glob.glob("/tmp/emkay-chrome*"):
                     shutil.rmtree(d, ignore_errors=True)
                 with open(log, "w") as out:
+                    # in a group of its own: a probe that times out (or forgets
+                    # to) leaves no Chrome behind on its debugging port, which
+                    # the next probe on that port would find instead of its own
+                    proc = subprocess.Popen(["node", str(REPO / "tools/probes" / probe), *(args or [URL])],
+                                            env={**os.environ, **env}, stdout=out, stderr=subprocess.STDOUT,
+                                            cwd=REPO, start_new_session=True)
                     try:
-                        subprocess.run(["node", str(REPO / "tools/probes" / probe), *(args or [URL])],
-                                       env={**os.environ, **env}, stdout=out, stderr=subprocess.STDOUT,
-                                       cwd=REPO, timeout=900)
+                        proc.wait(timeout=900)
                     except subprocess.TimeoutExpired:
                         out.write("\nTIMED OUT (900 s)\n")
+                    finally:
+                        try:
+                            os.killpg(proc.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        proc.wait()
                 text = log.read_text(errors="replace")
                 missing = [e for e in expect if not re.search(e, text)]
                 label = "ok  " if not missing else ("FAIL" if attempt == 2 else "flaky?")

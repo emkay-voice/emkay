@@ -48,6 +48,14 @@ FOREVER_LOOPS = (
     "ovos_utils.events.EventScheduler.run",
 )
 
+#: Thread bodies that loop on a timed wait until they are stopped. With JSPI
+#: the wait really waits and they run as on a device; without it every wait
+#: returns at once, the loop never ends and nothing else ever runs again, so
+#: they are not run (a skill's settings file is then not watched for edits).
+WAITING_LOOPS = (
+    "watchdog.observers.",   # FileWatcher (skill settings, the skill manager)
+)
+
 #: (seconds asked, what, where) for every wait that was answered at once.
 SKIPPED_WAITS = []
 
@@ -104,6 +112,18 @@ def can_wait() -> bool:
     except ImportError:   # not in Pyodide (tests, CPython)
         return False
     return can_run_sync()
+
+
+def _jspi() -> bool:
+    """True when waits can really wait in this browser (JSPI), whether or not
+    this call stack can (boot can't, the event loop's callbacks can)."""
+    if not REAL_WAITS:
+        return False
+    try:
+        import js
+    except ImportError:   # not in Pyodide (tests, CPython)
+        return False
+    return bool(getattr(js, "emkayJSPI", False))
 
 
 def _really_wait(seconds):
@@ -165,6 +185,8 @@ def _thread_start(self):
     STARTED.append(name)
     self._started.set()
     if any(name.startswith(p) for p in FOREVER_LOOPS):
+        return
+    if any(name.startswith(p) for p in WAITING_LOOPS) and not _jspi():
         return
     loop = _loop()
 
