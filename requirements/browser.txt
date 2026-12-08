@@ -199,7 +199,7 @@ ovos-skill-schedule
 # teach Emkay an answer: what nobody could answer is remembered, and "let's
 # learn" asks about it; learned answers only fill the holes (fallback), and
 # with My Emkay your other Emkays know them too
-ovos-skill-fallback-learn
+ovos-skill-fallback-learn>=0.1.0a3   # a3: loads on ovos-workshop alpha (can_answer), no threads
 
 # games with the family, Emkay one more player: Ludo and Yatzy with your own
 # board and dice, draw and guess, and a voice adventure (the engine comes
