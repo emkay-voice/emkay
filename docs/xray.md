@@ -1,6 +1,6 @@
 # The x-ray
 
-How Emkay understood a sentence, step by step – the first depth of AI
+How Emkay understood a sentence, step by step – the first two depths of AI
 Teacher's "transparent Emkay". For every sentence:
 
 1. **Heard** – what the speech recognition heard (its other guesses, if the
@@ -13,6 +13,9 @@ Teacher's "transparent Emkay". For every sentence:
    sentence, or that nothing did.
 4. **Said** – what Emkay answered, with which voice, and whether that voice
    is on the device.
+
+At each step, **Show the code** shows the function that did the work (depth
+2, below).
 
 It opens from *What happened?* (the top left corner), or when a skill asks
 for it on the bus. Only the OVOS in the browser has one; with the house or
@@ -35,8 +38,9 @@ the sentence before. The screen is `web/xray.js`.
 | `emkay.xray.turn` | one sentence (below). Sent when it is handled, and again a moment later with `"final": true`, once the voice has spoken and the network log has caught up |
 | `emkay.xray.show` | open the screen, on the newest sentence that wasn't about the x-ray itself; it follows each new sentence while open. With `{"id": <utterance_id>}`, on that sentence – a skill showing the question it answered, after "yes, show me" |
 | `emkay.xray.hide` | close it |
-| `emkay.xray.ping` | answered with `.response` `{"available": true, "depth": 1}` – on an OVOS without the x-ray nothing answers |
+| `emkay.xray.ping` | answered with `.response` `{"available": true, "depth": 2}` – on an OVOS without the x-ray nothing answers |
 | `emkay.xray.last` | answered with `.response` `{"turn": …}`: the newest sentence that wasn't about the x-ray. From a skill's handler that is the one before the sentence being answered |
+| `emkay.xray.code` | `{"id": <utterance_id>, "part": …}`, answered with `.response`: the code behind one step (below). Without `id`, the newest sentence that wasn't about the x-ray |
 
 A skill that sends `emkay.xray.show` while it answers marks that sentence as
 "about the x-ray" (`"about_xray": true`), so the screen shows the sentence
@@ -83,3 +87,35 @@ before it.
   that hangs – is shown as far as it got after 20 seconds. What is said
   later still finds its sentence by `utterance_id`, and the sentence is
   sent again.
+
+## Show the code (depth 2)
+
+At each step the screen has a **Show the code** button. It shows the
+function that did the work, from the installed package – the bundle keeps
+the `.py` files – with the lines that matter marked, the file and line, the
+package and its version, and a link to the project (its GitHub page, from
+the package's own metadata).
+
+| `part` | the code |
+|---|---|
+| `heard` | the speech recognition plugin's `execute` (the plugin running now, or its stand-in while a model loads) |
+| `stage:<pipeline id>` | that stage's match function, as the pipeline called it (`match_high` of padatious, …) |
+| `winner` | the skill's own handler for the intent: the function registered for it, taken out of OVOS' wrappers – or the skill's common-query, fallback, converse or stop function when one of those stages chose it. The lines where it answers (`speak…`, `play…`, …) are marked (`"answers": true`); otherwise the line where the function starts |
+| `voice` | the speech plugin's `get_tts` |
+
+Nothing is traced, and nothing is looked up before it is asked for: while a
+stage matches, the x-ray notes its match function (one reference per stage,
+kept with the last ten sentences); the skill's handler comes from the
+skill's own list of events; the source from `inspect`. The answer:
+
+```json
+{"part": "winner", "name": "TimeSkill.handle_query_time", "module": "ovos_skill_date_time",
+ "file": "ovos_skill_date_time/__init__.py", "start": 740, "lines": ["…"], "more": 0,
+ "marked": [745], "answers": true, "package": "ovos-skill-date-time", "version": "1.13.4a1",
+ "url": "https://github.com/OpenVoiceOS/ovos-skill-date-time"}
+```
+
+At most 80 lines are shown (`more` says how many were left out).
+`{"error": "none"}` when the step has no code to show (a typed sentence has
+no recognition; the voice was changed since), `{"error": "gone"}` for a
+sentence no longer kept.

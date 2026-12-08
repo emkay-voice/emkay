@@ -400,6 +400,8 @@ const commands = {
   activity_setup: () => JSON.parse(main.activity_setup()),
   /** The last sentences step by step, for the x-ray (xray.js, py/emkay_mobile/xray.py). */
   xray_turns: () => JSON.parse(main.xray_turns()),
+  /** The code behind one step of a sentence ("Show the code", depth 2). */
+  xray_code: ({ turn, part }) => JSON.parse(main.xray_code(turn || "", part)),
   /** Where Emkay listens and speaks, now and can (#151, web/speech-choice.js). */
   speech_options: () => JSON.parse(main.speech_options()),
   set_speech: ({ what, module }) => {

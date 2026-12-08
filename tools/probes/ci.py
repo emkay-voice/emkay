@@ -90,6 +90,11 @@ PROBES = [
         r'said=\["[^"]+"\] voice=ovos-tts-plugin',
         r"screen: 1 \| HEARD \| “blorp zorp quux” \| typed \|\| 2 \| UNDERSTOOD",
         r"before: “what is the capital of France”",
+        # depth 2: the code behind the steps
+        r'code "what time is it" winner: TimeSkill\.handle_query_time ovos_skill_date_time/__init__\.py:\d+ ovos-skill-date-time .*speak',
+        r'code "what time is it" stage:ovos-stop-pipeline-plugin-high: StopService\.match_high ovos_core/',
+        r'code "what time is it" voice: \w+\.get_tts ',
+        r"shown code: TimeSkill\.handle_query_time · ovos_skill_date_time/__init__\.py, line \d+",
         r"closed by the bus",
     ]),
     ("tx_browser.mjs", {}, [], [
