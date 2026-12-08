@@ -40,11 +40,12 @@ the sentence before. The screen is `web/xray.js`.
 | `emkay.xray.turn` | one sentence (below). Sent when it is handled, and again a moment later with `"final": true`, once the voice has spoken and the network log has caught up |
 | `emkay.xray.show` | open the screen, on the newest sentence that wasn't about the x-ray itself; it follows each new sentence while open. With `{"id": <utterance_id>}`, on that sentence – a skill showing the question it answered, after "yes, show me". With `"follow": true` too, its recording opens in the player |
 | `emkay.xray.hide` | close it |
-| `emkay.xray.ping` | answered with `.response` `{"available": true, "depth": 3, "recording": false}` – on an OVOS without the x-ray nothing answers |
+| `emkay.xray.ping` | answered with `.response` `{"available": true, "depth": 3, "recording": false, "meaning": true}` – on an OVOS without the x-ray nothing answers |
 | `emkay.xray.last` | answered with `.response` `{"turn": …}`: the newest sentence that wasn't about the x-ray. From a skill's handler that is the one before the sentence being answered |
 | `emkay.xray.code` | `{"id": <utterance_id>, "part": …}`, answered with `.response`: the code behind one step (below). Without `id`, the newest sentence that wasn't about the x-ray |
 | `emkay.xray.record` | `{"on": true}` or `false`, answered with `.response` `{"on": …}`: follow the code of each sentence from now on (depth 3). `emkay.xray.recording` `{"on"}` tells everyone, and the screen's switch follows it |
 | `emkay.xray.trace` | `{"id": <utterance_id>}`, answered with `.response`: that sentence's recording (below), or `{"error": "none"}` |
+| `emkay.xray.meaning` | `{"sentence", "others"?: […]}`, answered with `.response`: how alike m2v finds sentences (below) |
 
 A skill that sends `emkay.xray.show` while it answers marks that sentence as
 "about the x-ray" (`"about_xray": true`), so the screen shows the sentence
@@ -157,3 +158,29 @@ running and the variables at that step.
 deep in the skill's own functions; `t` milliseconds since the skill was
 chosen. `files` has the source of each file the recording went through (at
 most 2000 lines each).
+
+## How alike are two sentences? (m2v)
+
+m2v understands sentences it has never heard by turning each into a list of
+numbers – an embedding – and comparing them. `emkay.xray.meaning` lets a
+skill (AI Teacher's "which sentence means the same?") ask the m2v that is
+running, without matching or running anything:
+
+- With `others`: each one's cosine to `sentence` (1 the same, 0 nothing in
+  common), embedded the way m2v embeds what it hears (lowercase word form,
+  the same model).
+- Without: the intents nearest to `sentence`, as m2v's own match scores
+  them – every candidate, not only the winner. `scale` says whether that is a
+  cosine (prototype mode) or a probability (classifier mode).
+
+```json
+{"available": true, "sentence": "what time is it", "model": "…",
+ "others": [{"sentence": "tell me the time", "score": 0.528}, {"sentence": "what is time", "score": 0.948}]}
+{"available": true, "sentence": "what time is it", "scale": "probability",
+ "nearest": [{"skill_id": "ovos-skill-date-time.openvoiceos", "intent": "ovos-skill-date-time.openvoiceos:what_time_is_it", "score": 0.919}]}
+```
+
+The example is real, and worth a lesson: to this small model *what is time*
+lies closer to *what time is it* than *tell me the time* does – it shares
+more words. Without m2v (or before its model has loaded) the answer is
+`{"available": false}`.

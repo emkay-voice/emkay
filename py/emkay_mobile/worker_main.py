@@ -152,6 +152,14 @@ def xray_record(on: bool) -> bool:
     return trace.record(on)
 
 
+def xray_meaning(sentence: str, others=None, lang: str = None) -> str:
+    """How alike m2v finds sentences, or the intents nearest one (xray.py, meaning())."""
+    import json
+    if others is not None and hasattr(others, "to_py"):
+        others = others.to_py()
+    return json.dumps(xray.meaning(sentence, list(others) if others else None, lang))
+
+
 _media_service = None
 
 

@@ -99,6 +99,9 @@ PROBES = [
         r"record: true",
         r'trace "what time is it" recorded=true skill=ovos-skill-date-time\.openvoiceos steps=\d+ files=__init__\.py.* calls=\["TimeSkill\.handle_query_time"',
         r"player: Step 4 of \d+ \| ",
+        # embeddings: how alike m2v finds sentences
+        r'meaning available=true "tell me the time"=0\.\d+ "what is time"=0\.\d+',
+        r"nearest ovos-skill-date-time\.openvoiceos:what_time_is_it=",
         r"closed by the bus",
     ]),
     ("tx_browser.mjs", {}, [], [

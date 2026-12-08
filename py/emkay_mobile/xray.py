@@ -45,6 +45,11 @@ Bus messages (emkay.xray.*):
                          xray_trace.py)
   emkay.xray.trace       {"id": utterance_id} -> .response: that sentence's
                          recording, to play back (depth 3)
+  emkay.xray.meaning     {"sentence", "others"?: [...]} -> .response: how
+                         alike m2v finds each of the others (cosine), or
+                         without others the intents nearest the sentence
+                         (meaning() below). ping says "meaning": true when
+                         m2v is there
 """
 import json
 import time
@@ -142,6 +147,7 @@ def _wrap_matching(service_cls):
 
     def _call_match_bounded(self, pipeline, match_func, utterances, intent_lang, message, session_id):
         global _stage
+        _service[0] = self   # for meaning(): the pipeline plugins
         if _cur is None:
             return plain_call(self, pipeline, match_func, utterances, intent_lang, message, session_id)
         plugin, tier = _split(pipeline)
@@ -232,6 +238,7 @@ def _wrap_m2v():
     plain = MatchingMixin._match
 
     def _match(self, *a, **k):
+        _m2v[0] = self   # the running m2v pipeline, for meaning()
         for item in plain(self, *a, **k):
             try:
                 _peek(item[0], item[1], item[2])
@@ -491,7 +498,7 @@ def _on_show(message):
 
 def _on_ping(message):
     _bus.emit(message.response({"available": True, "depth": 3 if xray_trace.available() else 2,
-                                "recording": xray_trace.R.on}))
+                                "recording": xray_trace.R.on, "meaning": _find_m2v() is not None}))
 
 
 def _on_record(message):
@@ -675,6 +682,83 @@ def code(turn_id: str, part: str) -> str:
         return json.dumps({"part": part, "error": "no_source", "why": str(e)})
 
 
+# ---------------------------------------------------------------- meaning
+
+#: the running IntentService and m2v pipeline, as they last matched
+_service = [None]
+_m2v = [None]
+#: intents meaning() gives without "others"
+NEAREST = 5
+
+
+def _find_m2v():
+    """The m2v pipeline plugin that is loaded, or None."""
+    if _m2v[0] is not None:
+        return _m2v[0]
+    plugins = getattr(_service[0], "pipeline_plugins", None) or {}
+    for plugin in list(plugins.values()):
+        if hasattr(plugin, "prototype_store") and hasattr(plugin, "_ensure_model"):
+            _m2v[0] = plugin
+            return plugin
+    return None
+
+
+def _unit(vec):
+    import numpy as np
+    v = np.asarray(vec, dtype=np.float32)
+    n = float(np.linalg.norm(v))
+    return v / n if n > 0 else v
+
+
+def meaning(sentence: str, others=None, lang=None) -> dict:
+    """How close sentences are in m2v's meaning space (AI Teacher, embeddings).
+
+    With `others`: the cosine between `sentence` and each of them, embedded
+    as m2v embeds what it hears (word_sequence form, the running model).
+    Without: the intents nearest to `sentence`, as m2v's own match scores
+    them – a cosine in prototype mode, a probability in classifier mode
+    ("scale"). Nothing is matched or run."""
+    m2v = _find_m2v()
+    out = {"available": False, "sentence": sentence}
+    if m2v is None or not sentence:
+        return out
+    try:
+        if not m2v._ensure_model() or m2v.model is None:
+            return out
+        from ovos_m2v_pipeline.slots import word_sequence
+        out["available"] = True
+        out["model"] = str(getattr(m2v, "_model_id", "") or "")
+        if others:
+            # the sentence embedder itself: in classifier mode the model is a
+            # pipeline (embedder + classifier head), in prototype mode the embedder
+            model = m2v.model if hasattr(m2v.model, "encode") else getattr(m2v.model, "model", None)
+            texts = [word_sequence(sentence)] + [word_sequence(str(o)) for o in others]
+            embs = model.encode(texts, use_multiprocessing=False)
+            q = _unit(embs[0])
+            out["others"] = [{"sentence": str(o), "score": round(float(q @ _unit(e)), 3)}
+                             for o, e in zip(others, embs[1:])]
+            return out
+        # what m2v's own match would make of it: every candidate, not only the winner
+        # (a cosine in prototype mode, a probability in classifier mode)
+        matcher = m2v._matcher
+        out["scale"] = "cosine" if type(matcher).__name__ == "PrototypeMatcher" else "probability"
+        out["nearest"] = []
+        for skill_id, intent, score in matcher.candidates(matcher.query_form(sentence), None, lang):
+            out["nearest"].append({"skill_id": skill_id, "intent": intent, "score": round(float(score), 3)})
+            if len(out["nearest"]) >= NEAREST:
+                break
+    except Exception as e:   # a model or store this doesn't know: say so, don't break the bus
+        out.update(available=False, error=repr(e))
+    return out
+
+
+def _on_meaning(message):
+    """emkay.xray.meaning {"sentence", "others"?, "lang"?} -> meaning()."""
+    d = message.data or {}
+    _bus.emit(message.response(meaning(str(d.get("sentence") or ""), d.get("others"),
+                                       d.get("lang") or (message.context or {}).get("lang"))))
+
+
 def install(bus, net_recent=None):
     """Follow every sentence from now on. `net_recent(since_ms)` gives the
     network log's latest entries (worker.js, emkayNet.recent)."""
@@ -708,3 +792,4 @@ def install(bus, net_recent=None):
     bus.on("emkay.xray.code", _on_code)
     bus.on("emkay.xray.record", _on_record)
     bus.on("emkay.xray.trace", _on_trace)
+    bus.on("emkay.xray.meaning", _on_meaning)
