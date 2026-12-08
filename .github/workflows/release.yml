@@ -2,6 +2,8 @@
 # the GitHub release, with the commits since the previous tag as its notes.
 # What is live on app.emkay.ai is always the newest build of main; a release
 # names a tested point on it, so a bug report can say "0.2.0, build 123".
+# Its emkay-lock.txt is the exact set of versions it was built from: copied
+# to held-versions.txt, every build uses those until it is removed (#211).
 #
 #   echo 0.2.0 > VERSION && git commit -am "Emkay 0.2.0" && git tag v0.2.0 && git push --follow-tags
 name: Release
@@ -57,4 +59,4 @@ jobs:
           [ -n "$run" ] || { echo "no Pages build of $GITHUB_SHA"; exit 1; }
           gh run watch "$run" --exit-status > /dev/null
           gh run download "$run" -n emkay-site -D site
-          gh release upload "$GITHUB_REF_NAME" site/emkay-site.tar.gz site/emkay-site.tar.gz.sha256 site/emkay-site.json
+          gh release upload "$GITHUB_REF_NAME" site/emkay-site.tar.gz site/emkay-site.tar.gz.sha256 site/emkay-site.json site/emkay-lock.txt
