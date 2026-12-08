@@ -144,15 +144,22 @@ PROBES = [
         r"connected to messagebus at wss?://[^ ]*/visage2/core",
         r"connected to wss?://[^ ]*/visage2/gui and re-announced framework=html",
     ]),
-    # music (#16): ovos-audio's AudioService plays a short tone through
+    # music (#16, #85): ovos-media plays a short tone through
     # ovos-audio-plugin-browser in the page's <audio>, ducks it while OVOS
     # speaks, and hears the end of the track (no radio station needed)
     ("media_browser.mjs", {}, [], [
         r"ducked and restored",
         r"now playing page shown",
         r"pause and resume buttons work",
-        r"bus: .*ovos\.audio\.browser\.play.*mycroft\.audio\.playing_track",
-        r"queue end reached",
+        r"bus: .*ovos\.common_play\.play.*ovos\.audio\.browser\.play",
+        r"end of the track reached",
+        r"media ok",
+    ]),
+    # a game offered through OCP ("play ludo"): OCP hands it to ovos-media,
+    # which hands it to the skill - its own page, nothing in <audio>
+    ("media_browser.mjs", {"INSTALL": "ovos-skill-ludo", "SAY": "play ludo", "SKILL_PAGE": "1"}, [], [
+        r"install: .*ovos\.pip\.install\.complete",
+        r"skill page: .*gui\.page\.show:ovos-skill-ludo",
         r"media ok",
     ]),
     # your own music (#108): a song chosen for this session, found by OCP
