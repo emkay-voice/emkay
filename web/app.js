@@ -1564,7 +1564,7 @@ function onBus(msg, data) {
     wake.restart(msg.data.wake_word, msg.data.hotword).catch((e) => { wake.state = `error: ${e.message || e}`; });
     return;
   }
-  if (msg.type === "mycroft.mic.listen") setTimeout(() => mic.listen(), 150);  // a skill asked a question
+  if (msg.type === "mycroft.mic.listen") return askedFor(msg.data?.answer_mode);   // a skill asked a question
   if (msg.type === "emkay.listen_mode") { listenMode = msg.data?.mode || "wakeword"; return; }
   // hybrid listening: a skill in a conversation keeps it open (dinkum's _handle_extend_listening)
   if (msg.type === "intent.service.skills.activated") { if (listenMode === "hybrid") lastWake = Date.now(); return; }
@@ -1587,10 +1587,36 @@ function onBus(msg, data) {
 }
 
 // ---------------------------------------------------------------- typing
+/** The text field was opened because a skill asked for a typed answer. */
+let typingAsked = false;
+
 $("keyboard").onclick = () => {
   $("type").hidden = !$("type").hidden;
+  typingAsked = false;
   if (!$("type").hidden) $("type-text").focus();
 };
+
+/**
+ * A skill asked a question (mycroft.mic.listen). It may say how the answer is
+ * wanted – `answer_mode` (ovos-teacher-core's ask, e.g. the language
+ * teacher's "write hund in English"): "text" opens the text field with focus,
+ * so a tablet shows its keyboard, and the microphone stays off; "either"
+ * opens it and listens too. A question that says nothing is heard as
+ * always, and a text field the last question opened closes again.
+ */
+function askedFor(mode) {
+  if (mode === "text" || mode === "either") {
+    $("type").hidden = false;
+    typingAsked = true;
+    $("type-text").focus();
+    if (mode === "text") return;
+  } else if (typingAsked && !$("type-text").value) {
+    $("type").hidden = true;
+    typingAsked = false;
+  }
+  setTimeout(() => mic.listen(), 150);
+}
+
 /** A typed question (here, or from the page driving a dev Emkay): asked, and how it went told (afterQuestion). */
 function askTyped(text) {
   const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
