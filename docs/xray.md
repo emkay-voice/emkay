@@ -1,6 +1,6 @@
 # The x-ray
 
-How Emkay understood a sentence, step by step – the first two depths of AI
+How Emkay understood a sentence, step by step – the three depths of AI
 Teacher's "transparent Emkay". For every sentence:
 
 1. **Heard** – what the speech recognition heard (its other guesses, if the
@@ -15,7 +15,9 @@ Teacher's "transparent Emkay". For every sentence:
    is on the device.
 
 At each step, **Show the code** shows the function that did the work (depth
-2, below).
+2, below). With **Follow the code of each sentence** on, the skill that
+answers is followed line by line, and can be played back slowly (depth 3,
+below).
 
 It opens from *What happened?* (the top left corner), or when a skill asks
 for it on the bus. Only the OVOS in the browser has one; with the house or
@@ -36,11 +38,13 @@ the sentence before. The screen is `web/xray.js`.
 | Message | |
 |---|---|
 | `emkay.xray.turn` | one sentence (below). Sent when it is handled, and again a moment later with `"final": true`, once the voice has spoken and the network log has caught up |
-| `emkay.xray.show` | open the screen, on the newest sentence that wasn't about the x-ray itself; it follows each new sentence while open. With `{"id": <utterance_id>}`, on that sentence – a skill showing the question it answered, after "yes, show me" |
+| `emkay.xray.show` | open the screen, on the newest sentence that wasn't about the x-ray itself; it follows each new sentence while open. With `{"id": <utterance_id>}`, on that sentence – a skill showing the question it answered, after "yes, show me". With `"follow": true` too, its recording opens in the player |
 | `emkay.xray.hide` | close it |
-| `emkay.xray.ping` | answered with `.response` `{"available": true, "depth": 2}` – on an OVOS without the x-ray nothing answers |
+| `emkay.xray.ping` | answered with `.response` `{"available": true, "depth": 3, "recording": false}` – on an OVOS without the x-ray nothing answers |
 | `emkay.xray.last` | answered with `.response` `{"turn": …}`: the newest sentence that wasn't about the x-ray. From a skill's handler that is the one before the sentence being answered |
 | `emkay.xray.code` | `{"id": <utterance_id>, "part": …}`, answered with `.response`: the code behind one step (below). Without `id`, the newest sentence that wasn't about the x-ray |
+| `emkay.xray.record` | `{"on": true}` or `false`, answered with `.response` `{"on": …}`: follow the code of each sentence from now on (depth 3). `emkay.xray.recording` `{"on"}` tells everyone, and the screen's switch follows it |
+| `emkay.xray.trace` | `{"id": <utterance_id>}`, answered with `.response`: that sentence's recording (below), or `{"error": "none"}` |
 
 A skill that sends `emkay.xray.show` while it answers marks that sentence as
 "about the x-ray" (`"about_xray": true`), so the screen shows the sentence
@@ -119,3 +123,37 @@ At most 80 lines are shown (`more` says how many were left out).
 `{"error": "none"}` when the step has no code to show (a typed sentence has
 no recognition; the voice was changed since), `{"error": "gone"}` for a
 sentence no longer kept.
+
+## Follow the code (depth 3)
+
+With **Follow the code of each sentence** on – the switch under the x-ray, or
+`emkay.xray.record` from a skill (AI Teacher) – each sentence is recorded:
+once the pipeline has chosen a skill, the skill's own files (its folder) are
+followed with `sys.monitoring` (PEP 669) until the sentence is handled –
+which function starts, each line, the function's simple local variables
+(not `self`, at most 8, each at most 80 characters) and what it returns. OVOS'
+own code is seen once per function and left alone, so Emkay answers at its
+usual speed; the playback afterwards goes as slowly as the one learning
+wants. At most 500 steps are kept per sentence (`more` counts the rest).
+`py/emkay_mobile/xray_trace.py` has its own monitoring tool id, apart from
+Emkay Code's debugger (`debugger.py`). It is off unless asked for.
+
+A sentence with a recording has `"recorded": true`, and the screen has
+**Follow the code** at the skill that answered: a player that steps through
+the recording (first, back, play slowly, next), shows the lines around the one
+running and the variables at that step.
+
+```json
+{"id": "…", "skill": "ovos-skill-date-time.openvoiceos", "root": "/lib/emkay/ovos_skill_date_time/",
+ "steps": [{"ev": "call", "file": "__init__.py", "line": 741, "fn": "TimeSkill.handle_query_time",
+            "depth": 1, "vars": {"message": "<Message …>"}, "t": 0},
+           {"ev": "line", "file": "__init__.py", "line": 743, "fn": "TimeSkill.handle_query_time", "depth": 1, "vars": {}, "t": 1},
+           {"ev": "return", "file": "__init__.py", "line": 226, "fn": "TimeSkill._resolve_location",
+            "depth": 2, "vars": {"location_string": "None"}, "value": "None", "t": 2}],
+ "more": 0, "files": {"__init__.py": {"start": 1, "lines": ["…"]}, "speech.py": {"start": 1, "lines": ["…"]}}}
+```
+
+`ev` is `call`, `line` or `return` (`value`: what it returned); `depth` is how
+deep in the skill's own functions; `t` milliseconds since the skill was
+chosen. `files` has the source of each file the recording went through (at
+most 2000 lines each).

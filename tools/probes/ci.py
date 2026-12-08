@@ -95,6 +95,10 @@ PROBES = [
         r'code "what time is it" stage:ovos-stop-pipeline-plugin-high: StopService\.match_high ovos_core/',
         r'code "what time is it" voice: \w+\.get_tts ',
         r"shown code: TimeSkill\.handle_query_time · ovos_skill_date_time/__init__\.py, line \d+",
+        # depth 3: the skill followed line by line, and played back
+        r"record: true",
+        r'trace "what time is it" recorded=true skill=ovos-skill-date-time\.openvoiceos steps=\d+ files=__init__\.py.* calls=\["TimeSkill\.handle_query_time"',
+        r"player: Step 4 of \d+ \| ",
         r"closed by the bus",
     ]),
     ("tx_browser.mjs", {}, [], [

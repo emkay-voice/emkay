@@ -59,6 +59,8 @@ try {
   const questions = /^da/.test(process.env.PHONE_LANG || "")
     ? ["hvad er klokken", "hvad er hovedstaden i Frankrig", "blorp zorp quux"]
     : ["what time is it", "what is the capital of France", "blorp zorp quux"];
+  // depth 3: follow the code of each sentence (as AI Teacher does on the bus)
+  log(`record: ${await js(`window.emkay.call("xray_record", {on: true})`)}`);
   for (const q of questions) {
     await js(`window.emkay.call("say", {text: ${JSON.stringify(q)}})`);
     log(`asked "${q}"`);
@@ -84,6 +86,14 @@ try {
         `${c.package} lines=${c.lines.length} marked=${JSON.stringify(marked)}`}`);
     }
   }
+  // depth 3: the recording of each sentence, as "Follow the code" plays it
+  for (const x of turns) {
+    const r = await js(`window.emkay.call("xray_trace", {turn: ${JSON.stringify(x.id)}})`);
+    const calls = (r.steps || []).filter((s) => s.ev === "call").map((s) => s.fn);
+    log(`trace "${x.heard.text}" recorded=${x.recorded} skill=${r.skill} steps=${(r.steps || []).length} ` +
+      `files=${Object.keys(r.files || {}).join(",")} calls=${JSON.stringify([...new Set(calls)].slice(0, 4))}`);
+  }
+  await js(`window.emkay.call("xray_record", {on: false})`);
   // a skill opens the screen (AI Teacher, or "show me how you understood that")
   await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "emkay.xray.show", data: {}, context: {}})}); true`);
   await until(`!document.getElementById("xray").hidden && document.querySelectorAll(".xr-step").length === 4`, 20, "the x-ray screen");
@@ -107,6 +117,18 @@ try {
     `return [b.querySelector(".xr-code-box .xr-sub")?.innerText, b.querySelectorAll(".xr-line").length + " lines", ` +
     `[...b.querySelectorAll(".xr-line.mark")].map((l) => l.innerText.replace(/\\s+/g, " ").trim()).join(" / ")].join(" | "); })()`)}`);
   await screenshot(shot && shot.replace(/\.png$/, "-code.png"));
+  // "Follow the code": open the player and step through it
+  await js(`document.querySelector(".xr-trace-btn").click(); true`);
+  await until(`!!document.querySelector(".xr-trace, .xr-understood .xr-code-at p")`, 20, "the player");
+  for (let i = 0; i < 3; i++) {
+    await js(`[...document.querySelectorAll(".xr-trace-ctl")][3].click(); true`);
+    await sleep(200);
+  }
+  log(`player: ${await js(`(() => { const p = document.querySelector(".xr-trace"); if (!p) return "none"; ` +
+    `return [p.querySelector(".xr-trace-bar .xr-sub").textContent, p.querySelector(".xr-trace-what").textContent, ` +
+    `p.querySelector(".xr-line.mark").innerText.replace(/\\s+/g, " ").trim(), ` +
+    `[...p.querySelectorAll(".xr-vars tr")].map((r) => r.innerText.replace(/\\s+/g, "=")).join(" ")].join(" | "); })()`)}`);
+  await screenshot(shot && shot.replace(/\.png$/, "-trace.png"));
   await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "emkay.xray.hide", data: {}, context: {}})}); true`);
   await until(`document.getElementById("xray").hidden`, 10, "the screen to close");
   log("closed by the bus");

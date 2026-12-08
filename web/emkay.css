@@ -362,6 +362,19 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .xr-line.mark { background: #4ade8022; color: #fff; box-shadow: inset 3px 0 #4ade80; }
 .xr-line.mark i { color: #4ade80; }
 .xr-code-box a { color: #9cd3f5; }
+/* depth 3: follow the code */
+.xr-trace-btn::before { content: "▶ "; }
+.xr-trace-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.xr-trace-ctl { font-size: 16px; min-width: 32px; padding: 2px 6px; color: #eee; }
+.xr-trace-ctl:disabled { opacity: .35; }
+.xr-trace-what { margin: 0; color: #fff; font-size: 14px; }
+.xr-line.mark.call { box-shadow: inset 3px 0 #9cd3f5; background: #9cd3f522; }
+.xr-line.mark.return { box-shadow: inset 3px 0 #f0b429; background: #f0b42922; }
+.xr-vars { border-collapse: collapse; font: 12px ui-monospace, monospace; color: #cdd; }
+.xr-vars caption { text-align: left; color: #8a96a8; font: 12px system-ui, sans-serif; padding-bottom: 2px; }
+.xr-vars th { text-align: left; color: #9cd3f5; font-weight: 400; padding: 1px 10px 1px 0; vertical-align: top; }
+.xr-vars td { word-break: break-all; }
+.xr-record { display: flex; align-items: center; gap: 8px; color: #9ab; font-size: 13px; margin: 6px 0; }
 @media (min-width: 1000px) {
   .xray-card { max-width: 1280px; }
   .xray-body { grid-template-columns: 1fr 1.4fr 1fr 1fr; align-items: start; }

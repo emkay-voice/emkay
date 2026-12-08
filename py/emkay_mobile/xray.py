@@ -39,10 +39,20 @@ Bus messages (emkay.xray.*):
   emkay.xray.code        {"id": utterance_id, "part": "heard" | "stage:<id>" |
                          "winner" | "voice"} -> .response: the code behind
                          that step (depth 2, code() below)
+  emkay.xray.record      {"on": true|false} -> .response {"on"}: follow the
+                         code of each sentence from now on, and
+                         emkay.xray.recording {"on"} to everyone (depth 3,
+                         xray_trace.py)
+  emkay.xray.trace       {"id": utterance_id} -> .response: that sentence's
+                         recording, to play back (depth 3)
 """
 import json
 import time
 from collections import deque
+
+from ovos_bus_client.message import Message
+
+from . import xray_trace
 
 #: sentences kept (for "the one before", and the screen's history)
 KEEP = 10
@@ -153,6 +163,8 @@ def _wrap_matching(service_cls):
                 st["result"] = "match"
                 st["match"] = {"skill_id": match.skill_id, "intent": match.match_type,
                                "conf": _conf(match.match_data)}
+                if xray_trace.R.on:   # depth 3: follow the chosen skill's own lines from here
+                    xray_trace.begin(_cur["id"], match.skill_id, _skill(match.skill_id))
                 g = st.get("guess")
                 if st["match"]["conf"] is None and g and g.get("intent") == match.match_type:
                     st["match"]["conf"] = g.get("conf")
@@ -339,6 +351,8 @@ def _handled(turn):
     late = turn.pop("_late", None)
     if late is not None:
         late.cancel()
+    if xray_trace.finish(turn["id"]) is not None:
+        turn["recorded"] = True
     turn["winner"] = _winner(turn)
     tried = {s["id"] for s in turn["stages"]}
     turn["not_tried"] = [p for p in turn["pipeline"] if p not in tried]
@@ -402,7 +416,6 @@ def _on_query_response(message):
 def _send(turn):
     if _bus is None:
         return
-    from ovos_bus_client.message import Message
     _bus.emit(Message("emkay.xray.turn", _plain(turn)))
 
 
@@ -477,7 +490,20 @@ def _on_show(message):
 
 
 def _on_ping(message):
-    _bus.emit(message.response({"available": True, "depth": 2}))
+    _bus.emit(message.response({"available": True, "depth": 3 if xray_trace.available() else 2,
+                                "recording": xray_trace.R.on}))
+
+
+def _on_record(message):
+    """emkay.xray.record {"on": true|false}: follow the code of each sentence from now on (depth 3)."""
+    on = xray_trace.record(bool((message.data or {}).get("on", True)))
+    _bus.emit(message.response({"on": on}))
+    _bus.emit(Message("emkay.xray.recording", {"on": on}))
+
+
+def _on_trace(message):
+    """emkay.xray.trace {"id": utterance_id} -> .response: that sentence's recording (depth 3)."""
+    _bus.emit(message.response(json.loads(xray_trace.as_json((message.data or {}).get("id") or ""))))
 
 
 def _on_code(message):
@@ -680,3 +706,5 @@ def install(bus, net_recent=None):
     bus.on("emkay.xray.ping", _on_ping)
     bus.on("emkay.xray.last", _on_last)
     bus.on("emkay.xray.code", _on_code)
+    bus.on("emkay.xray.record", _on_record)
+    bus.on("emkay.xray.trace", _on_trace)

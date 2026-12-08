@@ -140,6 +140,18 @@ def xray_code(turn_id: str, part: str) -> str:
     return xray.code(turn_id, part)
 
 
+def xray_trace(turn_id: str) -> str:
+    """A sentence's recorded code, for "Follow the code" (xray_trace.py)."""
+    from . import xray_trace as trace
+    return trace.as_json(turn_id)
+
+
+def xray_record(on: bool) -> bool:
+    """Follow the code of each sentence from now on (or stop) – the x-ray screen's switch."""
+    from . import xray_trace as trace
+    return trace.record(on)
+
+
 _media_service = None
 
 
@@ -256,7 +268,7 @@ _STATE_TOPICS = {
     "emkay.listen_mode", "intent.service.skills.activated",
     # the x-ray (xray.py, web/xray.js): each sentence step by step, and a
     # skill opening or closing the screen
-    "emkay.xray.turn", "emkay.xray.show", "emkay.xray.hide",
+    "emkay.xray.turn", "emkay.xray.show", "emkay.xray.hide", "emkay.xray.recording",
 }
 
 
