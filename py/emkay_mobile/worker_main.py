@@ -23,7 +23,7 @@ import time
 # Emkay's own modules first: importing boot runs browser.install(), which
 # puts the stand-ins for native packages (shims/: pexpect, psutil, ...) on
 # the path; ovos-utils' security module imports pexpect
-from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, speech
+from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, speech, xray
 
 import ovos_phal_plugin_browser as phal   # the browser tab as the device
 
@@ -107,6 +107,8 @@ def start(js_post, user_config=None) -> str:
     speech.prewarm()
     info["speech_blocked"] = speech.blocked_parts()   # no JSPI: app.js says so at once
     bus.on("message", _watch)
+    # how each sentence was understood, for the x-ray (xray.py, web/xray.js)
+    xray.install(bus, _net_recent)
     # a pipeline plugin installed in the panel is placed in the pipeline
     # and loaded at once (pipeline_place.py)
     from . import pipeline_place
@@ -117,6 +119,20 @@ def start(js_post, user_config=None) -> str:
     updates.schedule(bus)
     info["skipped_waits"] = browser.SKIPPED_WAITS[:]
     return json.dumps(info)
+
+
+def _net_recent(since_ms: int) -> list:
+    """The network log's entries since `since_ms` (web/netlog.js, recent)."""
+    try:
+        import js
+        return js.emkayNet.recent(since_ms).to_py()
+    except Exception:   # outside the browser (tests)
+        return []
+
+
+def xray_turns() -> str:
+    """The last sentences, step by step, for the x-ray screen (xray.py)."""
+    return xray.turns()
 
 
 _media_service = None
@@ -233,6 +249,9 @@ _STATE_TOPICS = {
     # page listens on without the wake word; a skill becoming active (a
     # conversation) keeps hybrid listening open
     "emkay.listen_mode", "intent.service.skills.activated",
+    # the x-ray (xray.py, web/xray.js): each sentence step by step, and a
+    # skill opening or closing the screen
+    "emkay.xray.turn", "emkay.xray.show", "emkay.xray.hide",
 }
 
 
@@ -354,6 +373,25 @@ def _local_file(uri):
         return None
 
 
+#: how the next answer is wanted, when a skill says (ovos-teacher-core's ask):
+#: "answer_mode" ("speech", "text" or "either") and "request_lang". The skill
+#: puts them in the data of the speak that asks and in the message context, so
+#: the mycroft.mic.listen that follows carries them in its context
+_ANSWER_HINT = ("answer_mode", "request_lang")
+
+
+def _with_answer_hint(t, msg) -> dict:
+    """A message's data for the page; for mycroft.mic.listen with the answer
+    hint from its context too, so the page can open its keyboard for a typed
+    answer (web/app.js)."""
+    data = msg.get("data") or {}
+    if t != "mycroft.mic.listen":
+        return data
+    ctx = msg.get("context") or {}
+    hint = {k: ctx[k] for k in _ANSWER_HINT if ctx.get(k) and k not in data}
+    return {**data, **hint} if hint else data
+
+
 def _watch(raw):
     """Forward the bus events in _STATE_TOPICS to the page."""
     try:
@@ -374,7 +412,7 @@ def _watch(raw):
         _post("bus", json.dumps({"type": t, "data": msg.get("data", {})}),
               _local_file(msg.get("data", {}).get("uri")))
     elif t in _STATE_TOPICS or (t or "").startswith(_MEDIA_PREFIX) and t != _MEDIA_PREFIX + "state":
-        _post("bus", json.dumps({"type": t, "data": msg.get("data", {})}))
+        _post("bus", json.dumps({"type": t, "data": _with_answer_hint(t, msg)}))
     elif t in ("configuration.updated", "configuration.patch", "configuration.patch.clear"):
         # the page's own texts follow OVOS' language (web/i18n.js); read it
         # once ovos-config's handler has applied the change (the control

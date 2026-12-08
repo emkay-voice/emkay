@@ -79,6 +79,19 @@ PROBES = [
         r"heads: .*Date time answered · \d",
         r"heads: .*Not understood",
     ]),
+    # the x-ray (AI Teacher, docs/xray.md): each sentence step by step from
+    # the worker – the pipeline stages with their best guess, who won, what
+    # was said and with which voice – and the screen opened and closed by a
+    # skill on the bus
+    ("xray_browser.mjs", {}, [], [
+        r'turn "what time is it" final=true winner=ovos-padatious-pipeline-plugin-high ovos-skill-date-time',
+        r'turn "blorp zorp quux" final=true winner=ovos-fallback-pipeline-plugin-low',
+        r"ovos-padatious-pipeline-plugin-high no guess=\S+ conf=0\.\d+",   # a guess, not sure enough
+        r'said=\["[^"]+"\] voice=ovos-tts-plugin',
+        r"screen: 1 \| HEARD \| “blorp zorp quux” \| typed \|\| 2 \| UNDERSTOOD",
+        r"before: “what is the capital of France”",
+        r"closed by the bus",
+    ]),
     ("tx_browser.mjs", {}, [], [
         r"enable: \['ovos-dialog-normalizer-plugin'\]",
         r"spoken: I('ve| have) got (three|tre) apples",   # rewritten before TTS

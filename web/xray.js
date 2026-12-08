@@ -1,0 +1,224 @@
+// Emkay – the x-ray (AI Teacher, depth 1): how Emkay understood a sentence,
+// in four steps, the same four every time:
+//
+//   1 heard       what the speech recognition heard (its other guesses, and
+//                 what the transformers made of it), and where it listened
+//   2 understood  each pipeline stage that tried, in order, with how sure it
+//                 was and its best guess – and who won; the stages after the
+//                 winner were not tried
+//   3 left        what left the house meanwhile (the network log), or that
+//                 nothing did
+//   4 said        what Emkay said, with which voice, and where that voice is
+//
+// The facts come from the worker (py/emkay_mobile/xray.py, emkay.xray.turn),
+// so a skill gets exactly what is shown. The screen opens from What
+// happened? (activity.js), or when a skill asks (emkay.xray.show: AI Teacher,
+// or "show me how you understood that"), and follows each new sentence while
+// it is open. It only draws; nothing is worked out twice.
+
+import { ICONS, iconOf, partLabel, speechPart, whereOf } from "./privacy.js";
+import { skillName } from "./activity.js";
+
+/** The pipeline plugins by id: their key in the texts (xray.p.<key>). */
+const PLUGINS = [
+  [/stop/, "stop"], [/converse/, "converse"], [/ocp|common.?play/, "media"],
+  [/padatious|padacioso/, "padatious"], [/m2v/, "m2v"], [/adapt/, "adapt"],
+  [/common.?query|common_qa/, "query"], [/fallback/, "fallback"], [/persona/, "persona"],
+  [/good.?manners/, "manners"], [/reading/, "reading"], [/assist/, "assist"],
+];
+const pluginKey = (id) => (PLUGINS.find(([re]) => re.test(id)) || [null, ""])[1];
+
+const KEEP = 10;
+
+/**
+ * @param {object} o
+ * @param {Function} o.call   worker commands
+ * @param {(key: string, vars?: object) => string} o.t   texts (i18n.js)
+ * @param {(id: string) => HTMLElement} o.$
+ * @param {Function} o.el   element maker (app.js)
+ * @param {{part: (kind: string) => object}} o.privacy   where Emkay hears and speaks now (privacy.js)
+ */
+export function createXray({ call, t, $, el, privacy }) {
+  let turns = [];       // newest last
+  let at = -1;          // the sentence shown (index), -1: the newest
+  let open = false;
+  let route = null;     // the local OVOS' speech settings (speech_route)
+
+  const pct = (c) => `${Math.round(c * 100)} %`;
+  const shown = () => turns.filter((x) => !x.about_xray);
+
+  /** Where a sentence's speech plugin is. For the plugin in use now the
+   * privacy chip knows best (the browser's voice is on the device or not). */
+  function part(kind, spec) {
+    if (!spec?.module) return null;
+    const live = privacy?.part(kind);
+    const nowModule = route?.[kind === "hear" ? "stt" : "tts"]?.module;
+    if (!spec.fallback && live && spec.module === nowModule) return live;
+    return speechPart(spec);
+  }
+
+  const where = (p) => (p ? el("span", { className: `xr-where ${whereOf(p)}` },
+    el("span", { className: "xr-where-icon", innerHTML: ICONS[iconOf(p)] }), partLabel(t, p)) : "");
+  const nice = (module) => String(module || "?").replace(/^ovos-(stt|tts)-plugin-/, "").replace(/^ovos-/, "");
+
+  function step(n, key, ...body) {
+    return el("section", { className: `xr-step xr-${key}` },
+      el("h3", {}, el("span", { className: "xr-n", textContent: String(n) }), t(`xray.step.${key}`)),
+      ...body);
+  }
+
+  function heard(x) {
+    const h = x.heard || {};
+    const how = h.spoken
+      ? el("div", { className: "xr-sub" }, t("xray.spoken", { engine: nice(h.stt?.module) }), " · ",
+        where(part("hear", h.stt)))
+      : el("div", { className: "xr-sub", textContent: t("xray.typed") });
+    return step(1, "heard",
+      el("p", { className: "xr-big", textContent: `“${h.text || ""}”` }), how,
+      h.alternatives?.length ? el("div", { className: "xr-sub" },
+        t("xray.alternatives"), " ", h.alternatives.map((a) => `“${a}”`).join(", ")) : "",
+      h.normalized?.length ? el("div", { className: "xr-sub" },
+        t("xray.normalized"), " ", h.normalized.map((a) => `“${a}”`).join(", ")) : "");
+  }
+
+  /** One pipeline stage that tried: name, how sure, its guess, and how it went. */
+  function stage(s, won) {
+    const key = pluginKey(s.plugin);
+    const name = key ? t(`xray.p.${key}`) : nice(s.plugin);
+    const g = s.result === "match" ? s.match : s.guess;
+    const conf = typeof g?.conf === "number" ? g.conf : null;
+    const verdict = won ? t("xray.won")
+      : s.result === "rejected" ? t("xray.rejected")
+      : s.result === "match" ? t("xray.matched")
+      : g ? t("xray.unsure") : t("xray.no_guess");
+    return el("li", { className: `xr-stage ${won ? "won" : s.result || ""}` },
+      el("div", { className: "xr-stage-head" },
+        el("b", { textContent: name }),
+        s.tier ? el("span", { className: "xr-tier", textContent: t(`xray.tier.${s.tier}`) }) : "",
+        el("span", { className: "xr-verdict", textContent: verdict })),
+      key ? el("div", { className: "xr-what", textContent: t(`xray.p.${key}.what`) }) : "",
+      g ? el("div", { className: "xr-guess" },
+        el("span", { textContent: guessText(g) }),
+        conf !== null ? el("span", { className: "xr-bar" },
+          el("i", { style: `width:${Math.max(2, Math.round(conf * 100))}%` }),
+          el("em", { textContent: pct(conf) })) : "") : "");
+  }
+
+  /** A guess in words: "Date time: what time is it". An intent the pipeline
+   * named itself (no "skill:" in front – a fallback, common query) is just the skill. */
+  function guessText(g) {
+    const raw = String(g.intent || "");
+    const skill = skillName(g.skill_id);
+    if (!raw.includes(":")) return skill || raw;
+    const intent = raw.split(":").pop().replace(/\.intent$/, "").replace(/[_-]+/g, " ");
+    return skill && intent.toLowerCase() !== skill.toLowerCase() ? `${skill}: ${intent}` : skill || intent;
+  }
+
+  function understood(x) {
+    const st = x.stages || [];
+    const won = (s) => x.winner && s.id === x.winner.stage && s.result === "match";
+    // the stages with something to show; those that had no guess at all, in one line
+    const shownStages = st.filter((s) => won(s) || s.guess || s.result !== "no");
+    const label = (s) => (pluginKey(s.plugin) ? t(`xray.p.${pluginKey(s.plugin)}`) : nice(s.plugin));
+    const shownNames = new Set(shownStages.map(label));
+    const quiet = st.filter((s) => !shownStages.includes(s)).map(label).filter((n) => !shownNames.has(n));
+    const list = el("ol", { className: "xr-stages" }, ...shownStages.map((s) => stage(s, won(s))));
+    return step(2, "understood",
+      el("p", { className: "xr-big", textContent: x.winner
+        ? t("xray.winner", { who: guessText(x.winner) }) : t("xray.nobody") }),
+      list,
+      quiet.length ? el("div", { className: "xr-sub", textContent: t("xray.no_guesses",
+        { names: [...new Set(quiet)].join(", ") }) }) : "",
+      x.not_tried?.length ? el("div", { className: "xr-sub",
+        textContent: t("xray.not_tried", { n: x.not_tried.length }) }) : "");
+  }
+
+  function left(x) {
+    if (!x.final) return step(3, "left", el("p", { className: "xr-sub", textContent: t("xray.pending") }));
+    const all = x.network || [];
+    // for this sentence, and what happened meanwhile in the background (xray.py, _network)
+    const out = all.filter((e) => e.for_this !== false);
+    const meanwhile = all.filter((e) => e.for_this === false);
+    const item = (e) => el("li", {},
+      el("b", { textContent: e.service || e.host }),
+      el("span", { className: "xr-sub", textContent: [e.service !== e.host ? e.host : "",
+        t("act.asked_by", { who: e.who }), e.blocked ? t("act.blocked") : ""].filter(Boolean).join(" · ") }));
+    return step(3, "left",
+      out.length
+        ? el("p", { className: "xr-big xr-out", textContent: out.length === 1 ? t("xray.left.one")
+          : t("xray.left.some", { n: out.length }) })
+        : el("p", { className: "xr-big xr-ok", textContent: t("xray.left.none") }),
+      out.length ? el("ul", { className: "xr-net" }, ...out.map(item)) : "",
+      !out.length && x.local_only ? el("div", { className: "xr-sub", textContent: t("local.title") }) : "",
+      meanwhile.length ? el("div", { className: "xr-sub", textContent: t("xray.meanwhile") }) : "",
+      meanwhile.length ? el("ul", { className: "xr-net xr-meanwhile" }, ...meanwhile.map(item)) : "");
+  }
+
+  function said(x) {
+    if (!x.said?.length) return step(4, "said", el("p", { className: "xr-sub", textContent: t("xray.said.none") }));
+    return step(4, "said",
+      ...x.said.map((s) => el("p", { className: "xr-big", textContent: `“${s.replace(/<[^>]*>/g, "")}”` })),
+      x.voice ? el("div", { className: "xr-sub" }, t("xray.voice", { engine: nice(x.voice.module) }), " · ",
+        where(part("voice", x.voice))) : "");
+  }
+
+  function render() {
+    if (!open) return;
+    const list = shown();
+    const box = $("xray-body");
+    if (!list.length) {
+      box.replaceChildren(el("p", { className: "small", textContent: t("xray.empty") }));
+      $("xray-prev").disabled = $("xray-next").disabled = true;
+      return;
+    }
+    const i = at < 0 || at >= list.length ? list.length - 1 : at;
+    const x = list[i];
+    $("xray-prev").disabled = i === 0;
+    $("xray-next").disabled = i === list.length - 1;
+    $("xray-when").textContent = new Date(x.t0).toLocaleTimeString();
+    box.replaceChildren(heard(x), understood(x), left(x), said(x));
+  }
+
+  /** A sentence from the worker: new, or the same one again, final. */
+  function add(x) {
+    const i = turns.findIndex((y) => y.id === x.id);
+    if (i >= 0) turns[i] = x; else turns.push(x);
+    if (turns.length > KEEP) turns = turns.slice(-KEEP);
+    render();
+  }
+
+  $("xray-prev").onclick = () => { const n = shown().length; at = Math.max(0, (at < 0 ? n - 1 : at) - 1); render(); };
+  $("xray-next").onclick = () => { const n = shown().length; at = at < 0 ? -1 : at + 1; if (at >= n - 1) at = -1; render(); };
+  $("xray-close").onclick = () => api.hide();
+
+  const api = {
+    /** emkay.xray.* from the worker. */
+    onBus(msg) {
+      if (msg.type === "emkay.xray.turn") { add(msg.data); return true; }
+      if (msg.type === "emkay.xray.show") { api.show(msg.data?.id); return true; }
+      if (msg.type === "emkay.xray.hide") { api.hide(); return true; }
+      return false;
+    },
+    /** The local OVOS' speech settings (speech_route), to know which plugin is in use now. */
+    route(r) { route = r || route; },
+    /** Open on the newest sentence (and follow the new ones), or on sentence
+     * `id` (its utterance_id) – a skill showing the question it answered. */
+    async show(id) {
+      at = -1;
+      open = true;
+      $("xray").hidden = false;
+      try { for (const x of await call("xray_turns")) add(x); } catch {}
+      if (id) {
+        const i = shown().findIndex((x) => x.id === id);
+        if (i >= 0) at = i;
+      }
+      render();
+    },
+    hide() {
+      open = false;
+      $("xray").hidden = true;
+    },
+    get open() { return open; },
+  };
+  return api;
+}

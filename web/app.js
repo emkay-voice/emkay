@@ -18,6 +18,7 @@ import { chooseBrain, addLocalRows } from "./brains/choose.js";
 import { createActivity } from "./activity.js";
 import { createPrivacy } from "./privacy.js";
 import { createHappened } from "./happened.js";
+import { createXray } from "./xray.js";
 import { createSound, micAudio } from "./sound.js";
 import { createAttention } from "./attention.js";
 import { createLock } from "./lock.js";
@@ -558,6 +559,7 @@ async function deviceInfo() {
     ovosLang = info.lang || ovosLang;
     sttModule = info.stt_module;
     privacy.boot(info);
+    xray.route(info.speech_route);
     privacy.room(info.room_listeners || []);
     browserVoiceWhere();
     browserSTTWhere();
@@ -671,6 +673,7 @@ const mic = {
         else {
           caption(`“${text}”`, null, 6000);
           const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
+          requestLang = null;   // answered
           if (await call("heard_text", { text })) afterQuestion(text, before, handled, asked);
         }
         return;
@@ -895,14 +898,15 @@ async function browserSTTWhere() {
 }
 
 /**
- * One utterance with the browser's recognition, in OVOS' language. The
+ * One utterance with the browser's recognition, in OVOS' language (or the
+ * one a skill asked the answer in, listenLang). The
  * words show in the caption as they come; resolves with the final text
  * ("" when nothing was said). Times out after 12 s like a recording.
  */
 function browserSTT() {
   return new Promise((resolve) => {
     const r = new SpeechRecognitionAPI();
-    r.lang = ovosLang;
+    r.lang = listenLang();
     // on the device where the browser can (#158): the sound stays here
     if (sttLocal) { if ("processLocally" in r) r.processLocally = true; else r.mode = "ondevice-only"; }
     r.interimResults = true;
@@ -1536,6 +1540,7 @@ function toVisage(type, data = {}) {
 /** React to the few bus events the page itself cares about (`data`: bytes
  * that came with it, e.g. a file:// track for media.js). */
 function onBus(msg, data) {
+  if (xray.onBus(msg)) return;
   if (media.onBus(msg, data)) return;
   if (localMedia.onBus(msg)) return;
   if (msg.type === "ovos.midi.pcm") return midiOut.play(msg.data);
@@ -1564,7 +1569,7 @@ function onBus(msg, data) {
     wake.restart(msg.data.wake_word, msg.data.hotword).catch((e) => { wake.state = `error: ${e.message || e}`; });
     return;
   }
-  if (msg.type === "mycroft.mic.listen") setTimeout(() => mic.listen(), 150);  // a skill asked a question
+  if (msg.type === "mycroft.mic.listen") return askedFor(msg.data?.answer_mode, msg.data?.request_lang);   // a skill asked a question
   if (msg.type === "emkay.listen_mode") { listenMode = msg.data?.mode || "wakeword"; return; }
   // hybrid listening: a skill in a conversation keeps it open (dinkum's _handle_extend_listening)
   if (msg.type === "intent.service.skills.activated") { if (listenMode === "hybrid") lastWake = Date.now(); return; }
@@ -1580,6 +1585,7 @@ function onBus(msg, data) {
     ovosLang = msg.data.lang || ovosLang;
     sttModule = msg.data.stt_module ?? sttModule;
     privacy.route(msg.data.speech_route);
+    xray.route(msg.data.speech_route);
     browserVoiceWhere();
     browserSTTWhere();
   }
@@ -1587,10 +1593,45 @@ function onBus(msg, data) {
 }
 
 // ---------------------------------------------------------------- typing
+/** The text field was opened because a skill asked for a typed answer. */
+let typingAsked = false;
+/** The language a skill asked the next answer in ({lang, until}), or null. */
+let requestLang = null;
+/** The language the browser's recognition listens in now. */
+function listenLang() {
+  return requestLang && Date.now() < requestLang.until ? requestLang.lang : ovosLang;
+}
+
 $("keyboard").onclick = () => {
   $("type").hidden = !$("type").hidden;
+  typingAsked = false;
   if (!$("type").hidden) $("type-text").focus();
 };
+
+/**
+ * A skill asked a question (mycroft.mic.listen). It may say how the answer is
+ * wanted – `answer_mode` (ovos-teacher-core's ask, e.g. the language
+ * teacher's "write hund in English"): "text" opens the text field with focus,
+ * so a tablet shows its keyboard, and the microphone stays off; "either"
+ * opens it and listens too. A question that says nothing is heard as
+ * always, and a text field the last question opened closes again.
+ */
+function askedFor(mode, lang) {
+  // the answer in another language than OVOS' (request_lang): the browser's
+  // recognition listens in that one, for that one answer (speech.py does the same)
+  requestLang = lang ? { lang, until: Date.now() + 60000 } : null;
+  if (mode === "text" || mode === "either") {
+    $("type").hidden = false;
+    typingAsked = true;
+    $("type-text").focus();
+    if (mode === "text") return;
+  } else if (typingAsked && !$("type-text").value) {
+    $("type").hidden = true;
+    typingAsked = false;
+  }
+  setTimeout(() => mic.listen(), 150);
+}
+
 /** A typed question (here, or from the page driving a dev Emkay): asked, and how it went told (afterQuestion). */
 function askTyped(text) {
   const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
@@ -2322,5 +2363,16 @@ $("activity-close").onclick = () => {
 $("caption").classList.toggle("tappable", !!brain.can.activity);
 $("caption").onclick = () => openActivity();
 
-window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, sound, releaseMic,
+// The x-ray (AI Teacher, depth 1): how Emkay understood a sentence, step by
+// step (xray.js, py/emkay_mobile/xray.py). From What happened?, or when a
+// skill asks (emkay.xray.show). Only the OVOS in this browser has one.
+const xray = createXray({ call, t, $, el, privacy });
+$("activity-xray").hidden = brain.kind !== "local";
+$("activity-xray").onclick = () => {
+  activity.hide();
+  $("activity").hidden = true;
+  xray.show();
+};
+
+window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, sound, releaseMic,
   stt: () => sttModule };

@@ -1,0 +1,101 @@
+// The x-ray (AI Teacher, depth 1) in a real (headless) Chromium: ask a few
+// things, read each sentence step by step from the worker (xray.py), then
+// open the screen the way a skill does (emkay.xray.show on the bus) and read
+// what it shows: heard, each pipeline stage with how sure it was, what left
+// the house, and what was said with which voice.
+//
+//   CHROME=~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome \
+//     node tools/probes/xray_browser.mjs [url] [screenshot.png]
+//   WINDOW=1400,900 for the big-screen layout (default: a phone, 430,932)
+import { spawn } from "child_process";
+import fs from "fs";
+
+const url = process.argv[2] || "http://127.0.0.1:8080/";
+const shot = process.argv[3] || "";
+const port = 9351;
+const chrome = spawn(process.env.CHROME, [
+  "--headless=new", `--remote-debugging-port=${port}`, "--user-data-dir=/tmp/emkay-chrome-xray",
+  `--window-size=${process.env.WINDOW || "430,932"}`, "--autoplay-policy=no-user-gesture-required", "--no-first-run",
+  `--lang=${process.env.PHONE_LANG || "en-US"}`, `--accept-lang=${process.env.PHONE_LANG || "en-US"}`, "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const t0 = Date.now();
+const log = (m) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}`);
+
+let target;
+for (let i = 0; i < 150 && !target; i++) {
+  await sleep(200);
+  try {
+    target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json())
+      .find((t) => t.type === "page" && t.url.startsWith("about:blank"));
+  } catch {}
+}
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let id = 0;
+const pending = new Map();
+ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); } };
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+async function js(expression) {
+  const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  return r.result?.result?.value ?? r.result?.exceptionDetails?.exception?.description;
+}
+async function until(expression, seconds, what) {
+  for (let i = 0; i < seconds * 2; i++) { if (await js(expression)) return; await sleep(500); }
+  throw new Error(`timed out waiting for ${what}`);
+}
+async function screenshot(file) {
+  if (!file) return;
+  const r = await send("Page.captureScreenshot", { format: "png" });
+  fs.writeFileSync(file, Buffer.from(r.result.data, "base64"));
+  log(`screenshot ${file}`);
+}
+
+try {
+  await send("Page.enable");
+  await send("Page.navigate", { url });
+  await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 400, "OVOS boot");
+  await js(`document.getElementById("start").click(); true`);
+  await sleep(45000);   // padatious' first compile
+  const questions = /^da/.test(process.env.PHONE_LANG || "")
+    ? ["hvad er klokken", "hvad er hovedstaden i Frankrig", "blorp zorp quux"]
+    : ["what time is it", "what is the capital of France", "blorp zorp quux"];
+  for (const q of questions) {
+    await js(`window.emkay.call("say", {text: ${JSON.stringify(q)}})`);
+    log(`asked "${q}"`);
+    await sleep(14000);
+  }
+  // each sentence step by step, as a skill gets it (emkay.xray.turn)
+  const turns = await js(`window.emkay.call("xray_turns")`);
+  log(`turns: ${turns.length}`);
+  for (const x of turns) {
+    const w = x.winner ? `${x.winner.stage} ${x.winner.skill_id} ${x.winner.conf}` : "nobody";
+    log(`turn "${x.heard.text}" final=${x.final} winner=${w} stages=${x.stages.length} not_tried=${x.not_tried.length} ` +
+      `said=${JSON.stringify(x.said)} voice=${x.voice?.module} network=${(x.network || []).length}`);
+    for (const s of x.stages) {
+      log(`    ${s.id} ${s.result}${s.guess ? ` guess=${s.guess.intent} conf=${s.guess.conf}` : ""}`);
+    }
+  }
+  // a skill opens the screen (AI Teacher, or "show me how you understood that")
+  await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "emkay.xray.show", data: {}, context: {}})}); true`);
+  await until(`!document.getElementById("xray").hidden && document.querySelectorAll(".xr-step").length === 4`, 20, "the x-ray screen");
+  await sleep(1000);
+  log(`screen: ${await js(`[...document.querySelectorAll(".xr-step")].map((s) => s.innerText.replace(/\\n+/g, " | ")).join(" || ")`)}`);
+  await screenshot(shot);
+  // the sentence before
+  await js(`document.getElementById("xray-prev").click(); true`);
+  await sleep(500);
+  log(`before: ${await js(`document.querySelector(".xr-heard .xr-big").textContent`)}`);
+  await screenshot(shot && shot.replace(/\.png$/, "-before.png"));
+  await js(`document.getElementById("xray-prev").click(); true`);
+  await sleep(500);
+  log(`first: ${await js(`document.querySelector(".xr-heard .xr-big").textContent`)}`);
+  await screenshot(shot && shot.replace(/\.png$/, "-first.png"));
+  await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "emkay.xray.hide", data: {}, context: {}})}); true`);
+  await until(`document.getElementById("xray").hidden`, 10, "the screen to close");
+  log("closed by the bus");
+} catch (e) {
+  log(`FAILED: ${e.message}`);
+} finally {
+  ws.close();
+  chrome.kill();
+}
