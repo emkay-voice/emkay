@@ -671,6 +671,7 @@ const mic = {
         else {
           caption(`“${text}”`, null, 6000);
           const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
+          requestLang = null;   // answered
           if (await call("heard_text", { text })) afterQuestion(text, before, handled, asked);
         }
         return;
@@ -895,14 +896,15 @@ async function browserSTTWhere() {
 }
 
 /**
- * One utterance with the browser's recognition, in OVOS' language. The
+ * One utterance with the browser's recognition, in OVOS' language (or the
+ * one a skill asked the answer in, listenLang). The
  * words show in the caption as they come; resolves with the final text
  * ("" when nothing was said). Times out after 12 s like a recording.
  */
 function browserSTT() {
   return new Promise((resolve) => {
     const r = new SpeechRecognitionAPI();
-    r.lang = ovosLang;
+    r.lang = listenLang();
     // on the device where the browser can (#158): the sound stays here
     if (sttLocal) { if ("processLocally" in r) r.processLocally = true; else r.mode = "ondevice-only"; }
     r.interimResults = true;
@@ -1564,7 +1566,7 @@ function onBus(msg, data) {
     wake.restart(msg.data.wake_word, msg.data.hotword).catch((e) => { wake.state = `error: ${e.message || e}`; });
     return;
   }
-  if (msg.type === "mycroft.mic.listen") return askedFor(msg.data?.answer_mode);   // a skill asked a question
+  if (msg.type === "mycroft.mic.listen") return askedFor(msg.data?.answer_mode, msg.data?.request_lang);   // a skill asked a question
   if (msg.type === "emkay.listen_mode") { listenMode = msg.data?.mode || "wakeword"; return; }
   // hybrid listening: a skill in a conversation keeps it open (dinkum's _handle_extend_listening)
   if (msg.type === "intent.service.skills.activated") { if (listenMode === "hybrid") lastWake = Date.now(); return; }
@@ -1589,6 +1591,12 @@ function onBus(msg, data) {
 // ---------------------------------------------------------------- typing
 /** The text field was opened because a skill asked for a typed answer. */
 let typingAsked = false;
+/** The language a skill asked the next answer in ({lang, until}), or null. */
+let requestLang = null;
+/** The language the browser's recognition listens in now. */
+function listenLang() {
+  return requestLang && Date.now() < requestLang.until ? requestLang.lang : ovosLang;
+}
 
 $("keyboard").onclick = () => {
   $("type").hidden = !$("type").hidden;
@@ -1604,7 +1612,10 @@ $("keyboard").onclick = () => {
  * opens it and listens too. A question that says nothing is heard as
  * always, and a text field the last question opened closes again.
  */
-function askedFor(mode) {
+function askedFor(mode, lang) {
+  // the answer in another language than OVOS' (request_lang): the browser's
+  // recognition listens in that one, for that one answer (speech.py does the same)
+  requestLang = lang ? { lang, until: Date.now() + 60000 } : null;
   if (mode === "text" || mode === "either") {
     $("type").hidden = false;
     typingAsked = true;

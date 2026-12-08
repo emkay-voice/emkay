@@ -407,6 +407,38 @@ def _execute_stt(audio, lang):
         return _stt_fallback.execute(audio, language=lang)
 
 
+# --- the language of the next answer ---------------------------------------
+#
+# A skill can ask for the next answer in another language than the
+# assistant's: "write hund in English" - or say it. ovos-teacher-core's ask()
+# sends it as request_lang (OVOS-SESSION-1) in the data and the context of the
+# mycroft.mic.listen that asks; then that one answer is heard in that language,
+# the recording by the STT plugin and the browser's recognition alike (the
+# page reads it from the same message). A question without it, or the answer,
+# ends it; so does a minute without one.
+
+_request = {"lang": None, "until": 0.0}
+REQUEST_SECONDS = 60
+
+
+def _on_listen(message):
+    m = _as_message(message)
+    lang = (m.data or {}).get("request_lang") or (m.context or {}).get("request_lang")
+    _request["lang"] = lang or None
+    _request["until"] = time.time() + REQUEST_SECONDS if lang else 0.0
+
+
+def _answer_lang() -> str:
+    """The language the next answer is heard in: the one asked for, else OVOS'."""
+    if _request["lang"] and time.time() < _request["until"]:
+        return _request["lang"]
+    return _config().get("lang", "en-US")
+
+
+def _answered():
+    _request["lang"], _request["until"] = None, 0.0
+
+
 def heard(pcm16: bytes, sample_rate: int = 16000):
     """What the listener does after a recording ends."""
     if _mic_muted:   # muted while recording: hear nothing, as a muted listener
@@ -414,7 +446,7 @@ def heard(pcm16: bytes, sample_rate: int = 16000):
     from . import boot
     bus = boot.bus()
     from ovos_bus_client.message import Message
-    lang = _config().get("lang", "en-US")
+    lang = _answer_lang()
     bus.emit(Message("recognizer_loop:record_end"))
     from . import listener
     pcm16, context = listener.speech(pcm16)   # the audio transformers, before STT as in dinkum
@@ -428,6 +460,7 @@ def heard(pcm16: bytes, sample_rate: int = 16000):
     if not text:
         bus.emit(Message("recognizer_loop:speech.recognition.unknown"))
         return ""
+    _answered()
     from .browser import hand_over
     hand_over(lambda: boot.utterance(text, lang=lang, context=context))   # as the listener: on the bus, back to listening
     return text
@@ -468,13 +501,14 @@ def heard_text(text: str) -> str:
         return ""
     from . import boot
     from ovos_bus_client.message import Message
-    lang = _config().get("lang", "en-US")
+    lang = _answer_lang()          # the page listened in the same language (web/app.js, browserSTT)
     bus = boot.bus()
     bus.emit(Message("recognizer_loop:record_end"))
     text = (text or "").strip()
     if not text:
         bus.emit(Message("recognizer_loop:speech.recognition.unknown"))
         return ""
+    _answered()
     print(f"[emkay] stt (browser): {text!r}")
     from .browser import hand_over
     hand_over(lambda: boot.utterance(text, lang=lang))   # as the listener: on the bus, back to listening
@@ -786,6 +820,8 @@ def start(bus, post_audio):
     bus.on("mycroft.mic.get_status", _mic_status)
     bus.on("mycroft.mic.mute", _mic_mute)
     bus.on("mycroft.mic.unmute", _mic_unmute)
+    # the language of the next answer, when a skill asks for another one
+    bus.on("mycroft.mic.listen", _on_listen)
 
 
 def _as_message(m):
