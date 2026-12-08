@@ -75,6 +75,15 @@ try {
       log(`    ${s.id} ${s.result}${s.guess ? ` guess=${s.guess.intent} conf=${s.guess.conf}` : ""}`);
     }
   }
+  // depth 2: the code behind each step, as "Show the code" asks for it
+  for (const x of turns) {
+    for (const part of ["heard", "winner", ...x.stages.slice(0, 2).map((s) => `stage:${s.id}`), "voice"]) {
+      const c = await js(`window.emkay.call("xray_code", {turn: ${JSON.stringify(x.id)}, part: ${JSON.stringify(part)}})`);
+      const marked = (c.marked || []).map((n) => (c.lines[n - c.start] || "").trim()).slice(0, 2);
+      log(`code "${x.heard.text}" ${part}: ${c.error ? `error=${c.error}` : `${c.name} ${c.file}:${c.start} ` +
+        `${c.package} lines=${c.lines.length} marked=${JSON.stringify(marked)}`}`);
+    }
+  }
   // a skill opens the screen (AI Teacher, or "show me how you understood that")
   await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "emkay.xray.show", data: {}, context: {}})}); true`);
   await until(`!document.getElementById("xray").hidden && document.querySelectorAll(".xr-step").length === 4`, 20, "the x-ray screen");
@@ -90,6 +99,14 @@ try {
   await sleep(500);
   log(`first: ${await js(`document.querySelector(".xr-heard .xr-big").textContent`)}`);
   await screenshot(shot && shot.replace(/\.png$/, "-first.png"));
+  // "Show the code" at the skill that answered
+  await js(`document.querySelector(".xr-understood > .xr-code-at .xr-code-btn").click(); true`);
+  await until(`!!document.querySelector(".xr-understood > .xr-code-at .xr-code-box, .xr-understood > .xr-code-at p")`, 20, "the code");
+  await sleep(500);
+  log(`shown code: ${await js(`(() => { const b = document.querySelector(".xr-understood > .xr-code-at"); ` +
+    `return [b.querySelector(".xr-code-box .xr-sub")?.innerText, b.querySelectorAll(".xr-line").length + " lines", ` +
+    `[...b.querySelectorAll(".xr-line.mark")].map((l) => l.innerText.replace(/\\s+/g, " ").trim()).join(" / ")].join(" | "); })()`)}`);
+  await screenshot(shot && shot.replace(/\.png$/, "-code.png"));
   await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "emkay.xray.hide", data: {}, context: {}})}); true`);
   await until(`document.getElementById("xray").hidden`, 10, "the screen to close");
   log("closed by the bus");

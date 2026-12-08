@@ -15,6 +15,11 @@
 // happened? (activity.js), or when a skill asks (emkay.xray.show: AI Teacher,
 // or "show me how you understood that"), and follows each new sentence while
 // it is open. It only draws; nothing is worked out twice.
+//
+// Depth 2, "Show the code": at a step (the recognition, a pipeline stage,
+// the skill that answered, the voice) the function that did the work, from
+// the installed package, with the lines that matter marked. Asked for when
+// tapped (xray_code), never before.
 
 import { ICONS, iconOf, partLabel, speechPart, whereOf } from "./privacy.js";
 import { skillName } from "./activity.js";
@@ -47,6 +52,49 @@ export function createXray({ call, t, $, el, privacy }) {
   const pct = (c) => `${Math.round(c * 100)} %`;
   const shown = () => turns.filter((x) => !x.about_xray);
 
+  // ------------------------------------------------------------ the code (depth 2)
+  const codes = new Map();   // "<id>|<part>" -> the code (xray.py, code()), or null while asked
+  let codeOpen = "";         // the one shown: "<id>|<part>"
+
+  /** A "Show the code" button for one step of sentence x, and its code below it when open. */
+  function codeAt(x, part) {
+    const key = `${x.id}|${part}`;
+    const isOpen = codeOpen === key;
+    const btn = el("button", { className: "link xr-code-btn", type: "button",
+      textContent: t(isOpen ? "xray.code.hide" : "xray.code.show") });
+    btn.onclick = async () => {
+      codeOpen = isOpen ? "" : key;
+      if (!isOpen && !codes.has(key)) {
+        codes.set(key, null);
+        render();
+        try { codes.set(key, await call("xray_code", { turn: x.id, part })); }
+        catch { codes.set(key, { error: "none" }); }
+      }
+      render();
+    };
+    return el("div", { className: "xr-code-at" }, btn, isOpen ? codeView(codes.get(key), part) : "");
+  }
+
+  function codeView(c, part) {
+    if (!c) return el("p", { className: "xr-sub", textContent: t("xray.code.loading") });
+    if (c.error) return el("p", { className: "xr-sub", textContent: t("xray.code.none") });
+    const marked = new Set(c.marked || []);
+    const pre = el("pre", { className: "xr-code" },
+      ...c.lines.map((line, i) => el("span", { className: `xr-line${marked.has(c.start + i) ? " mark" : ""}` },
+        el("i", { textContent: String(c.start + i) }), line || " ")));
+    return el("div", { className: "xr-code-box" },
+      el("div", { className: "xr-sub" },
+        el("b", { textContent: c.name }), " · ",
+        t("xray.code.where", { file: c.file, line: c.start }),
+        c.package ? ` · ${c.package} ${c.version || ""}` : ""),
+      pre,
+      c.more ? el("div", { className: "xr-sub", textContent: t("xray.code.more", { n: c.more }) }) : "",
+      el("div", { className: "xr-sub" },
+        t(part === "winner" && c.answers ? "xray.code.answers" : "xray.code.start"),
+        c.url ? " · " : "",
+        c.url ? el("a", { href: c.url, target: "_blank", rel: "noopener", textContent: t("xray.code.project") }) : ""));
+  }
+
   /** Where a sentence's speech plugin is. For the plugin in use now the
    * privacy chip knows best (the browser's voice is on the device or not). */
   function part(kind, spec) {
@@ -78,11 +126,12 @@ export function createXray({ call, t, $, el, privacy }) {
       h.alternatives?.length ? el("div", { className: "xr-sub" },
         t("xray.alternatives"), " ", h.alternatives.map((a) => `“${a}”`).join(", ")) : "",
       h.normalized?.length ? el("div", { className: "xr-sub" },
-        t("xray.normalized"), " ", h.normalized.map((a) => `“${a}”`).join(", ")) : "");
+        t("xray.normalized"), " ", h.normalized.map((a) => `“${a}”`).join(", ")) : "",
+      h.spoken && h.stt?.module ? codeAt(x, "heard") : "");
   }
 
   /** One pipeline stage that tried: name, how sure, its guess, and how it went. */
-  function stage(s, won) {
+  function stage(x, s, won) {
     const key = pluginKey(s.plugin);
     const name = key ? t(`xray.p.${key}`) : nice(s.plugin);
     const g = s.result === "match" ? s.match : s.guess;
@@ -101,7 +150,8 @@ export function createXray({ call, t, $, el, privacy }) {
         el("span", { textContent: guessText(g) }),
         conf !== null ? el("span", { className: "xr-bar" },
           el("i", { style: `width:${Math.max(2, Math.round(conf * 100))}%` }),
-          el("em", { textContent: pct(conf) })) : "") : "");
+          el("em", { textContent: pct(conf) })) : "") : "",
+      codeAt(x, `stage:${s.id}`));
   }
 
   /** A guess in words: "Date time: what time is it". An intent the pipeline
@@ -122,10 +172,11 @@ export function createXray({ call, t, $, el, privacy }) {
     const label = (s) => (pluginKey(s.plugin) ? t(`xray.p.${pluginKey(s.plugin)}`) : nice(s.plugin));
     const shownNames = new Set(shownStages.map(label));
     const quiet = st.filter((s) => !shownStages.includes(s)).map(label).filter((n) => !shownNames.has(n));
-    const list = el("ol", { className: "xr-stages" }, ...shownStages.map((s) => stage(s, won(s))));
+    const list = el("ol", { className: "xr-stages" }, ...shownStages.map((s) => stage(x, s, won(s))));
     return step(2, "understood",
       el("p", { className: "xr-big", textContent: x.winner
         ? t("xray.winner", { who: guessText(x.winner) }) : t("xray.nobody") }),
+      x.winner ? codeAt(x, "winner") : "",
       list,
       quiet.length ? el("div", { className: "xr-sub", textContent: t("xray.no_guesses",
         { names: [...new Set(quiet)].join(", ") }) }) : "",
@@ -159,7 +210,8 @@ export function createXray({ call, t, $, el, privacy }) {
     return step(4, "said",
       ...x.said.map((s) => el("p", { className: "xr-big", textContent: `“${s.replace(/<[^>]*>/g, "")}”` })),
       x.voice ? el("div", { className: "xr-sub" }, t("xray.voice", { engine: nice(x.voice.module) }), " · ",
-        where(part("voice", x.voice))) : "");
+        where(part("voice", x.voice))) : "",
+      x.voice?.module ? codeAt(x, "voice") : "");
   }
 
   function render() {

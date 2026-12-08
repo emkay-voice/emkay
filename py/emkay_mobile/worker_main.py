@@ -135,6 +135,11 @@ def xray_turns() -> str:
     return xray.turns()
 
 
+def xray_code(turn_id: str, part: str) -> str:
+    """The code behind one step of a sentence, for "Show the code" (xray.py, code())."""
+    return xray.code(turn_id, part)
+
+
 _media_service = None
 
 

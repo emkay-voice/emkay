@@ -36,6 +36,9 @@ Bus messages (emkay.xray.*):
   emkay.xray.ping        -> .response {"available": true}: is there an x-ray?
   emkay.xray.last        -> .response {"turn": the last sentence that wasn't
                          about the x-ray, or None}
+  emkay.xray.code        {"id": utterance_id, "part": "heard" | "stage:<id>" |
+                         "winner" | "voice"} -> .response: the code behind
+                         that step (depth 2, code() below)
 """
 import json
 import time
@@ -134,6 +137,7 @@ def _wrap_matching(service_cls):
         plugin, tier = _split(pipeline)
         st = {"id": pipeline, "plugin": plugin, "tier": tier, "lang": intent_lang}
         _cur["stages"].append(st)
+        _cur.setdefault("_fns", {})[pipeline] = match_func   # for "show the code" (code())
         _stage = st
         t = time.time()
         match = None
@@ -473,7 +477,13 @@ def _on_show(message):
 
 
 def _on_ping(message):
-    _bus.emit(message.response({"available": True, "depth": 1}))
+    _bus.emit(message.response({"available": True, "depth": 2}))
+
+
+def _on_code(message):
+    """emkay.xray.code {"id": utterance_id, "part": ...} -> the code that did it (code())."""
+    d = message.data or {}
+    _bus.emit(message.response(json.loads(code(d.get("id") or "", d.get("part") or "winner"))))
 
 
 def _on_last(message):
@@ -487,6 +497,156 @@ def _on_last(message):
 def turns() -> str:
     """The sentences kept, oldest first (JSON), for the screen when it opens."""
     return json.dumps([_plain(t) for t in _turns])
+
+
+# ---------------------------------------------------------------- the code (depth 2)
+#
+# "Show the code" at a step: the function that did the work, from the
+# installed package (the bundle keeps the .py files), with the lines that
+# matter marked. Nothing is traced: Emkay knows the stage's match function
+# (noted above while matching), the skill and its handler (the skill's own
+# event list) and the speech plugins, and looks their source up when asked.
+
+#: lines shown of one function at most
+CODE_LINES = 80
+#: what is marked in a skill's handler: where it answers
+_ANSWERS = r"\b(speak\w*|play_audio|play\w*|gui\.show\w*|show_\w+|emit)\s*\("
+
+
+def _unwrap(fn):
+    """The function itself, inside OVOS' wrappers: a skill's handler sits in
+    create_wrapper's (and EventContainer's once_wrapper's) `handler`."""
+    import inspect
+    for _ in range(6):
+        fn = inspect.unwrap(getattr(fn, "func", fn))   # functools.partial, functools.wraps
+        f = getattr(fn, "__func__", fn)
+        code = getattr(f, "__code__", None)
+        cells = getattr(f, "__closure__", None)
+        if not code or not cells or "handler" not in code.co_freevars:
+            break
+        fn = cells[code.co_freevars.index("handler")].cell_contents
+    return fn
+
+
+def _skill(skill_id):
+    """The running skill, from the skill manager (boot.py)."""
+    try:
+        from . import boot
+        loader = (boot._manager.plugin_skills or {}).get(skill_id)
+        return getattr(loader, "instance", None)
+    except Exception:
+        return None
+
+
+def _handler(win):
+    """The winning skill's function for the match: the handler registered
+    for the intent, or the skill's common-query, fallback, converse or stop
+    function when one of those stages chose it."""
+    inst = _skill(win.get("skill_id"))
+    if inst is None:
+        return None
+    # common query, fallback, converse and stop call the skill through
+    # OVOS' own handlers (ovos-workshop): the skill's function is the point
+    plugin = win.get("plugin") or ""
+    for key, attr in (("query", "_cq_handler"), ("common", "_cq_handler"), ("fallback", "_fallback_handler"),
+                      ("converse", "converse"), ("stop", "stop")):
+        if key in plugin and getattr(inst, attr, None):
+            return _unwrap(getattr(inst, attr))
+    for name, fn in list(getattr(inst, "events", None) or []):
+        if name == win.get("intent"):
+            return _unwrap(fn)
+    return None
+
+
+def _speech_fn(kind, spec):
+    """The speech plugin's function that turns sound into words (stt) or
+    words into sound (tts): from the plugin running now (speech.py) – the
+    one the sentence used, or its stand-in while a model loads. Another
+    plugin (the settings changed since) has nothing to show."""
+    spec = spec or {}
+    try:
+        from . import speech
+        if spec.get("fallback"):
+            inst = speech._stt_fallback if kind == "stt" else speech._fallback
+        else:
+            inst = speech._stt if kind == "stt" else speech._tts
+            if _speech(kind).get("module") != spec.get("module"):
+                inst = None
+    except Exception:
+        return None
+    return getattr(type(inst), "execute" if kind == "stt" else "get_tts", None) if inst is not None else None
+
+
+def _project(module) -> dict:
+    """The installed package a module belongs to: name, version and its page
+    (GitHub, mostly). Found by the module's own name ("ovos_core" ->
+    ovos-core), as OVOS names its packages – not by reading every package's
+    file list (packages_distributions), which in the browser means fetching
+    hundreds of files."""
+    from importlib import metadata
+    try:
+        meta = metadata.distribution((module or "").split(".")[0]).metadata
+    except Exception:
+        return {}
+    urls = [u.split(",", 1)[-1].strip() for u in (meta.get_all("Project-URL") or [])]
+    urls += [meta.get("Home-page") or ""]
+    urls = [u for u in urls if u.startswith("http")]
+    url = next((u for u in urls if "github.com" in u), urls[0] if urls else "")
+    return {"package": meta.get("Name") or "", "version": meta.get("Version") or "", "url": url}
+
+
+def _source(fn, mark=None) -> dict:
+    """A function's source, where it is, and the lines to mark (1-based, as in the file)."""
+    import inspect
+    import re
+    import sys
+    fn = _unwrap(fn)
+    f = getattr(fn, "__func__", fn)
+    lines, start = inspect.getsourcelines(f)
+    path = inspect.getsourcefile(f) or ""
+    roots = sorted((p for p in sys.path if p and path.startswith(p.rstrip("/") + "/")), key=len)
+    rel = path[len(roots[-1].rstrip("/")) + 1:] if roots else path.rsplit("/", 1)[-1]
+    lines = [ln.rstrip("\n") for ln in lines]
+    more = max(0, len(lines) - CODE_LINES)
+    lines = lines[:CODE_LINES]
+    marked = [start + i for i, ln in enumerate(lines) if mark and re.search(mark, ln)
+              and not ln.lstrip().startswith("#")]
+    answers = bool(marked)
+    if not marked:   # where the function itself starts, under its decorators
+        marked = [next((start + i for i, ln in enumerate(lines)
+                        if re.match(r"\s*(async\s+)?def\s", ln)), start)]
+    mod = getattr(f, "__module__", "") or ""
+    return {"name": getattr(f, "__qualname__", getattr(f, "__name__", "")), "module": mod,
+            "file": rel, "start": start, "lines": lines, "more": more, "marked": marked[:8], "answers": answers,
+            **_project(mod)}
+
+
+def code(turn_id: str, part: str) -> str:
+    """The code behind one step of sentence `turn_id`, as JSON: "heard" (the
+    speech recognition), "stage:<pipeline id>" (that stage's match
+    function), "winner" (the skill's handler) or "voice" (the speech plugin).
+    {"error": ...} when there is none to show."""
+    if turn_id:
+        turn = next((t for t in [*_open, *reversed(_turns)] if t["id"] == turn_id), None)
+    else:   # the newest sentence that wasn't about the x-ray
+        turn = next((t for t in reversed(_turns) if not t.get("about_xray")), None)
+    if turn is None:
+        return json.dumps({"part": part, "error": "gone"})
+    fn, mark = None, None
+    try:
+        if part == "winner" and turn.get("winner"):
+            fn, mark = _handler(turn["winner"]), _ANSWERS
+        elif part.startswith("stage:"):
+            fn = (turn.get("_fns") or {}).get(part[6:])
+        elif part == "heard":
+            fn = _speech_fn("stt", (turn.get("heard") or {}).get("stt"))
+        elif part == "voice":
+            fn = _speech_fn("tts", turn.get("voice"))
+        if fn is None:
+            return json.dumps({"part": part, "error": "none"})
+        return json.dumps({"part": part, **_source(fn, mark)})
+    except Exception as e:   # no source (built in, compiled): nothing to show, Emkay as before
+        return json.dumps({"part": part, "error": "no_source", "why": str(e)})
 
 
 def install(bus, net_recent=None):
@@ -519,3 +679,4 @@ def install(bus, net_recent=None):
     bus.on("emkay.xray.show", _on_show)
     bus.on("emkay.xray.ping", _on_ping)
     bus.on("emkay.xray.last", _on_last)
+    bus.on("emkay.xray.code", _on_code)
