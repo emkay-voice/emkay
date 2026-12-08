@@ -47,6 +47,15 @@ PYPI = "https://pypi.org/pypi/{name}/json"
 STORE_WHEELS = "https://store.emkay.ai/wheels/index.json"
 _store_wheels = None
 
+#: Packages installed or updated here whose old version is still imported
+#: (#235): Python keeps a module it has imported, so the new version only
+#: runs once Emkay starts again. {name: version}. A skill is left out - the
+#: installer loads it again anyway.
+restart_needed = {}
+#: Called with restart_needed when a run added to it (worker_main: the page
+#: shows "New version – restart").
+on_restart_needed = None
+
 
 def _built_wheels(name: str) -> dict:
     """{version: [files]} the store built for `name` ({} if none or unreachable)."""
@@ -75,6 +84,7 @@ def run(args: list, print_logs: bool = True) -> str:
     failure, as SkillsStore._run_pip does.
     """
     out = []
+    before = len(restart_needed)
 
     def log(line):
         out.append(line)
@@ -99,6 +109,11 @@ def run(args: list, print_logs: bool = True) -> str:
         log(f"ERROR: {type(e).__name__}: {e}")
         raise RuntimeError("\n".join(out)) from None
     importlib.invalidate_caches()
+    if len(restart_needed) > before and on_restart_needed is not None:
+        try:
+            on_restart_needed(dict(restart_needed))
+        except Exception as e:
+            log(f"WARNING: could not say a restart is needed: {e!r}")
     return "\n".join(out)
 
 
@@ -372,8 +387,39 @@ def _requirements(meta, extras):
     return out
 
 
+def _still_imported(whl):
+    """(name, version) when a module this wheel brings is already imported and
+    the wheel is not a skill, so its new code only runs after a restart (#235)."""
+    info = next((n.split("/")[0] for n in whl.namelist()
+                 if n.split("/")[0].endswith(".dist-info")), None)
+    if info is None:
+        return None
+    entry_points = f"{info}/entry_points.txt"
+    if entry_points in whl.namelist():
+        text = whl.read(entry_points).decode("utf-8", "replace")
+        if "[opm.skill]" in text or "[ovos.plugin.skill]" in text:
+            return None             # the installer loads a skill again
+    tops = set()
+    for name in whl.namelist():
+        parts = name.split("/")
+        if parts[0].endswith((".dist-info", ".data")):
+            continue
+        if len(parts) > 1:
+            tops.add(parts[0])
+        elif parts[0].endswith(".py"):
+            tops.add(parts[0][:-3])
+    if not any(top in sys.modules for top in tops):
+        return None
+    dist, version = info[:-len(".dist-info")].split("-", 1)
+    return dist, version
+
+
 def _unpack(whl, log):
     """Put a wheel's files into USER_SITE (pure libraries only)."""
+    stale = _still_imported(whl)
+    if stale:
+        restart_needed[stale[0]] = stale[1]
+        log(f"{stale[0]} {stale[1]} is used after Emkay starts again (the old one is loaded)")
     os.makedirs(USER_SITE, exist_ok=True)
     info_dir = None
     for item in whl.infolist():

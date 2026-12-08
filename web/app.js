@@ -2048,6 +2048,32 @@ if (safeMode) {
   };
 }
 
+/**
+ * A skill's library was updated while its old version is loaded (pip.py,
+ * #235): Python keeps what it has imported, so the new version only runs
+ * after a restart. The same "New version – restart" shows. Just after the
+ * start (the updates a little after it, updates.py), before anyone has
+ * asked anything, Emkay restarts by itself - once for the same versions,
+ * so a package that never sticks can't keep restarting it.
+ */
+brain.on("restart", (d) => {
+  let packages = {};
+  try { packages = JSON.parse(d.payload); } catch (e) {}
+  console.info("[emkay] a restart runs the new", packages);
+  $("update").hidden = false;
+  const restart = async () => { await call("sync").catch(() => {}); location.reload(); };
+  $("update").onclick = restart;
+  const key = "emkay.restarted_for";
+  const these = JSON.stringify(packages);
+  let done = null;
+  try { done = sessionStorage.getItem(key); } catch (e) {}
+  const busy = mic.busy || speaker.playing || !$("menu").hidden || !$("where").hidden || !$("panel").hidden;
+  if (!busy && questionsAsked === 0 && speaker.spoken === 0 && done !== these && !devMode) {
+    try { sessionStorage.setItem(key, these); } catch (e) {}
+    restart();
+  }
+});
+
 /** About: who made Emkay and what it stands on; version, build and date. */
 $("menu-about").onclick = async () => {
   returnTo.set("about", "menu");
