@@ -12,6 +12,7 @@ The logs go to LOG_DIR (default build/probe-logs).
 """
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -157,15 +158,22 @@ PROBES = [
         r"connected to messagebus at wss?://[^ ]*/visage2/core",
         r"connected to wss?://[^ ]*/visage2/gui and re-announced framework=html",
     ]),
-    # music (#16): ovos-audio's AudioService plays a short tone through
+    # music (#16, #85): ovos-media plays a short tone through
     # ovos-audio-plugin-browser in the page's <audio>, ducks it while OVOS
     # speaks, and hears the end of the track (no radio station needed)
     ("media_browser.mjs", {}, [], [
         r"ducked and restored",
         r"now playing page shown",
         r"pause and resume buttons work",
-        r"bus: .*ovos\.audio\.browser\.play.*mycroft\.audio\.playing_track",
-        r"queue end reached",
+        r"bus: .*ovos\.common_play\.play.*ovos\.audio\.browser\.play",
+        r"end of the track reached",
+        r"media ok",
+    ]),
+    # a game offered through OCP ("play ludo"): OCP hands it to ovos-media,
+    # which hands it to the skill - its own page, nothing in <audio>
+    ("media_browser.mjs", {"INSTALL": "ovos-skill-ludo", "SAY": "play ludo", "SKILL_PAGE": "1"}, [], [
+        r"install: .*ovos\.pip\.install\.complete",
+        r"skill page: .*gui\.page\.show:ovos-skill-ludo",
         r"media ok",
     ]),
     # your own music (#108): a song chosen for this session, found by OCP
@@ -254,12 +262,22 @@ def main():
                 for d in glob.glob("/tmp/emkay-chrome*"):
                     shutil.rmtree(d, ignore_errors=True)
                 with open(log, "w") as out:
+                    # in a group of its own: a probe that times out (or forgets
+                    # to) leaves no Chrome behind on its debugging port, which
+                    # the next probe on that port would find instead of its own
+                    proc = subprocess.Popen(["node", str(REPO / "tools/probes" / probe), *(args or [URL])],
+                                            env={**os.environ, **env}, stdout=out, stderr=subprocess.STDOUT,
+                                            cwd=REPO, start_new_session=True)
                     try:
-                        subprocess.run(["node", str(REPO / "tools/probes" / probe), *(args or [URL])],
-                                       env={**os.environ, **env}, stdout=out, stderr=subprocess.STDOUT,
-                                       cwd=REPO, timeout=900)
+                        proc.wait(timeout=900)
                     except subprocess.TimeoutExpired:
                         out.write("\nTIMED OUT (900 s)\n")
+                    finally:
+                        try:
+                            os.killpg(proc.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        proc.wait()
                 text = log.read_text(errors="replace")
                 missing = [e for e in expect if not re.search(e, text)]
                 label = "ok  " if not missing else ("FAIL" if attempt == 2 else "flaky?")

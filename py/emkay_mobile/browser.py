@@ -48,6 +48,14 @@ FOREVER_LOOPS = (
     "ovos_utils.events.EventScheduler.run",
 )
 
+#: Thread bodies that loop on a timed wait until they are stopped. With JSPI
+#: the wait really waits and they run as on a device; without it every wait
+#: returns at once, the loop never ends and nothing else ever runs again, so
+#: they are not run (a skill's settings file is then not watched for edits).
+WAITING_LOOPS = (
+    "watchdog.observers.",   # FileWatcher (skill settings, the skill manager)
+)
+
 #: (seconds asked, what, where) for every wait that was answered at once.
 SKIPPED_WAITS = []
 
@@ -104,6 +112,18 @@ def can_wait() -> bool:
     except ImportError:   # not in Pyodide (tests, CPython)
         return False
     return can_run_sync()
+
+
+def _jspi() -> bool:
+    """True when waits can really wait in this browser (JSPI), whether or not
+    this call stack can (boot can't, the event loop's callbacks can)."""
+    if not REAL_WAITS:
+        return False
+    try:
+        import js
+    except ImportError:   # not in Pyodide (tests, CPython)
+        return False
+    return bool(getattr(js, "emkayJSPI", False))
 
 
 def _really_wait(seconds):
@@ -165,6 +185,8 @@ def _thread_start(self):
     STARTED.append(name)
     self._started.set()
     if any(name.startswith(p) for p in FOREVER_LOOPS):
+        return
+    if any(name.startswith(p) for p in WAITING_LOOPS) and not _jspi():
         return
     loop = _loop()
 
@@ -631,10 +653,23 @@ def adapt_ovos():
     * ovos-bus-client: OCP's search waits until the media skills have gone
       quiet, not just until those that already said "searching" are done
       (_ocp_wait above): skills search one after another here.
+    * ovos-media: the player's commands run inline, in the order they come,
+      instead of on a worker thread that waits on a queue forever. Its own
+      immediate mode (Dispatcher.immediate_dispatcher, made for tests): one
+      writer either way, so the same state machine.
     """
     try:
         from ovos_padatious.opm import PadatiousPipeline
         PadatiousPipeline._warm_prefilters = lambda self, lang: None
+    except ImportError:
+        pass
+    try:
+        from ovos_media.player import dispatcher as _media_dispatcher
+        _make = _media_dispatcher.Dispatcher.__init__
+
+        def _inline(self, name="ocp-dispatcher", immediate=False):
+            _make(self, name=name, immediate=True)
+        _media_dispatcher.Dispatcher.__init__ = _inline
     except ImportError:
         pass
     try:

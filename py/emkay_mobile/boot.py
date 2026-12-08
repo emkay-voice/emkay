@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 19
+DEFAULTS_VERSION = 20
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -171,8 +171,6 @@ DISTRIBUTION = {
         "setup": {"steps": ["token", "language", "voice", "speak", "tryit"]},
         "stores": [STORE],
         "recommends": RECOMMENDS_PATH,
-        # no ovos-media in a browser: OCP plays through ovos-audio (the page)
-        "absent_services": ["media"],
         # the device controls come from the browser PHAL plugin ("provides" in
         # its controlpanel.json); none of the companions (Wi-Fi, ggwave) can be
         # installed in a browser, so none is offered
@@ -422,8 +420,8 @@ def _browser_defaults(done: int) -> dict:
          the pipeline where its README says: -high right after stop, -low
          before common query and the fallbacks
       7. the control panel searches the Emkay store's package index
-      8. music plays through ovos-audio-plugin-browser, and OCP hands its
-         results to ovos-audio's AudioService ("legacy")
+      (8. was music through ovos-audio's classic AudioService, with OCP
+         "legacy"; 20 moved it to ovos-media)
       9. ovos-skill-personal is blacklisted: ovos-skill-about-emkay answers
          the same questions as Emkay (REPLACED_SKILLS)
      10. the intent pipeline is ovos-installer's (INSTALLER_PIPELINE), with
@@ -453,6 +451,10 @@ def _browser_defaults(done: int) -> dict:
      18. installing a skill that is there already installs its newest release
      19. a profile: Emkay Light or the full Emkay, chosen for the device
          (profile.py, emkay#210) – in boot() itself, after these steps
+     20. music, radio and podcasts play through ovos-media (#85): OCP hands
+         them to it ("legacy": false), its audio player is the page's <audio>
+         (ovos-audio-plugin-browser), MPRIS is off (no D-Bus); step 8's
+         AudioService settings go
     The m2v model folders and the unused pipeline plugins are written on
     every boot, since they follow whatever the site shipped and the
     pipeline the user chose.
@@ -495,20 +497,6 @@ def _browser_defaults(done: int) -> dict:
             os.remove(os.path.join(get_xdg_cache_save_path(), "webui-pypi-index.json"))
         except OSError:
             pass
-    if done < 8:
-        # Music, radio and podcasts (#16). ovos-audio's AudioService plays
-        # them through ovos-audio-plugin-browser, the page's <audio>
-        # element; mycroft.conf's default backend is mpv, which a browser
-        # does not have. OCP hands its results to that AudioService
-        # ("legacy"), as it does on a device without ovos-media; without it
-        # OCP would also wait a second on every request for a player that
-        # never answers.
-        audio = out.setdefault("Audio", {})
-        audio["default-backend"] = "browser"
-        audio.setdefault("backends", {})["browser"] = {
-            "type": "ovos_audio_browser", "active": True}
-        out.setdefault("intents", {}).setdefault(
-            "ovos-ocp-pipeline-plugin", {})["legacy"] = True
     if done < 9:
         # Emkay's own version of a skill replaces OVOS' (REPLACED_SKILLS); the
         # setup page can take it off the list again
@@ -568,6 +556,22 @@ def _browser_defaults(done: int) -> dict:
         installer.update(out.get("skills", {}).get("installer", {}))
         installer["upgrade"] = True
         out.setdefault("skills", {})["installer"] = installer
+    if done < 20:
+        # Music, radio and podcasts (#16, #85) through ovos-media, as on a
+        # device: OCP hands what it plays to it, and a game or another skill
+        # that plays itself ("spil ludo") to that skill. Its audio player is
+        # the page's <audio> element (ovos-audio-plugin-browser); mpv, the
+        # default, is not in a browser, and MPRIS needs D-Bus
+        out.setdefault("intents", {}).setdefault(
+            "ovos-ocp-pipeline-plugin", {})["legacy"] = False
+        out["media"] = {
+            # the speakers in the house are remote players: ovos-media
+            # only loads those it is told about
+            "audio_players": {"browser": {"module": "ovos-media-audio-plugin-browser", "active": True},
+                              "ha-music": {"module": "ovos-media-audio-plugin-ha-music"},
+                              "house-room": {"module": "ovos-media-audio-plugin-house-room"}},
+            "preferred_audio_services": ["browser"],
+            "enable_mpris": False}
     if done < 17 and _small_device():
         if Configuration().get("stt", {}).get("module") == LOCAL_STT and \
                 "light" not in (read_user_config().get("stt", {}).get(LOCAL_STT) or {}):
@@ -593,6 +597,12 @@ def _browser_defaults(done: int) -> dict:
                 changed = True
         if changed:
             _write_whole_user_config(user)
+    # defaults v20: the classic AudioService is gone (ovos-media plays), and
+    # with it step 8's settings for it
+    if done < 20 and isinstance(user.get("Audio"), dict) and \
+            user["Audio"].get("default-backend") == "browser":
+        del user["Audio"]
+        _write_whole_user_config(user)
     loc = user.get("location")
     if isinstance(loc, dict) and list(loc) == ["timezone"] and \
             loc["timezone"].get("code") == loc["timezone"].get("name"):
