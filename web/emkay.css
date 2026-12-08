@@ -306,6 +306,54 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .act-network { border-color: #f0a022; }
 .act-note { border-color: #f08a8a; }
 
+/* the x-ray (xray.js): four steps, in the lanes' colours; side by side on a
+   big screen (a class watching on a TV), one under the other on a phone */
+.xray-card { max-width: 560px; max-height: 94vh; }
+.xray-nav { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.menu-card .xray-nav button.link { font-size: 26px; padding: 0 14px; }
+.menu-card .xray-nav button.link:disabled { opacity: .25; }
+.xray-body { overflow-y: auto; flex: 1; display: grid; gap: 10px; }
+.xr-step { background: #0c1016; border: 1px solid #1d2430; border-top: 4px solid #333; border-radius: 14px;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.xr-step h3 { margin: 0; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #9ab;
+  display: flex; align-items: center; gap: 8px; }
+.xr-n { width: 22px; height: 22px; border-radius: 50%; background: #333; color: #000; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; letter-spacing: 0; }
+.xr-heard { border-top-color: #22a7f0; } .xr-heard .xr-n { background: #22a7f0; }
+.xr-understood { border-top-color: #a78bfa; } .xr-understood .xr-n { background: #a78bfa; }
+.xr-left { border-top-color: #f0a022; } .xr-left .xr-n { background: #f0a022; }
+.xr-said { border-top-color: #4ade80; } .xr-said .xr-n { background: #4ade80; }
+.xr-big { margin: 0; color: #fff; font-size: 18px; word-break: break-word; }
+.xr-big.xr-ok { color: #7d7; }
+.xr-big.xr-out { color: #f0b429; }
+.xr-sub { color: #8a96a8; font-size: 13px; word-break: break-word; }
+.xr-where { display: inline-flex; align-items: center; gap: 4px; color: #cdd; }
+.xr-where.device { color: #7d7; } .xr-where.house { color: #9cd3f5; } .xr-where.external { color: #f0b429; }
+.xr-where-icon svg { width: 18px; height: 18px; vertical-align: middle; }
+.xr-stages { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.xr-stage { border-left: 3px solid #2a3240; padding: 4px 8px; opacity: .8; }
+.xr-stage.won { border-color: #4ade80; background: #4ade8014; opacity: 1; border-radius: 0 8px 8px 0; }
+.xr-stage.rejected { border-color: #f08a8a; }
+.xr-stage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.xr-stage-head b { color: #eee; font-weight: 600; }
+.xr-tier { font-size: 11px; color: #9ab; border: 1px solid #2a3240; border-radius: 8px; padding: 0 6px; }
+.xr-verdict { margin-left: auto; font-size: 12px; color: #9ab; }
+.xr-stage.won .xr-verdict { color: #4ade80; font-weight: 600; }
+.xr-what { font-size: 12px; color: #789; }
+.xr-guess { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: #cdd; }
+.xr-bar { position: relative; flex: 1 1 120px; min-width: 100px; height: 16px; background: #1a2028; border-radius: 8px; overflow: hidden; }
+.xr-bar i { position: absolute; inset: 0 auto 0 0; background: #a78bfa; border-radius: 8px; }
+.xr-stage.won .xr-bar i { background: #4ade80; }
+.xr-bar em { position: relative; font-style: normal; font-size: 11px; color: #fff; padding-left: 6px; line-height: 16px; }
+.xr-net { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: #eee; font-size: 14px; }
+.xr-net li { display: flex; flex-direction: column; }
+.xr-net.xr-meanwhile { color: #9ab; font-size: 13px; opacity: .8; }
+@media (min-width: 1000px) {
+  .xray-card { max-width: 1280px; }
+  .xray-body { grid-template-columns: 1fr 1.4fr 1fr 1fr; align-items: start; }
+  .xr-big { font-size: 22px; }
+}
+
 /* the privacy chip (privacy.js): left of ⚙, faint at rest, open while
    Emkay listens or speaks; amber when that goes elsewhere */
 .privacy-chip .privacy-label { display: none; white-space: nowrap; max-width: 52vw; overflow: hidden; text-overflow: ellipsis; }

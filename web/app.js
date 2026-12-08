@@ -18,6 +18,7 @@ import { chooseBrain, addLocalRows } from "./brains/choose.js";
 import { createActivity } from "./activity.js";
 import { createPrivacy } from "./privacy.js";
 import { createHappened } from "./happened.js";
+import { createXray } from "./xray.js";
 import { createSound, micAudio } from "./sound.js";
 import { createAttention } from "./attention.js";
 import { createLock } from "./lock.js";
@@ -558,6 +559,7 @@ async function deviceInfo() {
     ovosLang = info.lang || ovosLang;
     sttModule = info.stt_module;
     privacy.boot(info);
+    xray.route(info.speech_route);
     privacy.room(info.room_listeners || []);
     browserVoiceWhere();
     browserSTTWhere();
@@ -1536,6 +1538,7 @@ function toVisage(type, data = {}) {
 /** React to the few bus events the page itself cares about (`data`: bytes
  * that came with it, e.g. a file:// track for media.js). */
 function onBus(msg, data) {
+  if (xray.onBus(msg)) return;
   if (media.onBus(msg, data)) return;
   if (localMedia.onBus(msg)) return;
   if (msg.type === "ovos.midi.pcm") return midiOut.play(msg.data);
@@ -1580,6 +1583,7 @@ function onBus(msg, data) {
     ovosLang = msg.data.lang || ovosLang;
     sttModule = msg.data.stt_module ?? sttModule;
     privacy.route(msg.data.speech_route);
+    xray.route(msg.data.speech_route);
     browserVoiceWhere();
     browserSTTWhere();
   }
@@ -2322,5 +2326,16 @@ $("activity-close").onclick = () => {
 $("caption").classList.toggle("tappable", !!brain.can.activity);
 $("caption").onclick = () => openActivity();
 
-window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, sound, releaseMic,
+// The x-ray (AI Teacher, depth 1): how Emkay understood a sentence, step by
+// step (xray.js, py/emkay_mobile/xray.py). From What happened?, or when a
+// skill asks (emkay.xray.show). Only the OVOS in this browser has one.
+const xray = createXray({ call, t, $, el, privacy });
+$("activity-xray").hidden = brain.kind !== "local";
+$("activity-xray").onclick = () => {
+  activity.hide();
+  $("activity").hidden = true;
+  xray.show();
+};
+
+window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, sound, releaseMic,
   stt: () => sttModule };

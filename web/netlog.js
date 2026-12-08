@@ -187,6 +187,18 @@ export function install(options = {}) {
 /** An entry made in another worker (the speech worker). */
 export function add(entry) {
   pending.push(entry);
+  latest.push(entry);
+  if (latest.length > LATEST) latest.splice(0, latest.length - LATEST);
+}
+
+// the last entries in memory, for the x-ray's "what left the house" per
+// sentence (py/emkay_mobile/xray.py): no file read for each sentence
+const LATEST = 100;
+const latest = [];
+
+/** The entries since `t` (ms), from the last ones kept in memory. */
+export function recent(t) {
+  return latest.filter((e) => e.t >= t);
 }
 
 /** Pyodide's FS, once ~/.local is mounted: entries from now on go to the file. */

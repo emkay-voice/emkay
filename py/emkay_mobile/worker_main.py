@@ -23,7 +23,7 @@ import time
 # Emkay's own modules first: importing boot runs browser.install(), which
 # puts the stand-ins for native packages (shims/: pexpect, psutil, ...) on
 # the path; ovos-utils' security module imports pexpect
-from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, speech
+from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, speech, xray
 
 import ovos_phal_plugin_browser as phal   # the browser tab as the device
 
@@ -107,6 +107,8 @@ def start(js_post, user_config=None) -> str:
     speech.prewarm()
     info["speech_blocked"] = speech.blocked_parts()   # no JSPI: app.js says so at once
     bus.on("message", _watch)
+    # how each sentence was understood, for the x-ray (xray.py, web/xray.js)
+    xray.install(bus, _net_recent)
     # a pipeline plugin installed in the panel is placed in the pipeline
     # and loaded at once (pipeline_place.py)
     from . import pipeline_place
@@ -117,6 +119,20 @@ def start(js_post, user_config=None) -> str:
     updates.schedule(bus)
     info["skipped_waits"] = browser.SKIPPED_WAITS[:]
     return json.dumps(info)
+
+
+def _net_recent(since_ms: int) -> list:
+    """The network log's entries since `since_ms` (web/netlog.js, recent)."""
+    try:
+        import js
+        return js.emkayNet.recent(since_ms).to_py()
+    except Exception:   # outside the browser (tests)
+        return []
+
+
+def xray_turns() -> str:
+    """The last sentences, step by step, for the x-ray screen (xray.py)."""
+    return xray.turns()
 
 
 _audio_service = None
@@ -232,6 +248,9 @@ _STATE_TOPICS = {
     # page listens on without the wake word; a skill becoming active (a
     # conversation) keeps hybrid listening open
     "emkay.listen_mode", "intent.service.skills.activated",
+    # the x-ray (xray.py, web/xray.js): each sentence step by step, and a
+    # skill opening or closing the screen
+    "emkay.xray.turn", "emkay.xray.show", "emkay.xray.hide",
 }
 
 
