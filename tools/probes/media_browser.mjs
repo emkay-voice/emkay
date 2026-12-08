@@ -1,14 +1,19 @@
-// Music in headless Chromium (#16): ovos-audio's AudioService plays a track
-// through ovos-audio-plugin-browser in the page's <audio> element.
+// Music in headless Chromium (#16, #85): ovos-media plays a track through
+// ovos-audio-plugin-browser in the page's <audio> element.
 //
-// Boots Emkay, taps start, puts mycroft.audio.service.play on the bus with
-// a short tone (a data: URI, so the test needs no radio station), and
-// checks that the page plays it, that speech ducks it, and that the
-// service hears the end. Prints "media ok" on success. Optional:
+// Boots Emkay, taps start, asks ovos-media to play a short tone
+// (ovos.common_play.play; a data: URI, so the test needs no radio station),
+// and checks that the page plays it, that speech ducks it, that the now
+// playing page and its buttons work, and that ovos-media hears the end.
+// Prints "media ok" on success. Optional:
 //   STREAM=https://...   play this instead (a real station), then stop it
 //   INSTALL=ovos-skill-pyradios SAY="play DR P1"
 //                        install a skill (ovos.pip.install) and ask it to
 //                        play instead: the whole way through OCP
+//   INSTALL=ovos-skill-ludo SAY="play ludo" SKILL_PAGE=1
+//                        a game offered through OCP: OCP hands it to
+//                        ovos-media, which hands it to the skill; checks
+//                        that the game's own page shows, then stops
 //   PRE_PY="..."         Python run in the worker first (test only)
 //
 //   CHROME=... node tools/probes/media_browser.mjs [url]
@@ -83,7 +88,7 @@ try {
   await sleep(8000);
   // the bus as the page sees it (every message, for the visage's core socket)
   await js(`window.__bus = []; window.emkayVisage2.subscribe("core", (raw) => {
-    try { const m = JSON.parse(raw); if (/^(ovos\\.audio\\.|mycroft\\.audio\\.|ovos\\.pip\\.install|ovos\\.common_play\\.(query|search)|speak|gui\\.page\\.show)/.test(m.type)) window.__bus.push(m.type + (/speak/.test(m.type) ? ":" + m.data.utterance : /install\\.failed|query\\.response/.test(m.type) ? ":" + JSON.stringify(m.data).slice(0, 1500) : m.type === "gui.page.show" ? ":" + m.data.__from + "/" + (m.data.page_names || []).join(",") : "")); } catch {} }); true`);
+    try { const m = JSON.parse(raw); if (/^(ovos\\.audio\\.|mycroft\\.audio\\.|ovos\\.pip\\.install|ovos\\.common_play\\.(query|search|play|player\\.state|media\\.state)|speak|gui\\.page\\.show)/.test(m.type)) window.__bus.push(m.type + (/speak/.test(m.type) ? ":" + m.data.utterance : /install\\.failed|query\\.response/.test(m.type) ? ":" + JSON.stringify(m.data).slice(0, 1500) : m.type === "gui.page.show" ? ":" + m.data.__from + "/" + (m.data.page_names || []).join(",") : m.type === "ovos.common_play.player.state" ? ":" + m.data.state : "")); } catch {} }); true`);
   if (process.env.PRE_PY) {   // test-only Python to run first (e.g. to stand in for an upstream fix)
     log(`pre: ${await js(`window.emkay.call("python", {code: ${JSON.stringify(process.env.PRE_PY)}}).then(String)`)}`);
   }
@@ -108,7 +113,18 @@ try {
   } else {
     const uri = process.env.STREAM || toneUri();
     log(`play ${uri.slice(0, 60)}`);
-    await emit("mycroft.audio.service.play", { tracks: [uri] });
+    // as OCP asks ovos-media (PlaybackType.AUDIO = 2, MediaType.MUSIC = 2)
+    const media = { uri, title: "A tone", artist: "Emkay", playback: 2, media_type: 2,
+                    match_confidence: 100, skill_id: "probe.media" };
+    await emit("ovos.common_play.play", { media, playlist: [media] });
+  }
+  if (process.env.SKILL_PAGE) {   // a game: its own page, nothing in <audio>
+    await until(`window.__bus.some((t) => t.startsWith("gui.page.show:") && !t.includes("ovos.common_play/"))`, 90, "the skill's own page");
+    log(`skill page: ${await js(`window.__bus.filter((t) => t.startsWith("gui.page.show")).join(" ")`)}`);
+    if (await js(`!!window.emkay.media.state().uri`)) throw new Error("a game played something in <audio>");
+    log(`bus: ${(await js(`window.__bus.join(" ")`)).slice(0, 2000)}`);
+    log("media ok");
+    process.exit(0);
   }
   await until(`window.emkay.media.state().uri && !window.emkay.media.state().paused`, process.env.SAY ? 90 : 30, "the page to play");
   log(`playing: ${JSON.stringify(await js(`window.emkay.media.state()`)).slice(0, 200)}`);
@@ -140,11 +156,13 @@ try {
   log("pause and resume buttons work");
   if (process.env.STREAM || process.env.SAY) {
     await sleep(4000);
-    await emit("mycroft.audio.service.stop");
+    await emit("ovos.common_play.stop");
     await until(`!window.emkay.media.state().uri`, 10, "stop");
   } else {
-    await until(`window.__bus.includes("mycroft.audio.queue_end")`, 30, "the end of the track to reach AudioService");
-    log("queue end reached");
+    // the end of the track reaches ovos-media: the player stops (state 0)
+    // and the now playing page goes
+    await until(`window.__bus.lastIndexOf("ovos.common_play.player.state:0") > window.__bus.indexOf("ovos.common_play.play")`, 30, "the end of the track to reach ovos-media");
+    log("end of the track reached");
   }
   log(`bus: ${(await js(`window.__bus.join(" ")`)).slice(0, 3000)}`);
   log("media ok");

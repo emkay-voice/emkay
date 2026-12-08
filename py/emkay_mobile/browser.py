@@ -631,10 +631,23 @@ def adapt_ovos():
     * ovos-bus-client: OCP's search waits until the media skills have gone
       quiet, not just until those that already said "searching" are done
       (_ocp_wait above): skills search one after another here.
+    * ovos-media: the player's commands run inline, in the order they come,
+      instead of on a worker thread that waits on a queue forever. Its own
+      immediate mode (Dispatcher.immediate_dispatcher, made for tests): one
+      writer either way, so the same state machine.
     """
     try:
         from ovos_padatious.opm import PadatiousPipeline
         PadatiousPipeline._warm_prefilters = lambda self, lang: None
+    except ImportError:
+        pass
+    try:
+        from ovos_media.player import dispatcher as _media_dispatcher
+        _make = _media_dispatcher.Dispatcher.__init__
+
+        def _inline(self, name="ocp-dispatcher", immediate=False):
+            _make(self, name=name, immediate=True)
+        _media_dispatcher.Dispatcher.__init__ = _inline
     except ImportError:
         pass
     try:

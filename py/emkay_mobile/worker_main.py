@@ -85,7 +85,7 @@ def start(js_post, user_config=None) -> str:
     info["room_listeners"] = []
     # your own music from a folder on the device (local_media.py, web/localmedia.js)
     local_media.start(bus, lambda payload: _post("bus", json.dumps(payload)))
-    _start_audio_service(bus)
+    _start_media_service(bus)
     _ha_music_without_link(bus)
     _attach_media_peer(bus)
     boot.report("boot.services", 0.6)
@@ -119,7 +119,7 @@ def start(js_post, user_config=None) -> str:
     return json.dumps(info)
 
 
-_audio_service = None
+_media_service = None
 
 
 #: is the page Emkay's link to Home Assistant (web/ha-device.js)? Then it
@@ -162,28 +162,29 @@ def _attach_media_peer(bus):
     ovos_media_provider_peer.attach(bus)
 
 
-def _start_audio_service(bus):
-    """ovos-audio's classic AudioService, unchanged: music, radio, podcasts.
+def _start_media_service(bus):
+    """ovos-media: music, radio and podcasts, as on a device.
 
-    On a device ovos-audio runs it next to speech; here speech is speech.py,
-    so only the AudioService is started. Its player is
-    ovos-audio-plugin-browser, which plays in the page's <audio> element
-    (web/media.js). OCP plays through it (ovos-ocp-pipeline-plugin with
-    "legacy": true, boot.py), as do skills that use AudioServiceInterface;
-    it ducks the music while OVOS speaks or listens. The classic OCP
-    backend (ovos-plugin-common-play) is not installed, so it is off.
+    Its audio player is ovos-audio-plugin-browser's MediaBackend v2 player,
+    which plays in the page's <audio> element (web/media.js). OCP hands it
+    what it plays ("legacy": false, boot.py), and a game or another skill
+    that plays itself ("spil ludo") is handed back to that skill. It ducks
+    the music while OVOS speaks (ovos.audio.output.started, speech.py) and
+    while it listens. MPRIS is off: a browser has no D-Bus. The service is
+    a Thread on a device; here run() is called, and its command queue runs
+    inline (browser.py, adapt_ovos).
     """
-    global _audio_service
+    global _media_service
     t = time.time()
     try:
-        from ovos_audio.audio import AudioService
-        _audio_service = AudioService(bus, disable_ocp=True)
-        names = [s.name for s in _audio_service.service]
-        print(f"[emkay] audio service up in {time.time() - t:.1f}s: {names}")
-        from . import now_playing   # OCP's "now playing" page (now_playing.py)
+        from ovos_media.service import MediaService
+        _media_service = MediaService(bus=bus)
+        _media_service.run()
+        print(f"[emkay] media service up in {time.time() - t:.1f}s")
+        from . import now_playing   # the "now playing" page (now_playing.py)
         now_playing.start(bus)
     except Exception as e:   # music is a feature; speech must not depend on it
-        print(f"[emkay] audio service not started: {e!r}")
+        print(f"[emkay] media service not started: {e!r}")
 
 
 #: The device services whose job a part of Emkay does, so they answer the

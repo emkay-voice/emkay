@@ -40,7 +40,7 @@ ovos-typed-slots-transformer
 # numbers and dates, for skills and the transformers
 ovos-number-parser
 ovos-date-parser
-ovos-stt-plugin-server
+# ovos-stt-plugin-server: browser-nodeps.txt (ovos-plugin-manager 3, below)
 ovos-tts-plugin-server
 
 # skills-requirements.txt.j2 (profile "ovos") installs ovos-core's
@@ -58,21 +58,32 @@ ovos-tts-plugin-server
 ovos-skill-fallback-unknown
 ovos-skill-alerts
 ovos-skill-date-time
-ovos-skill-spelling
+# ovos-skill-spelling: browser-nodeps.txt
 ovos-skill-parrot
 ovos-skill-count
 ovos-skill-randomness
 # internet
 ovos-skill-weather
-ovos-skill-wikipedia
+# ovos-skill-wikipedia: browser-nodeps.txt
 ovos-skill-wikihow
 # audio
 ovos-skill-volume
-ovos-skill-naptime
+# ovos-skill-naptime: browser-nodeps.txt
 
 # audio-requirements.txt.j2: ovos-audio, for its dialog and TTS transformer
 # services only (speech.py); playback is the page's
 ovos-audio
+# music, radio and podcasts (#85): ovos-media, as on a device, with the
+# page's <audio> as its audio player (ovos-audio-plugin-browser, below).
+# Its MediaBackend v2 needs ovos-plugin-manager 3. OVOS' alpha channel is
+# still on 2.12: a few packages cap it below 3 (their pin only - 3 breaks
+# nothing but media backends) and are installed without their dependencies
+# (browser-nodeps.txt) until the PRs that lift it are released. Their own
+# dependencies are all here already.
+ovos-media>=4.2.4a1
+ovos-plugin-manager>=3.2.4a3
+# ovos-ww-plugin-wakeforge's (browser-nodeps.txt); a stand-in runs it here (shims/onnxruntime)
+onnxruntime
 
 # GUI (installer feature "gui"): ovos-gui + homescreen (see browser-nodeps.txt).
 # ovos-gui is held at the last 1.5 alpha: 1.6.0a1 moved clients to adapter
@@ -146,8 +157,8 @@ ovos-skill-exercise-coach
 # AUDIO_TRANSFORMERS, on by default): good manners about swearing overheard
 # (with ovos-good-manners-pipeline-plugin, first in the pipeline, GOOD_MANNERS),
 # and auto volume, with its voice skill
-ovos-audio-transformer-plugin-overheard-manners>=0.1.0   # works without threads (Pyodide)
-ovos-good-manners-pipeline-plugin
+# ovos-audio-transformer-plugin-overheard-manners and
+# ovos-good-manners-pipeline-plugin: browser-nodeps.txt
 ovos-audio-transformer-plugin-autovolume>=0.1.0   # works without threads (Pyodide)
 ovos-skill-autovolume
 
@@ -216,7 +227,7 @@ ovos-stt-plugin-browser
 ovos-tts-plugin-piper-browser>=0.1.0
 ovos-tts-plugin-browser>=0.1.0   # the browser's own voices (#152)
 ovos-phal-plugin-browser>=0.1.0   # the sensors that ask (off until turned on), attention (#173), camera presence, MIDI keyboards
-ovos-audio-plugin-browser>=0.1.0   # file:// tracks (your own music, #108)
+ovos-audio-plugin-browser>=0.2.1   # its ovos-media player, file:// tracks too (your own music, #108)
 ovos-stt-plugin-whisper-browser>=0.1.0   # "light" (boot.py v17)
 
 # browser glue

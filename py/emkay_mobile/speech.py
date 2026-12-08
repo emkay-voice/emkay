@@ -624,7 +624,7 @@ def playback_started(ident: str, visemes=None):
     msg = _pending.get(ident) or Message("speak")
     from . import boot
     # the same message ovos-audio's PlaybackService sends (ovos-spec-tools);
-    # ovos-audio's AudioService ducks music on it, the visage animates on it
+    # ovos-media ducks the music on it, the visage animates on it
     boot.bus().emit(msg.forward(_OUTPUT_STARTED))
     if visemes:
         boot.bus().emit(msg.forward("enclosure.mouth.viseme_list",

@@ -4,3 +4,18 @@
 
 # pins ovos-workshop<9; ovos-core alpha needs >=9.6
 ovos-skill-homescreen
+
+# pin ovos-plugin-manager<3, which ovos-media 4 needs (browser.txt); their
+# dependencies are in browser.txt. Back to browser.txt once these are out:
+# OpenVoiceOS/ovos-stt-server-plugin#57, ovos-skill-spelling#104,
+# ovos-skill-naptime#172, ovos-wikipedia-plugin#53, ovos-ww-plugin-wakeforge#70,
+# ovos-good-manners-pipeline-plugin#22
+ovos-stt-plugin-server
+ovos-skill-spelling
+ovos-skill-naptime
+ovos-skill-wikipedia
+ovos-wikipedia-plugin
+ovos-good-manners-pipeline-plugin
+ovos-ww-plugin-wakeforge
+# ours, but it needs the two above (good manners, wakeforge)
+ovos-audio-transformer-plugin-overheard-manners>=0.1.0   # works without threads (Pyodide)
