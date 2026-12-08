@@ -5,7 +5,9 @@
 #                └── intents (...)   ──┘
 #
 # wheelhouse  every package the browser runs, built with `pip wheel --pre`
-#             (the alpha channel), exactly what tools/build_site.py ships
+#             (the alpha channel), exactly what tools/build_site.py ships;
+#             the versions it got go with the build as emkay-lock.txt, and a
+#             held-versions.txt in the repo builds exactly those instead (#211)
 # intents     one job per language: padatious is pre-trained on a normal
 #             CPython with those same wheels, so a phone loads the networks
 #             instead of training them for minutes. The result is kept in
@@ -62,17 +64,33 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON }}
-      - name: Build wheels (alpha channel)
+      # held-versions.txt (a release's emkay-lock.txt, #211) holds the build
+      # at a known-good set while tonight's alphas break something
+      - name: Build wheels (alpha channel, or the held versions)
         run: |
           python -m pip install -U pip
-          pip wheel --pre -w wheelhouse -r requirements/browser.txt
-          pip wheel --pre --no-deps -w wheelhouse \
-            -r requirements/browser-nodeps.txt -r requirements/browser-emscripten.txt
+          if [ -f held-versions.txt ]; then
+            echo "::warning::Built from held-versions.txt, not the newest alphas – remove it to let them in again"
+            pip wheel --no-deps -w wheelhouse -r held-versions.txt
+          else
+            pip wheel --pre -w wheelhouse -r requirements/browser.txt
+            pip wheel --pre --no-deps -w wheelhouse \
+              -r requirements/browser-nodeps.txt -r requirements/browser-emscripten.txt
+          fi
           ls wheelhouse | wc -l
+      # the exact versions this build is made from, kept with it and with
+      # every release (tools/lock_file.py, #211)
+      - name: Write down the versions
+        run: python tools/lock_file.py wheelhouse > emkay-lock.txt
       - uses: actions/upload-artifact@v4
         with:
           name: wheelhouse
           path: wheelhouse
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emkay-lock
+          path: emkay-lock.txt
           retention-days: 3
 
   intents:
@@ -162,6 +180,10 @@ jobs:
         with:
           pattern: intents-*
           path: intents
+      - uses: actions/download-artifact@v4
+        with:
+          name: emkay-lock
+          path: build
       - name: Unpack the intent caches
         run: |
           for d in intents/*/; do tar -xf "$d/intents.tar" -C "$d" && rm "$d/intents.tar"; done
@@ -230,6 +252,7 @@ jobs:
             build/emkay-site.tar.gz
             build/emkay-site.tar.gz.sha256
             build/emkay-site.json
+            build/emkay-lock.txt
           # kept 90 days: the next builds keep this one next to them on the
           # site (/b/<n>/, tools/kept_builds.py, #216)
           retention-days: 90
@@ -305,7 +328,7 @@ jobs:
           else
             gh release create site --verify-tag --prerelease --latest=false --title "Emkay site (newest build)" --notes "$notes"
           fi
-          gh release upload site bundle/emkay-site.tar.gz bundle/emkay-site.tar.gz.sha256 bundle/emkay-site.json --clobber
+          gh release upload site bundle/emkay-site.tar.gz bundle/emkay-site.tar.gz.sha256 bundle/emkay-site.json bundle/emkay-lock.txt --clobber
 
   deploy:
     needs: pages
