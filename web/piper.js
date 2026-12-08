@@ -110,6 +110,43 @@ async function phonemeIds(text, espeakVoice) {
   return lines.map((l) => JSON.parse(l).phoneme_ids).filter((ids) => ids?.length);
 }
 
+/**
+ * Phoneme ids for phonemes written out (IPA), as piper-tts makes them for
+ * `[[…]]`: each phoneme's id from the voice's map, padded, between the
+ * start and end marks. Phonemes the voice doesn't know are left out.
+ */
+export function phonemesToIds(phonemes, idMap) {
+  const pad = idMap["_"] ?? [0];
+  const ids = [...(idMap["^"] ?? []), ...pad];
+  for (const ph of phonemes) {
+    if (idMap[ph]) ids.push(...idMap[ph], ...pad);
+  }
+  ids.push(...(idMap["$"] ?? []));
+  return ids;
+}
+
+/**
+ * Phoneme ids for each part of `text`. Text may hold phonemes as piper-tts
+ * takes them, `[[sːː]]` – a sound said as itself rather than as the letter's
+ * name a voice reads "sss" as (the reading teacher's sounds). Text around
+ * them is phonemized by espeak-ng as usual; each `[[…]]` is its own part,
+ * with the usual pause between parts.
+ */
+async function idsFor(text, cfg) {
+  const parts = text.split(/\[\[(.*?)\]\]/s);
+  if (parts.length === 1) return phonemeIds(text, cfg.espeak.voice);
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2) {
+      const ids = phonemesToIds(parts[i].trim(), cfg.phoneme_id_map);
+      if (ids.length > 3) out.push(ids);
+    } else if (/[\p{L}\p{N}]/u.test(parts[i])) {
+      out.push(...await phonemeIds(parts[i], cfg.espeak.voice));
+    }
+  }
+  return out;
+}
+
 /** Where a voice lives in piper-voices: da_DK-talesyntese-medium -> da/da_DK/talesyntese/medium/... */
 function voicePath(voice) {
   const parts = voice.split("-");
@@ -180,7 +217,7 @@ export async function synth(text, voice, speaker = 0, speed = 1) {
   const { noise_scale, length_scale, noise_w } = cfg.inference;
   const pcm = [];
   const pause = new Float32Array(Math.round(rate * 0.2));   // between sentences
-  for (const ids of await phonemeIds(text, cfg.espeak.voice)) {
+  for (const ids of await idsFor(text, cfg)) {
     const feeds = {
       input: new o.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
       input_lengths: new o.Tensor("int64", BigInt64Array.from([BigInt(ids.length)]), [1]),
