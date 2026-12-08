@@ -49,6 +49,7 @@ _loaders = {}         # skill_id -> SkillLoader of the dev copy
 _plugins = {}         # plugin id -> the running PHALPlugin from dev files
 _replaced = {}        # skill_id -> True when a store-installed copy was unloaded for it
 _watching = set()     # module names whose DEBUG lines are shown (the dev skills)
+_busy = {}            # skill/plugin id -> asyncio.Lock: one load of an id at a time (#242)
 
 
 def enable(post):
@@ -157,7 +158,28 @@ def _manager():
     return getattr(boot, "_manager", None)
 
 
+def _lock(skill_id: str):
+    """The lock that lets only one load of this id run at a time (#242).
+
+    A load waits for pip, for fetches and for padatious, and meanwhile another
+    load of the same id could start: both found nothing to unload and both
+    started a copy, so two copies answered every sentence. Now the second
+    waits for the first and then replaces it, the way a save after a save does.
+    """
+    import asyncio
+    lock = _busy.get(skill_id)
+    if lock is None:
+        lock = _busy[skill_id] = asyncio.Lock()
+    return lock
+
+
 async def load(skill_id: str, files_json: str, requirements_json: str = "[]") -> str:
+    """(Re)load a skill from its files; a load of the same id waits for the one running."""
+    async with _lock(skill_id):
+        return await _load(skill_id, files_json, requirements_json)
+
+
+async def _load(skill_id: str, files_json: str, requirements_json: str = "[]") -> str:
     """(Re)load a skill from its files.
 
     Args:
@@ -275,6 +297,13 @@ _PHAL_OWN = None
 
 async def load_plugin(plugin_id: str, entry: str, files_json: str,
                       requirements_json: str = "[]") -> str:
+    """(Re)start a PHAL plugin from its files; one load of an id at a time, as load()."""
+    async with _lock(plugin_id):
+        return await _load_plugin(plugin_id, entry, files_json, requirements_json)
+
+
+async def _load_plugin(plugin_id: str, entry: str, files_json: str,
+                       requirements_json: str = "[]") -> str:
     """(Re)start a PHAL plugin from its files.
 
     A skill is loaded by OVOS' SkillLoader; a plugin has no such loader - the
