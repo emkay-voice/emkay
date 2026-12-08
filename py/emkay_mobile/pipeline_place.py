@@ -39,6 +39,19 @@ OVERRIDES = {
     # its README: "-high" right after the stop matcher (so "stop" and
     # "continue" reach a reading in progress), "-low" after padatious/adapt,
     # before common query and the fallbacks
+    # ovos-teacher-core's docs/pipeline.md: before Padatious and Adapt at each
+    # confidence, so "teach me fractions" goes to the teacher of fractions and
+    # not to whichever teacher's own "teach me {topic}" Padatious picks; "-low"
+    # (a topic nobody teaches) before common query and the fallbacks
+    "ovos-teacher-pipeline": {
+        "high": ("before", ["ovos-padatious-pipeline-plugin-high", "padatious_high",
+                            "ovos-adapt-pipeline-plugin-high", "adapt_high"]),
+        "medium": ("before", ["ovos-padatious-pipeline-plugin-medium", "padatious_medium",
+                              "ovos-adapt-pipeline-plugin-medium", "adapt_medium"]),
+        "low": ("before", ["common_qa", "ovos-common-query-pipeline-plugin",
+                           "fallback_medium", "ovos-fallback-pipeline-plugin-medium",
+                           "fallback_low", "ovos-fallback-pipeline-plugin-low"]),
+    },
     "ovos-common-reading-pipeline-plugin": {
         "high": ("after", ["ovos-stop-pipeline-plugin-high", "stop_high"]),
         "medium": ("skip", []),
