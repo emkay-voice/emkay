@@ -134,12 +134,10 @@ PROBES = [
         r"answer 2; mic: mic[^,]*, wake listening",                # and back waiting for the next one
     ]),
     # a skill asking back (get_response) gets the answer: Python really waits (JSPI, #20)
-    ("noanswer_browser.mjs", {"QUESTIONS": "set an alarm|in five minutes|read the latest post from ovosblog|yes|stop"}, [], [
+    # (reading the OVOS blog and stopping it was tried here too; ovosblog is
+    # no longer a default skill)
+    ("noanswer_browser.mjs", {"QUESTIONS": "set an alarm|in five minutes"}, [], [
         r'"in five minutes": said \["Your alarm is set',
-        r'"yes": said \["[^"]*from the OpenVoiceOS Blog',     # the skill's dialogs vary
-        # a stop line, not "couldn't help"; the line being read when "stop"
-        # came may still be in the list before it
-        r'"stop": said \["(?![^|]*(couldn.t|can.t) help)[^|]*\] \| captions \[\]',
     ]),
     # speech without the wake word, for a minute: Precise must stay quiet
     ("wakeword_browser.mjs", {"SPEECH_WAV": str(REPO / "tools/probes/audio/what_time.wav"), "WAIT_S": "60", "WAKE_WORD": "hey_mycroft"}, [], [
