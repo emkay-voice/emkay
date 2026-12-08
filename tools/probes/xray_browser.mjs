@@ -94,6 +94,12 @@ try {
       `files=${Object.keys(r.files || {}).join(",")} calls=${JSON.stringify([...new Set(calls)].slice(0, 4))}`);
   }
   await js(`window.emkay.call("xray_record", {on: false})`);
+  // embeddings: how alike m2v finds sentences, and the intents nearest one
+  const m = await js(`window.emkay.call("xray_meaning", {sentence: "what time is it", ` +
+    `others: ["tell me the time", "what is time", "it is time to go"]})`);
+  log(`meaning available=${m.available}${m.error ? " error=" + m.error : ""} ` + (m.others || []).map((o) => `"${o.sentence}"=${o.score}`).join(" "));
+  const n = await js(`window.emkay.call("xray_meaning", {sentence: "what time is it"})`);
+  log(`nearest ${(n.nearest || []).slice(0, 3).map((o) => `${o.intent}=${o.score}`).join(" ")}`);
   // a skill opens the screen (AI Teacher, or "show me how you understood that")
   await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "emkay.xray.show", data: {}, context: {}})}); true`);
   await until(`!document.getElementById("xray").hidden && document.querySelectorAll(".xr-step").length === 4`, 20, "the x-ray screen");

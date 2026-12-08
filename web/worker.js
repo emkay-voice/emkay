@@ -405,6 +405,9 @@ const commands = {
   /** A sentence's recorded code ("Follow the code", depth 3), and recording on or off. */
   xray_trace: ({ turn }) => JSON.parse(main.xray_trace(turn || "")),
   xray_record: ({ on }) => main.xray_record(!!on),
+  /** How alike m2v finds sentences, or the intents nearest one (AI Teacher, embeddings). */
+  xray_meaning: ({ sentence, others, lang }) =>
+    JSON.parse(main.xray_meaning(sentence || "", others ? py.toPy(others) : null, lang || null)),
   /** Where Emkay listens and speaks, now and can (#151, web/speech-choice.js). */
   speech_options: () => JSON.parse(main.speech_options()),
   set_speech: ({ what, module }) => {
