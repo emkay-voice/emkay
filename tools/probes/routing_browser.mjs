@@ -140,6 +140,8 @@ try {
     log(`${skill.skill_id} [${source}] ${reached}/${entry.rows.length}`);
     for (const r of entry.rows.filter((r) => r.status !== "pass")) log(`  ${r.status} "${r.utterance}": ${r.detail}`);
     result.skills.push(entry);
+    // written as it goes: a job stopped at its time limit still leaves the skills it got through
+    fs.writeFileSync(out, JSON.stringify({ ...result, error: "stopped before the last skill" }, null, 1));
   }
 } catch (e) {
   result.error = e.message;
