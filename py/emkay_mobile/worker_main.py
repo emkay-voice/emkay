@@ -96,6 +96,9 @@ def start(js_post, user_config=None) -> str:
     # the page holds the WebRTC connections, a worker has none (peers_link.py)
     from . import peers_link
     peers_link.post = lambda payload: _post("peers", payload)
+    # a library that was updated while its old version is loaded (#235)
+    from . import pip
+    pip.on_restart_needed = lambda packages: _post("restart", json.dumps(packages))
     from . import phal_extra   # PHAL plugins the user installed (phal_extra.py)
     phal_extra.start(bus)
     boot.report("boot.services", 0.85)

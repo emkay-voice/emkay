@@ -2048,6 +2048,21 @@ if (safeMode) {
   };
 }
 
+/**
+ * A skill's library was updated while its old version is loaded (pip.py,
+ * #235): Python keeps what it has imported, so the new version only runs
+ * after a restart. The same "New version – restart" shows. Emkay doesn't
+ * restart by itself: an install may have just been asked for, and a page
+ * that starts over in the middle of it is worse than a button.
+ */
+brain.on("restart", (d) => {
+  let packages = {};
+  try { packages = JSON.parse(d.payload); } catch (e) {}
+  console.info("[emkay] a restart runs the new", packages);
+  $("update").hidden = false;
+  $("update").onclick = async () => { await call("sync").catch(() => {}); location.reload(); };
+});
+
 /** About: who made Emkay and what it stands on; version, build and date. */
 $("menu-about").onclick = async () => {
   returnTo.set("about", "menu");
