@@ -24,16 +24,23 @@ AFTER_START = 30.0
 def user_packages() -> list:
     """(name, version) of every package installed in Emkay itself (not shipped
     with the site, not from GitHub)."""
+    from packaging.utils import canonicalize_name
+    from packaging.version import Version
     from . import github, pip
-    out = []
+    newest = {}
     for dist in importlib.metadata.distributions(path=[pip.USER_SITE]):
         try:
             if (dist.read_text("INSTALLER") or "").strip() != "emkay" or github.origin(dist):
                 continue
-            out.append((dist.metadata["Name"], dist.version))
+            name, version = dist.metadata["Name"], dist.version
+            # an older pip.py left an upgraded package's old dist-info behind:
+            # the newest copy is the one in use (the next upgrade clears the rest)
+            key = canonicalize_name(name)
+            if key not in newest or Version(version) > Version(newest[key][1]):
+                newest[key] = (name, version)
         except Exception:
             continue
-    return sorted(out, key=lambda p: p[0].lower())
+    return sorted(newest.values(), key=lambda p: p[0].lower())
 
 
 def newer(name: str, have: str, constraints: dict, pre: bool) -> str | None:

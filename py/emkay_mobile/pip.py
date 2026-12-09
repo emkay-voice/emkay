@@ -303,6 +303,7 @@ def _install(spec, constraints, opts, log, top=False, extras=(), seen=None):
         meta = _wheel_metadata(whl)
         for dep in _requirements(meta, req.extras):
             _install(dep, constraints, opts, log, seen=seen)
+        _remove_old(meta["Name"], log)
         _unpack(whl, log)
     log(f"Successfully installed {req.name}-{version}")
 
@@ -325,11 +326,7 @@ def _install_github(spec, constraints, opts, log, seen):
         meta = _wheel_metadata(whl)
         for dep in _requirements(meta, ()):
             _install(dep, constraints, opts, log, seen=seen)
-        if have is not None:
-            try:
-                _uninstall(name, log)  # the files of the commit installed before
-            except PipError:
-                pass                   # one that shipped with Emkay: USER_SITE comes first
+        _remove_old(name, log)         # the commit installed before; a shipped one stays
         _unpack(whl, log)
     log(f"Successfully installed {name}-{version}")
 
@@ -357,11 +354,7 @@ def _install_file(path, constraints, opts, log, seen):
         log(f"Processing {name}")
         for dep in _requirements(meta, ()):
             _install(dep, constraints, opts, log, seen=seen)
-        if have is not None:
-            try:
-                _uninstall(dist, log)
-            except PipError:
-                pass                   # one that shipped with Emkay: USER_SITE comes first
+        _remove_old(dist, log)     # one that shipped with Emkay stays: USER_SITE comes first
         _unpack(whl, log)
     log(f"Successfully installed {dist}-{version}")
 
@@ -451,6 +444,11 @@ def _uninstall(name, log):
     where = Path(str(dist.locate_file(""))).resolve()
     if where != base:
         raise PipError(f"{name} is part of Emkay itself and cannot be uninstalled")
+    _remove(dist, base, log)
+
+
+def _remove(dist, base, log):
+    """Remove one installed copy: the files its RECORD lists and its dist-info."""
     label = f"{dist.metadata['Name']}-{dist.version}"   # before its files go
     log(f"Uninstalling {label}")
     dirs = set()
@@ -463,3 +461,21 @@ def _uninstall(name, log):
             if d.name.endswith(".dist-info") or not any(d.iterdir()):
                 shutil.rmtree(d, ignore_errors=True)
     log(f"Successfully uninstalled {label}")
+
+
+def _remove_old(name, log):
+    """Every copy of `name` installed here before, ahead of a new one.
+
+    An upgrade used to unpack the new wheel over the old one and leave the
+    old dist-info behind; Python then saw several versions, and updates.py
+    found the old one, installed the new one again at every start and – since
+    #235 – asked for a restart every time. Shipped copies are not touched:
+    USER_SITE comes first on sys.path."""
+    from packaging.utils import canonicalize_name
+    key = canonicalize_name(name)
+    base = Path(USER_SITE).resolve()
+    if not base.is_dir():
+        return
+    for dist in list(importlib.metadata.distributions(path=[USER_SITE])):
+        if canonicalize_name(dist.metadata["Name"] or "") == key:
+            _remove(dist, base, log)
