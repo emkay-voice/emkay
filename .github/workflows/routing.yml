@@ -1,0 +1,111 @@
+# Do the sentences of Emkay's skills reach the right skill? (#212)
+#
+# Every skill a fresh Emkay runs, all loaded together, in Emkay's own
+# pipeline, in every Emkay language: each skill's golden utterances (or its
+# skill.json examples where it has none) go through the newest site
+# (the "site" release) in a headless Chrome, and ovos-routing-judge says who
+# took each one (tools/probes/routing_browser.mjs). One job per language.
+#
+# The report is the run's summary and one issue, "Routing of Emkay's skills",
+# kept up to date and closed when everything reaches its skill. It doesn't
+# stop a deploy (yet): it shows where two skills want the same sentence.
+#
+# Runs after the nightly build (new OVOS alphas, new skill versions) and by hand.
+name: Routing
+
+on:
+  workflow_run:
+    workflows: ["Build and publish"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      langs:
+        description: "Languages, e.g. da-DK en-US (empty: all)"
+        required: false
+      max_rows:
+        description: "Rows per skill (default 8)"
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  langs:
+    # after the nightly build only (not every push), and only when it went out
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    outputs:
+      langs: ${{ steps.pick.outputs.langs }}
+    steps:
+      - id: pick
+        env:
+          WANT: ${{ inputs.langs }}
+        run: |
+          all="en-US da-DK de-DE sv-SE nb-NO nl-NL fr-FR es-ES ca-ES gl-ES eu-ES it-IT pt-PT pt-BR"
+          echo "langs=$(echo ${WANT:-$all} | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
+
+  routing:
+    needs: langs
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: ${{ fromJSON(needs.langs.outputs.langs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The newest site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download site -R "$GITHUB_REPOSITORY" -p emkay-site.tar.gz
+          mkdir -p build/site && tar -xzf emkay-site.tar.gz -C build/site
+      - name: Route every skill's sentences
+        env:
+          PHONE_LANG: ${{ matrix.lang }}
+          MAX_ROWS: ${{ inputs.max_rows || '8' }}
+        run: |
+          EMKAY_SITE=build/site python3 tools/serve.py &
+          sleep 2
+          CHROME="$(command -v google-chrome || command -v chromium)" \
+            node tools/probes/routing_browser.mjs http://127.0.0.1:8080/ "routing-${{ matrix.lang }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: routing-${{ matrix.lang }}
+          path: routing-${{ matrix.lang }}.json
+          retention-days: 14
+
+  report:
+    needs: routing
+    if: always() && needs.routing.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: routing-*
+          path: results
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/routing_report.py results > report.md 2> report.err
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          misses=$(grep -oP 'misses=\K\d+' report.err || echo 0)
+          # an issue holds 65,536 characters; the run's summary has the whole report
+          head -c 60000 report.md > issue.md
+          echo "The whole report: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> issue.md
+          title="Routing of Emkay's skills"
+          issue=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          if [ "$misses" != "0" ]; then
+            if [ -n "$issue" ]; then gh issue edit "$issue" -R "$GITHUB_REPOSITORY" --body-file issue.md
+            else gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body-file issue.md; fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" -R "$GITHUB_REPOSITORY" -c "Every sentence reaches its skill again ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          fi
