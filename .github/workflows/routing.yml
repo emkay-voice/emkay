@@ -43,7 +43,8 @@ jobs:
         env:
           WANT: ${{ inputs.langs }}
         run: |
-          all="en-US da-DK de-DE sv-SE nb-NO nl-NL fr-FR es-ES ca-ES gl-ES eu-ES it-IT pt-PT pt-BR"
+          # nb-NO is left out: without Norwegian intents a Norwegian phone gets Danish
+          all="en-US da-DK de-DE sv-SE nl-NL fr-FR es-ES ca-ES gl-ES eu-ES it-IT pt-PT pt-BR"
           echo "langs=$(echo ${WANT:-$all} | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
 
   routing:
