@@ -110,6 +110,14 @@ try {
   await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 400, "OVOS boot");
   await js(`document.getElementById("start").click(); true`);
   await sleep(45000);   // padatious' first compile
+  // the language Emkay actually runs in: a phone language the site has no
+  // trained intents for falls back to another, and every row would be skipped
+  const speaks = String(await js(`window.emkay.call("python", {code: "from ovos_config import Configuration; Configuration().get('lang', '')"})`));
+  result.speaks = speaks;
+  log(`Emkay speaks: ${speaks}`);
+  if (speaks.split("-")[0].toLowerCase() !== lang.split("-")[0].toLowerCase()) {
+    throw new Error(`Emkay runs in ${speaks} on a ${lang} phone: the site has no ${lang} intents, so ${lang} users get ${speaks}`);
+  }
   const skills = JSON.parse(await js(`window.emkay.call("python", {code: ${JSON.stringify(SKILLS_PY)}})`));
   log(`skills running: ${skills.length}`);
   for (const skill of skills) {
