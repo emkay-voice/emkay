@@ -181,6 +181,9 @@ DISTRIBUTION = {
             # ovos-media-provider-local's own page (its folders, ~/Music) has
             # no use here: Emkay's Local media page chooses the folder (#108)
             "disabled": ["media-local"],
+            # the control panel keeps its everyday pages for its own; About
+            # Emkay sits there beside About all the same
+            "move": {"about-emkay": {"group": "everyday", "order": 95}},
         },
     },
 }

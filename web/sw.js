@@ -26,8 +26,10 @@
 //     site may frame it (SAMEORIGIN, 'self'); other sites still may not.
 
 const PREFIX = new URL("./panel/", self.registration.scope).pathname;
-/** The panel's own absolute paths, outside the prefix. */
-const ROOTS = ["/api/", "/static/", "/login", "/healthz"];
+/** The panel's own absolute paths, outside the prefix. /pages/ is where a
+ * skill's page has its pictures: the panel builds those addresses in
+ * JavaScript (/pages/<page>/<picture>), so they are not prefixed in its HTML. */
+const ROOTS = ["/api/", "/static/", "/pages/", "/login", "/healthz"];
 /**
  * How long a request may wait for the Emkay page. OVOS runs in one thread,
  * so while it trains a newly installed skill (minutes on a phone) the panel
