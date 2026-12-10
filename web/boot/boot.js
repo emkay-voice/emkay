@@ -2,7 +2,8 @@
 //
 // Lists what the site keeps (builds.json, tools/kept_builds.py): the newest
 // build, the newest release (Stable) and the latest builds before it, each
-// with what changed. "Just this once" starts one; "Stay on this version"
+// with what changed, and the test builds of open pull requests (#290:
+// /pr/<n>/, only "Just this once"). "Just this once" starts one; "Stay on this version"
 // remembers it (localStorage emkay.pin), and the newest build sends the
 // device there from then on (web/kept.js). A site without builds.json
 // (an Emkay served from an Emkay Home, a local build) has only itself.
@@ -23,6 +24,8 @@ const data = await fetch(new URL("builds.json", SITE), { cache: "no-cache" })
 /** "build 123", "Stable" – what a pinned path is called in a sentence. */
 function nameOf(path) {
   if (path === "stable/") return t("versions.stable");
+  const pr = path.match(/^pr\/(\d+)\/$/);
+  if (pr) return t("versions.test_in", { pr: pr[1] });
   return t("versions.build_in", { build: (path.match(/^b\/(\d+)\/$/) || [])[1] || "?" });
 }
 
@@ -42,6 +45,19 @@ function el(tag, attrs = {}, ...kids) {
   }
   e.append(...kids.filter((k) => k !== null && k !== undefined));
   return e;
+}
+
+/**
+ * A test build of a pull request (#290): its number and title, a link to
+ * it, and only "Just this once" – nobody stays on a test build.
+ */
+function testCard(b) {
+  return el("section", { class: "card test" },
+    el("h2", {}, t("versions.test_title", { pr: b.pr })),
+    el("p", { class: "sub" }, b.title || ""),
+    el("p", { class: "line" }, t("versions.line", { version: b.version || "?", build: b.build || "?", date: date(b.built) })),
+    b.url ? el("ul", {}, el("li", {}, el("a", { href: b.url, target: "_blank", rel: "noopener" }, t("versions.test_link")))) : null,
+    el("div", { class: "buttons" }, el("button", { class: "secondary", onclick: () => go(b.path) }, t("versions.once"))));
 }
 
 /**
@@ -87,7 +103,7 @@ function render() {
   let pin = getPin();
   const gone = params.get("gone");
   if (gone) {
-    const path = gone === "stable" ? "stable/" : `b/${gone}/`;
+    const path = gone === "stable" ? "stable/" : gone.startsWith("pr-") ? `pr/${gone.slice(3)}/` : `b/${gone}/`;
     if (pin === path) { setPin(null); pin = null; }   // web/404.html did so too
     notice(t("versions.gone", { name: nameOf(path).replace(/^./, (c) => c.toUpperCase()) }), false);
   } else if (pin) {
@@ -107,6 +123,10 @@ function render() {
   cards.append(card(newest, "newest", !pin || pin === newest.path));
   if (data.stable) cards.append(card(data.stable, "stable", pin === "stable/"));
   for (const b of older) cards.append(card(b, "build", pin === b.path));
+  // test builds (#290), apart from the versions, under their own heading
+  const tests = data.tests || [];
+  $("tests").hidden = !tests.length;
+  $("test-cards").replaceChildren(...tests.map(testCard));
   $("note").hidden = false;
 }
 
