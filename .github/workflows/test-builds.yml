@@ -1,0 +1,88 @@
+# Test builds of pull requests on app.emkay.ai (#290).
+#
+# A pull request is built and tested by pages.yml like main, but not
+# deployed. When such a build has passed, or a pull request is closed, this
+# puts the site together again without building anything: the newest build
+# of main, the kept builds and the newest release, and the newest build of
+# every open pull request from a branch of this repository as /pr/<n>/
+# (tools/kept_builds.py). /boot/ lists them under "To test".
+#
+# Never a fork's pull request: a test build runs on the site's own origin,
+# next to the settings people keep there. kept_builds.py checks that, and
+# this workflow runs from main, never from a pull request's code.
+name: Test builds
+
+on:
+  workflow_run:
+    workflows: ["Build and publish"]
+    types: [completed]
+  pull_request_target:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read     # the builds' emkay-site artifacts
+  pages: write
+  id-token: write
+
+# one deploy at a time with main's own (pages.yml deploys from main too)
+concurrency:
+  group: test-builds
+  cancel-in-progress: false
+
+env:
+  PYTHON: "3.14"
+
+jobs:
+  pages:
+    # only after a pull request's build that passed; or a closed pull request; or by hand
+    if: >-
+      github.event_name != 'workflow_run' || (
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The newest build of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/kept_builds.py newest build/site
+          echo "SKIP_BUILD=$(python -c 'import json;print(json.load(open("build/site/build.json"))["build"])')" >> "$GITHUB_ENV"
+      - name: The kept builds and the test builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/kept_builds.py fetch build/kept
+      - name: Assemble the site
+        run: |
+          python tools/kept_builds.py assemble build/site build/pages build/kept
+          du -sh build/pages
+      - name: Browser test (kept builds)
+        run: |
+          EMKAY_SITE=build/pages python tools/serve.py &
+          sleep 1
+          CHROME="$(command -v google-chrome || command -v chromium)" node tools/probes/kept_browser.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/pages
+
+  deploy:
+    needs: pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

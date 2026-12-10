@@ -9,6 +9,8 @@ builds and the newest release, and /boot/ (web/boot/) lets you choose one:
     b/<n>/         every kept build, the newest one too
     stable/        the newest release (a vX.Y.Z GitHub release with the
                    site attached, see release.yml), if there is one
+    pr/<n>/        test builds: the newest build of each open pull request
+                   from a branch of this repository (#290), never from a fork
     builds.json    what /boot/ lists
 
 A build is ~200 MB, and a Pages site may be 1 GB, but most of it (Pyodide,
@@ -25,8 +27,13 @@ service worker that finds their shared files.
 
   python3 tools/kept_builds.py fetch KEPT_DIR
       the latest successful Pages builds of main (their emkay-site artifact,
-      kept 90 days) and the newest release's site, unpacked into
-      KEPT_DIR/<build>/ and KEPT_DIR/stable/; needs gh and GH_TOKEN
+      kept 90 days), the newest release's site and the open pull requests'
+      test builds, unpacked into KEPT_DIR/<build>/, KEPT_DIR/stable/ and
+      KEPT_DIR/pr-<n>/; needs gh and GH_TOKEN. SKIP_BUILD (default
+      GITHUB_RUN_NUMBER) is the build being assembled, not fetched again.
+  python3 tools/kept_builds.py newest SITE_DIR
+      the newest successful build of main, unpacked into SITE_DIR – for
+      putting the site together again without building (test-builds.yml)
   python3 tools/kept_builds.py assemble SITE OUT [KEPT_DIR]
       the Pages site: SITE (the newest build) with the kept builds
 """
@@ -45,6 +52,8 @@ REPO_DIR = Path(__file__).resolve().parents[1]
 REPO = os.environ.get("GITHUB_REPOSITORY", "emkay-voice/emkay")
 #: earlier builds kept besides the newest; releases come on top
 KEEP = 8
+#: test builds of pull requests at most (the newest pull requests first)
+PREVIEWS = 6
 #: what the whole site may weigh (GitHub Pages: 1 GB); the oldest builds go first
 BUDGET = 900 * 1024 * 1024
 #: files smaller than this stay in each build's folder (not worth a detour)
@@ -73,18 +82,73 @@ def build_info(site: Path) -> dict:
 
 # ------------------------------------------------------------------ fetch
 
-def fetch_builds(kept: Path, skip: str):
-    """The latest KEEP successful Pages builds of main that can be kept."""
+def main_runs() -> list:
+    """The successful Pages runs of main, newest first (not pull requests')."""
     runs = json.loads(gh("api", f"repos/{REPO}/actions/workflows/pages.yml/runs"
                                 "?branch=main&status=success&per_page=40"))["workflow_runs"]
+    return [r for r in runs if r["event"] != "pull_request"]
+
+
+def site_artifact(run: dict) -> dict | None:
+    arts = json.loads(gh("api", f"repos/{REPO}/actions/runs/{run['id']}/artifacts"))["artifacts"]
+    return next((a for a in arts if a["name"] == "emkay-site" and not a["expired"]), None)
+
+
+def fetch_newest(dest: Path):
+    """The newest successful build of main that can be kept, into dest."""
+    for run in main_runs():
+        if not site_artifact(run):
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            gh("run", "download", str(run["id"]), "-R", REPO, "-n", "emkay-site", "-D", tmp)
+            unpack(Path(tmp) / "emkay-site.tar.gz", dest)
+        print(f"newest: build {run['run_number']} ({run['head_sha'][:7]})")
+        return
+    sys.exit("no build of main to put the site together from")
+
+
+def fetch_previews(kept: Path):
+    """The newest successful build of each open pull request from a branch of
+    this repository (#290). Never a fork's: a test build runs on the site's
+    own origin, next to the settings people keep there."""
+    pulls = json.loads(gh("api", f"repos/{REPO}/pulls?state=open&sort=updated&direction=desc&per_page=50"))
+    found = 0
+    for pr in pulls:
+        if found >= PREVIEWS:
+            break
+        head = pr["head"]
+        if (head.get("repo") or {}).get("full_name") != REPO:
+            continue
+        runs = json.loads(gh("api", f"repos/{REPO}/actions/workflows/pages.yml/runs?event=pull_request"
+                                    f"&status=success&branch={head['ref']}&per_page=10"))["workflow_runs"]
+        runs = [r for r in runs if (r.get("head_repository") or {}).get("full_name") == REPO]
+        run = next((r for r in runs if site_artifact(r)), None)
+        if not run:
+            print(f"pull request #{pr['number']}: no test build yet")
+            continue
+        dest = kept / f"pr-{pr['number']}"
+        with tempfile.TemporaryDirectory() as tmp:
+            gh("run", "download", str(run["id"]), "-R", REPO, "-n", "emkay-site", "-D", tmp)
+            unpack(Path(tmp) / "emkay-site.tar.gz", dest)
+        if not build_info(dest).get("kept"):
+            shutil.rmtree(dest)
+            continue
+        (dest / "pr.json").write_text(json.dumps({
+            "pr": pr["number"], "title": pr["title"], "url": pr["html_url"], "branch": head["ref"],
+            "sha": run["head_sha"][:7], "current": run["head_sha"] == head["sha"]}))
+        found += 1
+        print(f"pull request #{pr['number']}: build {run['run_number']} ({run['head_sha'][:7]})")
+
+
+def fetch_builds(kept: Path, skip: str):
+    """The latest KEEP successful Pages builds of main that can be kept."""
+    runs = main_runs()
     found = set()
     for run in runs:
         n = str(run["run_number"])
         if n == skip or n in found:
             continue
-        arts = json.loads(gh("api", f"repos/{REPO}/actions/runs/{run['id']}/artifacts"))["artifacts"]
-        art = next((a for a in arts if a["name"] == "emkay-site" and not a["expired"]), None)
-        if not art:
+        if not site_artifact(run):
             continue
         with tempfile.TemporaryDirectory() as tmp:
             gh("run", "download", str(run["id"]), "-R", REPO, "-n", "emkay-site", "-D", tmp)
@@ -195,24 +259,31 @@ def assemble(site: Path, out: Path, kept_dir: Path | None):
     newest = build_info(site)
     if not newest.get("kept"):
         sys.exit(f"{site} cannot be kept (no \"kept\" in its build.json)")
-    builds = {}
+    builds, previews = {}, {}
     if kept_dir and kept_dir.is_dir():
         for d in kept_dir.iterdir():
             info = build_info(d)
-            if d.name != "stable" and info.get("kept") and str(info.get("build")) != str(newest.get("build")):
+            if not info.get("kept"):
+                continue
+            if d.name.startswith("pr-") and (d / "pr.json").is_file():
+                previews[d.name[3:]] = (info, d, json.loads((d / "pr.json").read_text()))
+            elif d.name != "stable" and str(info.get("build")) != str(newest.get("build")):
                 builds[d.name] = (info, d)
     order = sorted(builds, key=lambda n: int(n) if n.isdigit() else 0, reverse=True)[:KEEP]
     stable = kept_dir / "stable" if kept_dir and build_info(kept_dir / "stable").get("kept") else None
+    tests = sorted(previews, key=int, reverse=True)[:PREVIEWS]
 
     while True:
         kept = [(f"b/{newest['build']}/", site)] + [(f"b/{n}/", builds[n][1]) for n in order]
         if stable:
             kept.append(("stable/", stable))
+        kept += [(f"pr/{n}/", previews[n][1]) for n in tests]
         copies, maps, total = plan(site, kept)
-        if total <= BUDGET or not order:
+        if total <= BUDGET or not (order or tests):
             break
-        print(f"{total / 2**20:.0f} MB is over the budget: build {order[-1]} goes")
-        order.pop()
+        # the oldest kept build goes first, then the oldest test build
+        gone = f"build {order.pop()}" if order else f"test build #{tests.pop()}"
+        print(f"{total / 2**20:.0f} MB is over the budget: {gone} goes")
 
     shutil.rmtree(out, ignore_errors=True)
     for dest, src in copies.items():
@@ -226,9 +297,12 @@ def assemble(site: Path, out: Path, kept_dir: Path | None):
     doc = {"newest": newest.get("build"), "builds": listed, "repo": REPO}
     if stable:
         doc["stable"] = entry(build_info(stable), "stable/", {})
+    if tests:
+        doc["tests"] = [{**entry(previews[n][0], f"pr/{n}/", {}), **previews[n][2]} for n in tests]
     (out / "builds.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False))
     print(f"site: {total / 2**20:.0f} MB – newest build {newest.get('build')}, "
-          f"kept {', '.join(order) or 'none'}{', stable ' + doc['stable']['version'] if stable else ''}")
+          f"kept {', '.join(order) or 'none'}{', stable ' + doc['stable']['version'] if stable else ''}"
+          f"{', test builds ' + ', '.join('#' + n for n in tests) if tests else ''}")
 
 
 def main():
@@ -236,8 +310,11 @@ def main():
     if cmd == "fetch" and len(args) == 1:
         kept = Path(args[0])
         kept.mkdir(parents=True, exist_ok=True)
-        fetch_builds(kept, skip=os.environ.get("GITHUB_RUN_NUMBER", ""))
+        fetch_builds(kept, skip=os.environ.get("SKIP_BUILD") or os.environ.get("GITHUB_RUN_NUMBER", ""))
         fetch_stable(kept)
+        fetch_previews(kept)
+    elif cmd == "newest" and len(args) == 1:
+        fetch_newest(Path(args[0]))
     elif cmd == "assemble" and len(args) in (2, 3):
         assemble(Path(args[0]), Path(args[1]), Path(args[2]) if len(args) == 3 else None)
     else:
