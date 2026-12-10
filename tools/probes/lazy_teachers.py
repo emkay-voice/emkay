@@ -79,6 +79,18 @@ def check_light():
     assert "ovos-skill-reading-teacher.emkay-voice" in manager.plugin_skills
 
 
+def check_only_asking():
+    """ovos.teacher.load with "check": installed, and nothing is loaded."""
+    bus = FakeBus()
+    manager = Manager(bus)
+    later, replies = [], []
+    lazy = lazy_teachers.LazyTeachers(manager, bus, "da-DK", later=later.append,
+                                      find=lambda: {MATH: "math-plugin"}).setup()
+    bus.on("ovos.teacher.load.response", lambda m: replies.append(m.data["status"]))
+    bus.emit(Message("ovos.teacher.load", {"teacher_id": "math", "skill_id": MATH, "check": True}))
+    assert replies == ["installed"] and later == [] and MATH in lazy.deferred
+
+
 def check_setting():
     assert lazy_teachers.enabled({}, light=False)
     assert not lazy_teachers.enabled({"emkay": {"lazy_teachers": False}}, light=False)
@@ -88,5 +100,6 @@ def check_setting():
 if __name__ == "__main__":
     check()
     check_light()
+    check_only_asking()
     check_setting()
     print("lazy teachers: ok")
