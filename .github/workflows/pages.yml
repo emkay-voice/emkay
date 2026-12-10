@@ -23,6 +23,10 @@
 #             tools/kept_builds.py), tested again in headless Chrome
 # deploy      GitHub Pages
 #
+# A pull request runs wheelhouse, intents and site (with the browser tests)
+# and stops there; test-builds.yml then puts its site on app.emkay.ai as a
+# test build, /pr/<n>/ (#290).
+#
 # To add a language: add it to `matrix.lang` below. The site job takes the
 # language list from the intent caches it receives, and fetches the m2v
 # model for each of them.
@@ -30,6 +34,10 @@ name: Build and publish
 
 on:
   push:
+    branches: [main]
+  # a pull request is built and tested the same way; it does not deploy, but
+  # its site becomes a test build at /pr/<n>/ (test-builds.yml, #290)
+  pull_request:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -264,6 +272,8 @@ jobs:
   # #215/#216). Tested in a real headless Chrome before it may deploy.
   pages:
     needs: site
+    # a pull request's build stops at its tested site (the test-builds workflow puts it on the site)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read

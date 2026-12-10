@@ -113,13 +113,13 @@ self.addEventListener("fetch", (event) => {
 
 // ------------------------------------------------------------ kept builds
 /**
- * A kept build (#216: /b/<n>/, /stable/) leaves out the big files it shares
+ * A kept build (#216: /b/<n>/, /stable/, and a test build #290: /pr/<n>/) leaves out the big files it shares
  * with another build on the site; its kept.json says where each one is
  * (tools/kept_builds.py). They are fetched from there and answered as a new
  * Response, so a module's own URL (import.meta.url) stays this build's.
  */
 const SCOPE = new URL(self.registration.scope);
-const KEPT = /\/(b\/[^/]+|stable)\/$/.test(SCOPE.pathname);
+const KEPT = /\/(b\/[^/]+|stable|pr\/\d+)\/$/.test(SCOPE.pathname);
 let keptMap = null;
 
 function keptFiles() {

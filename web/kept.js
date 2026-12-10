@@ -6,6 +6,7 @@
 //   /          the newest build
 //   /b/<n>/    build n (the newest one is there too)
 //   /stable/   the newest release
+//   /pr/<n>/   a test build of pull request n (#290; never stayed on)
 //   /boot/     choose one (web/boot/)
 //
 // Two things happen here, before Emkay starts:
@@ -23,7 +24,7 @@
 // leaving never starts Emkay, so it writes nothing.
 (function () {
   var PIN = "emkay.pin";
-  var kept = location.pathname.match(/^(.*?\/)(b\/[^\/]+|stable)\/(?:index\.html)?$/);
+  var kept = location.pathname.match(/^(.*?\/)(b\/[^\/]+|stable|pr\/\d+)\/(?:index\.html)?$/);
   if (!kept) {
     var pin = null;
     try { pin = localStorage.getItem(PIN); } catch (e) {}
