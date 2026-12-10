@@ -120,6 +120,9 @@ def start(js_post, user_config=None) -> str:
     # what was installed in Emkay is kept up to date (updates.py)
     from . import updates
     updates.schedule(bus)
+    # the control panel is built in the background, so it opens at once
+    from . import panel
+    panel.schedule_warm()
     info["skipped_waits"] = browser.SKIPPED_WAITS[:]
     return json.dumps(info)
 

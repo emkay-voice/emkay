@@ -114,6 +114,34 @@ def app():
     return _app
 
 
+#: seconds after the start before the panel is built in the background: after
+#: the first answers and the look for updates (updates.AFTER_START), so the
+#: panel opens at once when it is asked for instead of being built then
+WARM_AFTER = 45.0
+
+
+def schedule_warm():
+    """Build the panel a while after the start. Built on its first request,
+    it kept the screen black for half a minute; built here, the first
+    request finds it ready. It runs on the page's one thread, so it waits
+    until Emkay has started and answered its first questions."""
+    import asyncio
+    import time
+
+    async def warm():
+        if _app is not None:
+            return
+        t = time.time()
+        try:
+            app()
+            await _lifespan()
+            print(f"[emkay] control panel ready in {time.time() - t:.1f}s")
+        except Exception as e:   # it is built on its first request instead
+            print(f"[emkay] control panel warm-up failed: {e!r}")
+
+    asyncio.get_event_loop().call_later(WARM_AFTER, lambda: asyncio.ensure_future(warm()))
+
+
 async def _lifespan():
     """Run the app's startup once (it attaches its log view to the bus)."""
     global _started

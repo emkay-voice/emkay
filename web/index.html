@@ -305,6 +305,9 @@
 
   <!-- the stock ovos-control-panel, served by the worker (sw.js, panel.py) -->
   <div id="panel" class="panel" hidden>
+    <!-- while the panel's first page is on its way (the first time, the
+         worker builds the panel first): a word instead of a black screen -->
+    <p id="panel-opening" class="panel-opening" data-i18n="panel.opening" hidden></p>
     <iframe id="panel-frame" title="OpenVoiceOS settings"></iframe>
     <button id="panel-close" class="panel-close" data-i18n-aria="close">×</button>
   </div>
