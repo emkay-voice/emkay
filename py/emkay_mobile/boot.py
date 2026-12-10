@@ -932,6 +932,19 @@ def _distribution_layer() -> None:
         print(f"[emkay] system layer not written: {e!r}")
 
 
+def _put_off_teachers(lang: str) -> None:
+    """Leave the teachers to be loaded when the teacher pipeline first needs
+    one (lazy_teachers.py, #275) – on by default, always in Emkay Light."""
+    from . import lazy_teachers, profile as _profile
+    light = _profile.current() == _profile.LIGHT
+    if not lazy_teachers.enabled(read_user_config(), light):
+        return
+    try:
+        lazy_teachers.LazyTeachers(_manager, _bus, lang, light=light).setup()
+    except Exception as e:   # then they load at start, as before
+        print(f"[emkay] teachers not put off: {e!r}", file=sys.stderr)
+
+
 def start(on_message=None, user_config=None) -> dict:
     """Load every installed skill on a fresh bus.
 
@@ -991,6 +1004,8 @@ def start(on_message=None, user_config=None) -> dict:
         # SkillManager.run() minus its 30 s rescan loop (a service loop, see
         # browser.FOREVER_LOOPS): load the skills, then announce readiness.
         steps.manager = _manager
+        # the teachers are loaded when they are first needed (lazy_teachers.py, #275)
+        _put_off_teachers(Configuration().get("lang", "en-US"))
         steps.loading_skills = True
         _manager._load_new_skills()
     _bus.emit(Message("mycroft.skills.initialized"))
