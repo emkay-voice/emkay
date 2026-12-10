@@ -58,9 +58,10 @@ page (web/app.js)                 Web Worker (web/worker.js + Pyodide)
 
 - `py/emkay_mobile/boot.py` starts OVOS the way `ovos_core.__main__` does.
 - `py/emkay_mobile/gui.py` makes the page a GUI client of ovos-gui. The screen
-  is ovos-gui-visage's web build, unchanged, in a frame
-  ([`tools/fetch_visage2.py`](tools/fetch_visage2.py) takes it from its pinned
-  Docker image); [`web/visage2-shim.js`](web/visage2-shim.js) gives it the two
+  is ovos-gui-visage's web build in a frame
+  ([`tools/fetch_visage2.py`](tools/fetch_visage2.py) takes a pinned release of
+  [emkay-voice/visage-web](https://github.com/emkay-voice/visage-web): upstream
+  plus our open upstream PRs); [`web/visage2-shim.js`](web/visage2-shim.js) gives it the two
   websockets its nginx sidecar gives it on a device: the bus and ovos-gui's
   legacy GUI socket. A tap on the face or the resting screen starts listening;
   on visage's own controls (timers, media, lists, choices) the tap is visage's.

@@ -2,10 +2,11 @@
 """Fetch the new visage (ovos-gui-visage's Flutter web build) into web/visage2/.
 
 ovos-gui-visage (OscillateLabsLLC, Apache-2.0) publishes its web build only
-as a Docker image: nginx serving the build, plus a sidecar config that
-proxies the websockets and resource routes to OVOS. Emkay takes the build
-out of a pinned image and serves it itself; web/visage2-shim.js stands in
-for the sidecar (see that file).
+as a Docker image. emkay-voice/visage-web builds it from a pinned upstream
+commit plus the upstream pull requests of ours that are still open, and
+releases it (#280); its build.json and the build's own SOURCE say what went
+in. Emkay takes a pinned release, checks its sha256, and serves it itself;
+web/visage2-shim.js stands in for the sidecar (see that file).
 
 Three changes to the build, nothing in the app itself:
   * <base href="/"> becomes "./", so it works below any path (GitHub Pages).
@@ -16,45 +17,42 @@ Three changes to the build, nothing in the app itself:
 Renderers the build never loads are left out (it is built for dart2js with
 CanvasKit; Chromium gets canvaskit/chromium/).
 
-Usage: python tools/fetch_visage2.py [dest]     (docker or podman needed)
+Usage: python tools/fetch_visage2.py [dest]
 """
+import hashlib
+import io
 import pathlib
 import re
 import shutil
-import subprocess
 import sys
+import tarfile
+import urllib.request
 
-IMAGE = "ghcr.io/oscillatelabsllc/ovos-gui-visage:2.5.0"
-#: the commit 2.5.0 was built from (image label org.opencontainers.image.revision)
-REVISION = "a3d0253c2dc9bd3a62ed990739abab3ce78814fe"
-ROOT_IN_IMAGE = "/usr/share/nginx/html"
+RELEASE = "2.5.0-emkay.2"
+SHA256 = "0759da42fb3c682a47ee70ee1a1faa1a31616f08b4b4dc9cdcb7fa8ff1860236"
+URL = f"https://github.com/emkay-voice/visage-web/releases/download/{RELEASE}/ovos-gui-visage-web.tar.gz"
 REPO = pathlib.Path(__file__).resolve().parent.parent
 #: what the build has but never loads
-UNUSED = ["50x.html", "flutter_service_worker.js", "canvaskit/skwasm.js", "canvaskit/skwasm.wasm",
+UNUSED = ["flutter_service_worker.js", "canvaskit/skwasm.js", "canvaskit/skwasm.wasm",
           "canvaskit/skwasm_heavy.js", "canvaskit/skwasm_heavy.wasm", "canvaskit/wimp.js",
           "canvaskit/wimp.wasm", "canvaskit/webparagraph"]
 
 
-def engine() -> str:
-    for name in ("docker", "podman"):
-        if shutil.which(name):
-            return name
-    sys.exit("docker or podman is needed to fetch the visage web build")
-
-
 def main():
     dest = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "web/visage2"
-    run = engine()
-    stamp = dest / ".image"
-    if stamp.exists() and stamp.read_text().strip() == IMAGE:
-        print(f"visage2: {IMAGE} already in {dest}")
+    stamp = dest / ".release"
+    if stamp.exists() and stamp.read_text().strip() == RELEASE:
+        print(f"visage2: {RELEASE} already in {dest}")
         return
+    with urllib.request.urlopen(URL) as answer:
+        blob = answer.read()
+    got = hashlib.sha256(blob).hexdigest()
+    if got != SHA256:
+        sys.exit(f"visage2: {URL} has sha256 {got}, expected {SHA256}")
     shutil.rmtree(dest, ignore_errors=True)
-    cid = subprocess.check_output([run, "create", IMAGE], text=True).strip().splitlines()[-1]
-    try:
-        subprocess.check_call([run, "cp", f"{cid}:{ROOT_IN_IMAGE}", str(dest)])
-    finally:
-        subprocess.call([run, "rm", cid], stdout=subprocess.DEVNULL)
+    dest.mkdir(parents=True)
+    with tarfile.open(fileobj=io.BytesIO(blob)) as tar:
+        tar.extractall(dest, filter="data")
     for name in UNUSED:
         p = dest / name
         shutil.rmtree(p) if p.is_dir() else p.unlink(missing_ok=True)
@@ -71,13 +69,12 @@ def main():
     js = re.sub(r"_flutter\.loader\.load\(\{.*?\}\);", "_flutter.loader.load();",
                 boot.read_text(), flags=re.S)
     boot.write_text(js)
-    stamp.write_text(IMAGE + "\n")
-    (dest / "SOURCE").write_text(
-        f"ovos-gui-visage web build, from {IMAGE}\n"
-        f"https://github.com/OscillateLabsLLC/ovos-gui-visage/tree/{REVISION}\n"
-        "Apache-2.0. Changed by Emkay: base href, shim script, no Flutter service worker.\n")
+    source = dest / "SOURCE"
+    source.write_text(source.read_text() + f"{URL}\n"
+                      "Changed by Emkay: base href, shim script, no Flutter service worker.\n")
+    stamp.write_text(RELEASE + "\n")
     size = sum(p.stat().st_size for p in dest.rglob("*") if p.is_file())
-    print(f"visage2: {IMAGE} -> {dest} ({size / 1e6:.1f} MB)")
+    print(f"visage2: {RELEASE} -> {dest} ({size / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

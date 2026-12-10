@@ -205,8 +205,8 @@ jobs:
         run: |
           pip install -q onnx
           python tools/fetch_vision_models.py vision
-      # ovos-gui-visage's Flutter web build, from its pinned Docker image
-      # (issue #22); shown with ?visage=new until it is the default
+      # ovos-gui-visage's Flutter web build, a pinned emkay-voice/visage-web
+      # release: upstream plus our open upstream PRs (#280)
       - name: Fetch the new visage (web build)
         run: python tools/fetch_visage2.py
       # the Pyodide packages from its CDN, kept between builds: most builds
