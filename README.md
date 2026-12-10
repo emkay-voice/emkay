@@ -355,6 +355,16 @@ python3 tools/serve.py
 node tools/node_smoke.mjs wheelhouse plan.json "what time is it"
 ```
 
+A change that is only in `web/` (the page, the menus, the shim) needs no
+build: `tools/try_branch.py` serves this checkout's `web/` and texts and takes
+the rest from app.emkay.ai's newest build (or `--from` another), cached in
+`build/try-cache/` (#292):
+
+```bash
+python3 tools/fetch_visage2.py    # once: the visage web build
+python3 tools/try_branch.py       # http://127.0.0.1:8090/
+```
+
 `tools/probes/` holds measurement scripts for `tools/node_run.mjs` and the
 headless-browser tests (`*_browser.mjs`). `tools/probes/ci.py` serves the built
 site and runs the browser tests, as CI does before every deploy:
