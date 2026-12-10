@@ -55,6 +55,10 @@ try {
   const cards = await js(`document.querySelectorAll("#cards .card").length`);
   log(`boot cards: ${await js(`[...document.querySelectorAll("#cards .card h2")].map(h => h.firstChild.textContent).join(" | ")`)}`);
   check(cards === builds.builds.length + (builds.stable ? 1 : 0), "a card per kept version");
+  // test builds of pull requests (#290) under their own heading
+  const tests = await js(`document.querySelectorAll("#test-cards .card").length`);
+  log(`test builds: ${tests}`);
+  check(tests === (builds.tests || []).length, "a card per test build");
   if (process.env.SHOT) {
     const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
     (await import("fs")).writeFileSync(process.env.SHOT, Buffer.from(shot.result.data, "base64"));
