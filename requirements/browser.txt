@@ -149,9 +149,10 @@ ovos-skill-jamband
 # the teachers' shared library, and with it the teacher pipeline (boot.py,
 # TEACHER_PIPELINE, defaults v21): which teacher gets "teach me …", and from
 # its catalogue who knows what isn't installed - Emkay says so and offers to
-# fetch it. Pure Python and light; the teachers themselves are in the store,
-# and load when first needed (lazy_teachers.py, #275)
-ovos-teacher-core>=0.1.0a44
+# fetch it, also after Wikipedia answered a question a teacher can go deeper
+# on. Pure Python and light; the teachers themselves are in the store, and
+# load when first needed (lazy_teachers.py, #275)
+ovos-teacher-core>=0.1.0a45
 
 # exercises at home, with moving pictures, counted in time with the jam band
 # playing along (chair, standing, band, light weights, balance, stretching,

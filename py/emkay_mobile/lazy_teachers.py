@@ -114,6 +114,12 @@ class LazyTeachers:
         sid = message.data.get("skill_id")
         if sid not in self.deferred and sid not in self.loading:
             return              # not one of ours: loaded already, or not installed
+        if message.data.get("check"):
+            # only asking whether it's here ("shall the teacher explain it
+            # deeper?", ovos-teacher-core 0.1.0a45): nothing is loaded yet
+            self.bus.emit(message.response({"status": "installed", "teacher_id": message.data.get("teacher_id"),
+                                            "skill_id": sid}))
+            return
         self.bus.emit(message.response({"status": "loading", "teacher_id": message.data.get("teacher_id"),
                                         "skill_id": sid}))
         if sid in self.loading:
