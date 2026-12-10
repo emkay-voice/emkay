@@ -1833,7 +1833,13 @@ function openPanel(page = "") {
   // the panel's menu starts with only the everyday pages; its advanced
   // groups are folded until opened (ovos-control-panel 0.0.1a58)
   const frame = $("panel-frame");
-  if (page || !frame.getAttribute("src")) frame.src = `panel/${page}`;
+  if (page || !frame.getAttribute("src")) {
+    // say what is happening until the page is there (the first time the
+    // worker may still be building the panel, panel.py)
+    $("panel-opening").hidden = false;
+    frame.addEventListener("load", () => { $("panel-opening").hidden = true; }, { once: true });
+    frame.src = `panel/${page}`;
+  }
   $("panel").hidden = false;
 }
 $("panel-close").onclick = () => closeView("panel");
