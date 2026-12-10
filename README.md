@@ -62,7 +62,8 @@ page (web/app.js)                 Web Worker (web/worker.js + Pyodide)
   ([`tools/fetch_visage2.py`](tools/fetch_visage2.py) takes it from its pinned
   Docker image); [`web/visage2-shim.js`](web/visage2-shim.js) gives it the two
   websockets its nginx sidecar gives it on a device: the bus and ovos-gui's
-  legacy GUI socket. A tap on it starts listening.
+  legacy GUI socket. A tap on the face or the resting screen starts listening;
+  on visage's own controls (timers, media, lists, choices) the tap is visage's.
 - `py/emkay_mobile/speech.py` runs whatever STT/TTS plugin `mycroft.conf` names.
 - `web/worker.js` downloads the bundle once, caches it, and mounts IndexedDB.
 

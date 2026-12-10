@@ -19,6 +19,82 @@
   const Native = window.WebSocket;
   const ROUTES = /\/(core|gui1?)$/;
 
+  // The page showing, from ovos-gui's legacy protocol – the same reading as
+  // visage's lib/state/gui_state.dart, cut down to what the taps need.
+  const ACTIVE = "mycroft.system.active_skills";
+  const IDLE = "ovos-skill-homescreen.openvoiceos";
+  // Pages with controls of their own, as visage's router names them.
+  const CONTROL_SKILLS = /^(ovos\.common_play|ovos-skill-alerts\.openvoiceos)$/;
+  const CONTROL_TEMPLATES = new Set([
+    "list", "grid", "html", "url", "audio_player", "video_player", "media_player",
+    "timer", "confirm", "select", "input", "inputbox",
+  ]);
+  // Legacy names for those templates (visage's template_names.dart).
+  const ALIASES = {
+    htmlframe: "html", urlframe: "url", audioplayer: "audio_player",
+    videoplayer: "video_player", mediaplayer: "media_player",
+  };
+  const template = (page) => {
+    const name = String(page).split("/").pop().replace(/\.qml$/i, "");
+    const bare = (name.startsWith("SYSTEM_") ? name.slice(7) : name).toLowerCase();
+    return name.startsWith("SYSTEM_") || /\.qml$/i.test(page) ? ALIASES[bare] || bare : null;
+  };
+  const screen = {
+    reset() { this.active = []; this.pages = {}; this.focus = {}; this.last = null; },
+    hear(raw) {
+      let m;
+      try { m = JSON.parse(raw); } catch { return; }
+      const ns = m.namespace, at = m.position | 0, n = m.items_number || 1;
+      switch (m.type) {
+        case "mycroft.session.list.insert":
+          if (ns === ACTIVE) {
+            const ids = (m.data || []).map((i) => i.skill_id);
+            this.active.splice(at, 0, ...ids);
+            this.last = ids[ids.length - 1];
+          }
+          break;
+        case "mycroft.session.list.move":
+          if (ns === ACTIVE) this.active.splice(m.to, 0, ...this.active.splice(m.from, n));
+          break;
+        case "mycroft.session.list.remove":
+          if (ns === ACTIVE) for (const id of this.active.splice(at, n)) delete this.pages[id];
+          break;
+        case "mycroft.gui.list.insert": {
+          // ovos-gui moves a namespace to the front before its first pages
+          // without saying so (gui_state.dart's _pagesInsert)
+          const pages = (this.pages[ns] ||= []);
+          const i = this.active.indexOf(ns);
+          if (!pages.length && i > 0 && ns !== this.last) this.active.unshift(...this.active.splice(i, 1));
+          pages.splice(at, 0, ...(m.data || []).map((p) => p.page ?? p.url));
+          break;
+        }
+        case "mycroft.gui.list.move":
+          if (this.pages[ns]) this.pages[ns].splice(m.to, 0, ...this.pages[ns].splice(m.from, n));
+          break;
+        case "mycroft.gui.list.remove":
+          this.pages[ns]?.splice(at, n);
+          break;
+        case "mycroft.events.triggered":
+          if (m.event_name === "page_gained_focus") this.focus[ns] = m.data?.number | 0;
+      }
+    },
+    /** What is showing: whether it has controls of its own, and whether the skill has pages to swipe between. */
+    shown() {
+      for (const ns of [...this.active, IDLE]) {
+        const pages = this.pages[ns];
+        if (!pages?.length) continue;
+        const page = pages[Math.min(this.focus[ns] | 0, pages.length - 1)];
+        const t = template(page);
+        return {
+          controls: ns !== IDLE && (CONTROL_SKILLS.test(ns) || CONTROL_TEMPLATES.has(t)),
+          pages: pages.length > 1,
+        };
+      }
+      return { controls: false, pages: false };
+    },
+  };
+  screen.reset();
+
   class EmkaySocket extends EventTarget {
     constructor(url) {
       super();
@@ -31,7 +107,9 @@
       this.binaryType = "blob";
       this.onopen = this.onmessage = this.onerror = this.onclose = null;
       this.listener = (raw) => {
-        if (this.readyState === 1) this.fire(new MessageEvent("message", { data: raw }));
+        if (this.readyState !== 1) return;
+        if (this.route === "gui") screen.hear(raw);
+        this.fire(new MessageEvent("message", { data: raw }));
       };
       setTimeout(() => this.connect(), 0);
     }
@@ -46,6 +124,7 @@
       if (this.route === "core") await host.call("core_open", { open: true });
       if (this.readyState !== 0) return;
       this.readyState = 1;
+      if (this.route === "gui") screen.reset();          // ovos-gui replays its state to a new socket
       host.subscribe(this.route, this.listener);
       this.fire(new Event("open"));
     }
@@ -76,22 +155,31 @@
     EmkaySocket.prototype[k] = v;
   }
 
-  // Tap-to-talk, as on the old visage, where the whole screen is the button
-  // (app.js). The frame gets the taps now, so it hands them on. ovos-gui-visage
-  // has no "listen" action of its own yet; until it has, a tap on one of its
-  // own controls also starts listening.
-  // A swipe sideways goes back, like a phone's back gesture (#8): a page of
-  // the skill before, or the homescreen (ovos-gui's global back).
+  // Tap-to-talk, as on the old visage, where the whole screen was the button
+  // (app.js). The frame gets the taps, so it hands them on – but only where
+  // visage has no controls of its own (#279): on the face and the resting
+  // screen, and on pages that only show something. On timers, alarms, media,
+  // lists, choices, input boxes and web pages a tap is visage's. Until visage
+  // starts listening itself when the face is tapped
+  // (OscillateLabsLLC/ovos-gui-visage#51), the shim keeps track of the page
+  // showing from what ovos-gui sends the frame, as visage's gui_state.dart does.
+  // A swipe sideways goes back, like a phone's back gesture (#8): a page of the
+  // skill before, or the homescreen (ovos-gui's global back) – except where
+  // the skill has more pages, which visage swipes between itself.
   let down = null;
   addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: e.timeStamp }; }, true);
   addEventListener("pointerup", (e) => {
     const d = down;
     down = null;
     if (!d) return;
+    const shown = screen.shown();
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
-    if (Math.abs(dx) > 80 && Math.abs(dy) < Math.abs(dx) / 2 && e.timeStamp - d.t < 800) { host.back?.(); return; }
+    if (Math.abs(dx) > 80 && Math.abs(dy) < Math.abs(dx) / 2 && e.timeStamp - d.t < 800) {
+      if (!shown.pages) host.back?.();
+      return;
+    }
     if (e.timeStamp - d.t > 500 || Math.hypot(dx, dy) > 12) return;  // a drag
-    host.tap?.();
+    if (!shown.controls) host.tap?.();
   }, true);
 
   window.WebSocket = new Proxy(Native, {
