@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 20
+DEFAULTS_VERSION = 21
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -106,6 +106,9 @@ ALPHA_CONSTRAINTS = ("https://raw.githubusercontent.com/OpenVoiceOS/ovos-release
 
 #: good manners, first in the pipeline (defaults v16)
 GOOD_MANNERS = "ovos-good-manners-pipeline-plugin"
+#: ovos-teacher-core's teacher pipeline (defaults v21): which teacher gets
+#: "teach me …", and – from its catalogue – who knows what isn't installed
+TEACHER_PIPELINE = "ovos-teacher-pipeline"
 #: persona's stages, out of the pipeline (defaults v16): not shipped any more
 PERSONA = "ovos-persona-pipeline-plugin"
 #: audio transformers Emkay turns on (defaults v16): they listen to the room
@@ -458,6 +461,11 @@ def _browser_defaults(done: int) -> dict:
          them to it ("legacy": false), its audio player is the page's <audio>
          (ovos-audio-plugin-browser), MPRIS is off (no D-Bus); step 8's
          AudioService settings go
+     21. ovos-teacher-core's teacher pipeline (TEACHER_PIPELINE, shipped
+         from now on) goes in where pipeline_place.OVERRIDES says: before
+         Padatious and Adapt, -low before common query. With its catalogue
+         Emkay knows which teacher knows something even when none is
+         installed, and offers to fetch it (emkay#275)
     The m2v model folders and the unused pipeline plugins are written on
     every boot, since they follow whatever the site shipped and the
     pipeline the user chose.
@@ -575,6 +583,14 @@ def _browser_defaults(done: int) -> dict:
                               "house-room": {"module": "ovos-media-audio-plugin-house-room"}},
             "preferred_audio_services": ["browser"],
             "enable_mpris": False}
+    if done < 21:
+        # the teacher pipeline, shipped from now on: a plugin Emkay ships is
+        # not placed by the rule on a new device (pipelines_seen starts with
+        # it), so it is put in here, where its docs ask
+        before = out.get("intents", {}).get("pipeline") or Configuration().get("intents", {}).get("pipeline", [])
+        pipeline = _with_plugin(list(before), TEACHER_PIPELINE)
+        if pipeline:
+            out.setdefault("intents", {})["pipeline"] = pipeline
     if done < 17 and _small_device():
         if Configuration().get("stt", {}).get("module") == LOCAL_STT and \
                 "light" not in (read_user_config().get("stt", {}).get(LOCAL_STT) or {}):
