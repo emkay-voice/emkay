@@ -174,6 +174,7 @@ PROBES = [
         r"resting: taps=1",
         r"text page: taps=2",
         r"select page: taps=2",
+        r"html page: taps=3",
     ]),
     # the face (#281): chosen in ⚙ → Screen (colours over the bus), kept, and
     # back after a reload
