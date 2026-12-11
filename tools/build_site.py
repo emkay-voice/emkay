@@ -394,6 +394,17 @@ def precise_models(out: Path) -> dict:
     return {url: f"oww/precise/{local}" for url, local in json.loads(f.read_text()).items()}
 
 
+#: Emkay's data level (#217): raised only when a build stores something in a
+#: new way – settings, IndexedDB, installed skills, an OVOS change that makes
+#: old skill wheels useless. A device remembers the highest level that has run
+#: on it, and /boot/ warns before it starts a build older than that.
+DATA_LEVEL = 1
+#: Levels that older builds can't read at all: a build below one of these,
+#: on a device that has run it, is offered only in safe mode (web/marks.js).
+#: E.g. [3] once build 140 (level 3) stores skills so older builds can't read them.
+DATA_BREAKING: list = []
+
+
 def release_info() -> dict:
     """What this site is, to refer to: Emkay's version (the VERSION file),
     the CI build number and the commit it was built from ("local" and the
@@ -411,7 +422,7 @@ def release_info() -> dict:
     # kept: this build can be kept next to newer ones (/b/<n>/, #216) – its
     # kept.js and sw.js fetch the files it shares from where kept.json says
     return {"version": version, "build": os.environ.get("GITHUB_RUN_NUMBER", "local"),
-            "commit": commit[:7], "kept": 1}
+            "commit": commit[:7], "kept": 1, "data": DATA_LEVEL, "data_breaking": DATA_BREAKING}
 
 
 def main():

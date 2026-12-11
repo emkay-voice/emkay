@@ -7,7 +7,13 @@
 // remembers it (localStorage emkay.pin), and the newest build sends the
 // device there from then on (web/kept.js). A site without builds.json
 // (an Emkay served from an Emkay Home, a local build) has only itself.
+//
+// Each card also says what this device knows (#217, web/marks.js): the
+// build started fine here, or crashed here, and whether it is older than
+// the data on this device – a build that can't read it is offered only in
+// safe mode.
 import { t, apply } from "../i18n.js";
+import { started, verdict } from "../marks.js";
 
 const $ = (id) => document.getElementById(id);
 const PIN = "emkay.pin";
@@ -47,17 +53,35 @@ function el(tag, attrs = {}, ...kids) {
   return e;
 }
 
+/** How build b started on this device, as a chip (#217), or null. */
+function startedChip(b) {
+  const how = started()[String(b.build)];
+  if (how === "ok") return el("span", { class: "chip ok" }, t("versions.started_ok"));
+  if (how === "crashed") return el("span", { class: "chip bad" }, t("versions.crashed"));
+  return null;
+}
+
+/** Whether b is older than this device's data, in words (#217), or null. */
+function dataWarning(b) {
+  const v = verdict(b, data?.data_breaking);
+  return v ? el("p", { class: "warn" }, t(v === "cant_read" ? "versions.cant_read" : "versions.older")) : null;
+}
+
 /**
  * A test build of a pull request (#290): its number and title, a link to
  * it, and only "Just this once" – nobody stays on a test build.
  */
 function testCard(b) {
+  const blocked = verdict(b, data?.data_breaking) === "cant_read";
   return el("section", { class: "card test" },
-    el("h2", {}, t("versions.test_title", { pr: b.pr })),
+    el("h2", {}, t("versions.test_title", { pr: b.pr }), startedChip(b)),
     el("p", { class: "sub" }, b.title || ""),
     el("p", { class: "line" }, t("versions.line", { version: b.version || "?", build: b.build || "?", date: date(b.built) })),
+    dataWarning(b),
     b.url ? el("ul", {}, el("li", {}, el("a", { href: b.url, target: "_blank", rel: "noopener" }, t("versions.test_link")))) : null,
-    el("div", { class: "buttons" }, el("button", { class: "secondary", onclick: () => go(b.path) }, t("versions.once"))));
+    el("div", { class: "buttons" }, blocked
+      ? el("button", { class: "secondary", onclick: () => go(`${b.path}?safe`) }, t("safe.start"))
+      : el("button", { class: "secondary", onclick: () => go(b.path) }, t("versions.once"))));
 }
 
 /**
@@ -70,6 +94,8 @@ function card(b, kind, inUse) {
   const chips = [];
   if (kind === "newest") chips.push(el("span", { class: "chip" }, t("versions.recommended")));
   if (inUse) chips.push(el("span", { class: "chip quiet" }, t("versions.in_use")));
+  const how = startedChip(b);
+  if (how) chips.push(how);
   const sub = kind === "newest" ? t("versions.newest_text") : kind === "stable" ? t("versions.stable_text") : null;
   const notes = (b.notes || []).map((n) => el("li", {}, n));
   if (b.more && data?.repo && b.since) {
@@ -77,7 +103,11 @@ function card(b, kind, inUse) {
       target: "_blank", rel: "noopener" }, t("versions.more", { n: b.more }))));
   }
   const pathOf = kind === "stable" ? "stable/" : b.path;
-  const buttons = kind === "newest"
+  // a build that can't read this device's data starts only in safe mode (#217)
+  const blocked = verdict(b, data?.data_breaking) === "cant_read";
+  const buttons = blocked
+    ? [el("button", { class: "secondary", onclick: () => go(`${pathOf}?safe`) }, t("safe.start"))]
+    : kind === "newest"
     ? [el("button", { onclick: () => { setPin(null); go(""); } }, t("versions.use_newest"))]
     : [el("button", { onclick: () => go(pathOf) }, t("versions.once")),
       el("button", { class: "secondary", onclick: () => { setPin(pathOf); go(pathOf); } }, t("versions.stay"))];
@@ -85,6 +115,7 @@ function card(b, kind, inUse) {
     el("h2", {}, title, ...chips),
     sub ? el("p", { class: "sub" }, sub) : null,
     el("p", { class: "line" }, t("versions.line", { version: b.version || "?", build: b.build || "?", date: date(b.built) })),
+    dataWarning(b),
     notes.length ? el("ul", {}, ...notes) : null,
     el("div", { class: "buttons" }, ...buttons));
 }
