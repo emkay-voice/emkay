@@ -375,6 +375,9 @@ site and runs the browser tests, as CI does before every deploy:
 CHROME=/path/to/chrome python3 tools/probes/ci.py
 ```
 
+A new feature brings its probe, so the next pull request can't quietly break
+it – see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ### Adding a language
 
 1. Add it to `matrix.lang` in [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
