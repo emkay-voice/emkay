@@ -168,6 +168,21 @@ PROBES = [
         r"connected to messagebus at wss?://[^ ]*/visage2/core",
         r"connected to wss?://[^ ]*/visage2/gui and re-announced framework=html",
     ]),
+    # taps (#279): the face and pages that only show something listen; a
+    # page with controls of its own keeps its taps
+    ("taps_browser.mjs", {}, [], [
+        r"resting: taps=1",
+        r"text page: taps=2",
+        r"select page: taps=2",
+    ]),
+    # the face (#281): chosen in ⚙ → Screen (colours over the bus), kept, and
+    # back after a reload
+    ("face_browser.mjs", {}, [], [
+        r'menu: \{"face":"visage","presets":10',
+        r"face is now .*\+mark1\+mint",
+        r'after reload: \{"face":"mark1","presets":10,"query":"[^"]*face=mark1',
+        r'kept: .*"colours":"mint"',
+    ]),
     # music (#16, #85): ovos-media plays a short tone through
     # ovos-audio-plugin-browser in the page's <audio>, ducks it while OVOS
     # speaks, and hears the end of the track (no radio station needed)

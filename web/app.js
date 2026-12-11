@@ -27,6 +27,7 @@ import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
+import { createFace, PRESETS } from "./face.js";
 
 // a kept build waits for its own service worker, and a device staying on
 // another version is on its way there (kept.js, #216)
@@ -162,7 +163,10 @@ $("menu-log").onclick = () => { $("about").hidden = true; returnTo.delete("about
 const guiSockets = new Set();
 brain.on("status", (d) => bootStatus(d.key, d.progress, d.vars));
 brain.on("gui", (d) => { for (const s of guiSockets) s.deliver(d.payload); });
-brain.onMessage((raw) => { for (const f of coreListeners) f(raw); });
+brain.onMessage((raw) => {
+  for (const f of coreListeners) f(raw);
+  if (raw.includes('"visage.face.state"')) face.heard(JSON.parse(raw).data || {});
+});
 brain.on("audio", (d) => d.payload.sound ? speaker.playSound(d.data) : speaker.enqueue(d.data, d.payload));
 brain.on("phal", (d) => onPhal(JSON.parse(d.payload)));
 // borrowing from my other devices and the house: the WebRTC connections for
@@ -231,13 +235,16 @@ window.emkayVisage2 = {
  * mic). It fills the window on any screen: Flutter lays out for the size.
  * `?lang=` is OVOS' language, so the clock and dates the visage draws itself
  * speak it too (ovos-gui-visage date_locale.dart); a new language restarts
- * Emkay (languageChanged), and with it the frame.
+ * Emkay (languageChanged), and with it the frame. `?face=` is the face kept
+ * from last time (face.js), and Emkay Light (#210) asks for `motion=cut`:
+ * every move a cut, for a slow device.
  */
 function showVisage() {
   const frame = document.createElement("iframe");
   frame.id = "visage2";
   frame.className = "visage2";
-  frame.src = `visage2/index.html?lang=${encodeURIComponent(ovosLang)}`;
+  const motion = bootInfo?.profile === "light" ? "&motion=cut" : "";
+  frame.src = `visage2/index.html?lang=${encodeURIComponent(ovosLang)}${face.query()}${motion}`;
   frame.title = "OVOS Visage";
   frame.allow = "autoplay";
   document.body.prepend(frame);
@@ -1880,7 +1887,7 @@ function openWhere() {
 /** Locked (lock.js): the menus say so, with a way to unlock; what is chosen still shows. */
 function lockBars() {
   for (const id of ["menu-lock", "where-lock"]) $(id).hidden = !lock.locked;
-  for (const id of ["sound-mic", "sound-speaker"]) $(id).disabled = lock.locked;
+  for (const id of ["sound-mic", "sound-speaker", "screen-face"]) $(id).disabled = lock.locked;
 }
 for (const id of ["menu-lock", "where-lock"]) $(`${id}-open`).onclick = async () => { await lock.unlock(); lockBars(); privacy.render(); };
 lock.onChange(() => { lockBars(); privacy.render(); });
@@ -1937,6 +1944,25 @@ const sound = createSound({ t, $,
 const attention = createAttention({ t, send: (type, data) => busSend(type, data),
   tapToDo: (label, action) => tapToDo(label, action) });
 
+/** The face (face.js, #281): chosen in ⚙ → Screen, kept for the next start.
+ * Only the whole face is chosen here – Emkay's menu keeps to the simple
+ * things; colours and the single parts belong in the control panel (#282). */
+const face = createFace({ send: (type, data) => busSend(type, data), changed: () => faceMenu() });
+function faceMenu() {
+  const now = face.current;
+  const select = $("screen-face");
+  select.replaceChildren(...PRESETS.map(([v, label]) => new Option(label, v, false, v === now?.preset)));
+  if (!PRESETS.some(([v]) => v === now?.preset)) select.prepend(new Option("–", "", true, true));
+  select.disabled = lock.locked;
+  $("screen-face-row").hidden = !now;
+  screenButtons();
+}
+$("screen-face").onchange = async (e) => {
+  const value = e.target.value;
+  if (value && (await lock.allow())) face.preset(value);
+  faceMenu();
+};
+
 /** The screen, in ⚙: full screen, keep it on, install as an app (also by voice, ovos-skill-kiosk). */
 function screenButtons() {
   const full = !!document.fullscreenElement;
@@ -1945,7 +1971,8 @@ function screenButtons() {
   $("screen-awake").hidden = !("wakeLock" in navigator);
   $("screen-awake").textContent = t(wakeLockOn ? "screen.awake.off" : "screen.awake.on");
   $("screen-install").hidden = installed() || !installPrompt;
-  $("screen-settings").hidden = [...$("screen-settings").querySelectorAll("button")].every((b) => b.hidden);
+  $("screen-settings").hidden = [...$("screen-settings").querySelectorAll("button")].every((b) => b.hidden)
+    && $("screen-face-row").hidden;
 }
 $("screen-full").onclick = async () => {
   if (!(await lock.allow())) return;
