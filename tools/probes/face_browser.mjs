@@ -1,6 +1,7 @@
-// The face (#281): choose a face and colours in ⚙ → Screen, see visage
-// change and Emkay keep it, then reload and get it back – the preset in the
-// frame's address (?face=), the colours over the bus (web/face.js).
+// The face (#281): choose a face in ⚙ → Screen and colours over the bus (as a
+// skill or the control panel does), see visage change and Emkay keep it, then
+// reload and get it back – the preset in the frame's address (?face=), the
+// colours over the bus (web/face.js).
 //
 //   CHROME=... node tools/probes/face_browser.mjs [url]
 import { spawn } from "child_process";
@@ -48,7 +49,6 @@ async function boot() {
   await until(`!document.getElementById("screen-face-row").hidden`, 120, "the face menu (visage.face.state)");
 }
 const menu = () => js(`JSON.stringify({face: document.getElementById("screen-face").value,
-  colours: document.getElementById("screen-colours").value,
   presets: document.getElementById("screen-face").options.length,
   query: document.getElementById("visage2").src.split("?")[1]})`);
 const choose = (id, value) => js(`(() => { const s = document.getElementById(${JSON.stringify(id)});
@@ -61,7 +61,7 @@ try {
   log(`menu: ${await menu()}`);
   await choose("screen-face", "mark1");
   await until(`(JSON.parse(localStorage.getItem("emkay.face") || "{}").preset === "mark1")`, 20, "mark1 kept");
-  await choose("screen-colours", "mint");
+  await js(`window.emkay.call("core_send", { raw: JSON.stringify({ type: "visage.face.set", data: { colours: "mint" }, context: {} }) }); true`);
   await until(`(JSON.parse(localStorage.getItem("emkay.face") || "{}").colours === "mint")`, 20, "mint kept");
   log(`kept: ${await js(`localStorage.getItem("emkay.face")`)}`);
   await send("Page.reload");

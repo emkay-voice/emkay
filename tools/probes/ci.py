@@ -175,11 +175,13 @@ PROBES = [
         r"text page: taps=2",
         r"select page: taps=2",
     ]),
-    # the face (#281): chosen in ⚙ → Screen, kept, and back after a reload
+    # the face (#281): chosen in ⚙ → Screen (colours over the bus), kept, and
+    # back after a reload
     ("face_browser.mjs", {}, [], [
-        r'menu: \{"face":"visage","colours":"visage","presets":10',
+        r'menu: \{"face":"visage","presets":10',
         r"face is now .*\+mark1\+mint",
-        r'after reload: \{"face":"mark1","colours":"mint","presets":10,"query":"[^"]*face=mark1',
+        r'after reload: \{"face":"mark1","presets":10,"query":"[^"]*face=mark1',
+        r'kept: .*"colours":"mint"',
     ]),
     # music (#16, #85): ovos-media plays a short tone through
     # ovos-audio-plugin-browser in the page's <audio>, ducks it while OVOS

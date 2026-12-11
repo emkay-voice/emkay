@@ -13,9 +13,6 @@ export const PRESETS = [
   ["visage", "Visage"], ["mark1", "Mark 1"], ["scanner", "Scanner"], ["robot", "Robot"], ["retro", "Retro"],
   ["hybrid", "Hybrid"], ["camera", "Camera"], ["pod", "Pod"], ["led", "LED"], ["orbit", "Orbit"],
 ];
-export const COLOURS = [
-  ["visage", "Visage"], ["ember", "Ember"], ["mint", "Mint"], ["rose", "Rose"], ["ice", "Ice"], ["mark1", "Mark 1"],
-];
 const PARTS = ["eyes", "mouth", "mouthSize", "backdrop", "colours"];
 const KEY = "emkay.face";
 
@@ -44,6 +41,5 @@ export function createFace({ send, changed }) {
     /** The face visage showed last, or null before it has said. */
     get current() { return current; },
     preset: (name) => send("visage.face.set", { preset: name }),
-    colours: (name) => send("visage.face.set", { colours: name }),
   };
 }

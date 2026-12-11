@@ -27,7 +27,7 @@ import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
-import { createFace, PRESETS, COLOURS } from "./face.js";
+import { createFace, PRESETS } from "./face.js";
 
 // a kept build waits for its own service worker, and a device staying on
 // another version is on its way there (kept.js, #216)
@@ -1887,7 +1887,7 @@ function openWhere() {
 /** Locked (lock.js): the menus say so, with a way to unlock; what is chosen still shows. */
 function lockBars() {
   for (const id of ["menu-lock", "where-lock"]) $(id).hidden = !lock.locked;
-  for (const id of ["sound-mic", "sound-speaker", "screen-face", "screen-colours"]) $(id).disabled = lock.locked;
+  for (const id of ["sound-mic", "sound-speaker", "screen-face"]) $(id).disabled = lock.locked;
 }
 for (const id of ["menu-lock", "where-lock"]) $(`${id}-open`).onclick = async () => { await lock.unlock(); lockBars(); privacy.render(); };
 lock.onChange(() => { lockBars(); privacy.render(); });
@@ -1944,26 +1944,24 @@ const sound = createSound({ t, $,
 const attention = createAttention({ t, send: (type, data) => busSend(type, data),
   tapToDo: (label, action) => tapToDo(label, action) });
 
-/** The face (face.js, #281): chosen in ⚙ → Screen, kept for the next start. */
+/** The face (face.js, #281): chosen in ⚙ → Screen, kept for the next start.
+ * Only the whole face is chosen here – Emkay's menu keeps to the simple
+ * things; colours and the single parts belong in the control panel (#282). */
 const face = createFace({ send: (type, data) => busSend(type, data), changed: () => faceMenu() });
 function faceMenu() {
   const now = face.current;
-  for (const [id, list, value] of [["screen-face", PRESETS, now?.preset], ["screen-colours", COLOURS, now?.colours]]) {
-    const select = $(id);
-    select.replaceChildren(...list.map(([v, label]) => new Option(label, v, false, v === value)));
-    if (!list.some(([v]) => v === value)) select.prepend(new Option("–", "", true, true));
-    select.disabled = lock.locked;
-  }
-  $("screen-face-row").hidden = $("screen-colours-row").hidden = !now;
+  const select = $("screen-face");
+  select.replaceChildren(...PRESETS.map(([v, label]) => new Option(label, v, false, v === now?.preset)));
+  if (!PRESETS.some(([v]) => v === now?.preset)) select.prepend(new Option("–", "", true, true));
+  select.disabled = lock.locked;
+  $("screen-face-row").hidden = !now;
   screenButtons();
 }
-for (const [id, apply] of [["screen-face", face.preset], ["screen-colours", face.colours]]) {
-  $(id).onchange = async (e) => {
-    const value = e.target.value;
-    if (value && (await lock.allow())) apply(value);
-    faceMenu();
-  };
-}
+$("screen-face").onchange = async (e) => {
+  const value = e.target.value;
+  if (value && (await lock.allow())) face.preset(value);
+  faceMenu();
+};
 
 /** The screen, in ⚙: full screen, keep it on, install as an app (also by voice, ovos-skill-kiosk). */
 function screenButtons() {
