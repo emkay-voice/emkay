@@ -24,6 +24,8 @@ for (let i = 0; i < 150 && !target; i++) {
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let id = 0;
+let earlyBus = 0;   // bus messages sent before OVOS was up, and lost (#293)
+const EARLY_BUS = /of null \(reading '(core_send|gui_message|gui_sync)'\)/;
 const pending = new Map();
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
@@ -31,6 +33,11 @@ ws.onmessage = (e) => {
   if (m.method === "Runtime.consoleAPICalled") {
     const text = m.params.args.map((a) => a.value ?? a.description ?? "").join(" ");
     if (/face is now/.test(text)) log(`  console: ${text.slice(0, 200)}`);
+    if (EARLY_BUS.test(text)) earlyBus++;
+  }
+  if (m.method === "Runtime.exceptionThrown") {
+    const d = m.params.exceptionDetails;
+    if (EARLY_BUS.test(`${d.text} ${d.exception?.description ?? ""}`)) earlyBus++;
   }
 };
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
@@ -69,6 +76,7 @@ try {
   await boot();
   await sleep(4000);
   log(`after reload: ${await menu()}`);
+  log(`early bus errors: ${earlyBus}`);
 } catch (e) {
   log(`FAILED: ${e.message}`);
 } finally {
