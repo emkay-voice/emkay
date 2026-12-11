@@ -54,6 +54,9 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "emkay-voice/emkay")
 KEEP = 8
 #: test builds of pull requests at most (the newest pull requests first)
 PREVIEWS = 6
+#: kept builds that stay before a test build goes, when the budget is tight
+#: (each build costs ~180 MB of its own, mostly the bundle)
+KEEP_AT_LEAST = 1
 #: what the whole site may weigh (GitHub Pages: 1 GB); the oldest builds go first
 BUDGET = 900 * 1024 * 1024
 #: files smaller than this stay in each build's folder (not worth a detour)
@@ -94,9 +97,32 @@ def site_artifact(run: dict) -> dict | None:
     return next((a for a in arts if a["name"] == "emkay-site" and not a["expired"]), None)
 
 
+def live_build() -> str:
+    """The build the site shows now (its build.json), or "" if it can't be read."""
+    import urllib.request
+    url = os.environ.get("SITE_URL", "https://app.emkay.ai/").rstrip("/") + "/build.json"
+    try:   # Cloudflare turns Python's own User-Agent away
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (emkay kept_builds)"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return str(json.load(r).get("build", ""))
+    except Exception as e:
+        print(f"live build.json: {e}")
+        return ""
+
+
 def fetch_newest(dest: Path):
-    """The newest successful build of main that can be kept, into dest."""
-    for run in main_runs():
+    """The build of main the site shows now, into dest – or, if that can't be
+    had, the newest successful one. A main run counts as successful only once
+    all its jobs are done, a while after it has deployed; taking the newest
+    successful run then would put the build before it back on the site."""
+    live = live_build()
+    runs = main_runs()
+    if live and not any(str(r["run_number"]) == live for r in runs):
+        # deployed, but its run is not finished: its artifact is already there
+        everything = json.loads(gh("api", f"repos/{REPO}/actions/workflows/pages.yml/runs"
+                                          "?branch=main&event=push&per_page=20"))["workflow_runs"]
+        runs = [r for r in everything if str(r["run_number"]) == live] + runs
+    for run in runs:
         if not site_artifact(run):
             continue
         with tempfile.TemporaryDirectory() as tmp:
@@ -281,8 +307,15 @@ def assemble(site: Path, out: Path, kept_dir: Path | None):
         copies, maps, total = plan(site, kept)
         if total <= BUDGET or not (order or tests):
             break
-        # the oldest kept build goes first, then the oldest test build
-        gone = f"build {order.pop()}" if order else f"test build #{tests.pop()}"
+        # the oldest kept builds go first, but the one before the newest stays
+        # (the way back when the newest breaks on a device); then the oldest
+        # test builds; that last kept build only when nothing else is left
+        if len(order) > KEEP_AT_LEAST:
+            gone = f"build {order.pop()}"
+        elif tests:
+            gone = f"test build #{tests.pop()}"
+        else:
+            gone = f"build {order.pop()}"
         print(f"{total / 2**20:.0f} MB is over the budget: {gone} goes")
 
     shutil.rmtree(out, ignore_errors=True)
