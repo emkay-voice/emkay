@@ -137,6 +137,11 @@ globalThis.emkayMT = {
 
 let py = null;    // the Pyodide instance
 let main = null;  // the Python module emkay_mobile.worker_main
+// OVOS is up (boot has `main`): bus messages that come before it, from the
+// visage as it connects, wait for it instead of being lost (#293)
+let ovosUp;
+const ovosReady = new Promise((resolve) => { ovosUp = resolve; });
+const whenUp = (fn) => async (args) => { if (!main) await ovosReady; return fn(args); };
 let jediLoaded = false;   // Jedi, for Emkay Code's questions (dev_code): fetched the first time
 const build = fetch("build.json", { cache: "no-cache" }).then((r) => r.json());
 
@@ -362,6 +367,7 @@ importlib.invalidate_caches()
   info.precise_models = b.precise_models || {};   // Precise models on the site, by OVOS' model URL
   info.intent_langs = langs;   // what this boot has intents for (app.js)
   status("boot.ready", 1);
+  ovosUp();
   // Python's deferred work (padatious' training pass) runs from here on,
   // whenever this worker is idle. Keep the disk in step with what skills
   // and the setup page write.
@@ -384,12 +390,12 @@ const promising = (fn, ...args) => (JSPI ? fn.callPromising(...args) : fn(...arg
 /** Everything the page can ask for. Each returns a value or a Promise. */
 const commands = {
   boot,
-  gui_message: ({ raw }) => promising(main.gui_message, raw),
+  gui_message: whenUp(({ raw }) => promising(main.gui_message, raw)),
   // the visage (web/visage2-shim.js): its bus socket, GUI resync, res/ files
   core_open: ({ open }) => main.core_open(open),
   ha_link: ({ on }) => main.ha_link(on),
-  core_send: ({ raw }) => promising(main.core_send, raw),
-  gui_sync: () => promising(main.gui_sync),
+  core_send: whenUp(({ raw }) => promising(main.core_send, raw)),
+  gui_sync: whenUp(() => promising(main.gui_sync)),
   res_file: ({ path }) => main.res_file(path) ?? null,   // a Uint8Array or null
   say: ({ text }) => promising(main.say, text),
   record_begin: () => promising(main.record_begin),
