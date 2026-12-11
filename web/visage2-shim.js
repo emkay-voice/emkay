@@ -182,6 +182,17 @@
     if (!shown.controls) host.tap?.();
   }, true);
 
+  // An HTML page (SYSTEM_HtmlFrame, SYSTEM_UrlFrame) is an iframe of its own
+  // inside visage, from another origin, so its taps never reach the listener
+  // above. A page that only shows something – hygge's screensaver – asks for
+  // listening itself, with the bus message that starts it:
+  //   parent.postMessage({ type: "mycroft.mic.listen" }, "*")
+  // Only from a frame inside visage, and only that message.
+  addEventListener("message", (e) => {
+    if (e.data?.type !== "mycroft.mic.listen") return;
+    for (let i = 0; i < frames.length; i++) if (frames[i] === e.source) return host.tap?.();
+  });
+
   window.WebSocket = new Proxy(Native, {
     construct(target, args) {
       const path = new URL(String(args[0]), location.href).pathname;

@@ -57,6 +57,26 @@ try {
   await show("SYSTEM_select");
   await sleep(3000);
   log(`select page: taps=${await tap()}`);
+  // an HTML page (hygge's screensaver) asks for listening itself, from its own iframe
+  const page = "<body style='background:#000'><script>addEventListener('pointerup', () => " +
+    "parent.postMessage({ type: 'mycroft.mic.listen' }, '*'));</script></body>";
+  await js(`window.emkay.call("core_send", { raw: JSON.stringify({ type: "gui.value.set",
+    data: { __from: "probe.skill", html: ${JSON.stringify(page)}, resourceLocation: "" }, context: {} }) }); true`);
+  await show("SYSTEM_HtmlFrame");
+  await sleep(4000);
+  log(`html page frames: ${await js(`(() => { const d = document.getElementById("visage2").contentDocument;
+    return d ? d.querySelectorAll("iframe").length : -1; })()`)}`);
+  // a tap inside the page's own iframe, as a finger's
+  const box = await js(`(() => { const d = document.getElementById("visage2").contentDocument;
+    const f = d && d.querySelector("iframe"); if (!f) return null;
+    const r = f.getBoundingClientRect(), o = document.getElementById("visage2").getBoundingClientRect();
+    return { x: o.left + r.left + r.width / 2, y: o.top + r.top + r.height / 2 }; })()`);
+  if (box) {
+    for (const type of ["mousePressed", "mouseReleased"])
+      await send("Input.dispatchMouseEvent", { type, x: box.x, y: box.y, button: "left", clickCount: 1 });
+    await sleep(1500);
+  }
+  log(`html page: taps=${await js("window.__taps")}`);
 } catch (e) {
   log(`FAILED: ${e.message}`);
 } finally {
