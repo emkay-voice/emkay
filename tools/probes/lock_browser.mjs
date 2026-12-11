@@ -67,7 +67,7 @@ try {
   // the first code, set on the panel's page: unlocked here, and said once
   log(`set code: ${await panel("/api/auth/token", "POST", { new: CODE })}`);
   await until(`!!document.querySelector(".lock-ask")`, 20, "the note");
-  log(`note: ${await js(`document.querySelector(".lock-ask h2").textContent.trim()`)}`);
+  log(`note: ${await js(`document.querySelector(".lock-ask h2 span:last-child").textContent`)}`);
   await js(`document.querySelector(".lock-ask button").click(); true`);
   log(`after setting: ${await bar()}`);
   log(`panel while unlocked: ${await panel("/api/config")}`);
@@ -80,7 +80,7 @@ try {
   // the control panel asks with Emkay's own code box; the code, kept unlocked
   await js(`document.getElementById("menu-panel").click(); true`);
   await until(`!!document.querySelector(".lock-ask input[type=password]")`, 20, "the code box");
-  log(`asked: ${await js(`document.querySelector(".lock-ask h2").textContent.trim()`)}`);
+  log(`asked: ${await js(`document.querySelector(".lock-ask h2 span:last-child").textContent`)}`);
   await js(`(() => { const b = document.querySelector(".lock-ask");
     b.querySelector("input[type=password]").value = "wrong-code-1";
     b.querySelector("form").requestSubmit(); return true; })()`);
@@ -98,6 +98,7 @@ try {
   await send("Page.reload");
   await sleep(2000);
   await boot();
+  await until(`(window.emkay?.call?.("lock_state") ?? Promise.resolve("")).then((m) => !!m).catch(() => false)`, 30, "the lock's state");
   log(`after reload: ${await bar()}`);
   log(`panel after reload: ${await panel("/api/config")}`);
   // signing out on the panel's page locks again

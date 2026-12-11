@@ -39,6 +39,7 @@ const keep = (mark) => { try { if (mark) localStorage.setItem(KEPT, mark); else 
  */
 export function createLock({ call, t, can }) {
   let mark = "";        // a mark of the code (lock_state); "" = no code, nothing locked
+  let known = false;    // lock_state has answered at least once
   let openUntil = 0;
   const listeners = new Set();
 
@@ -49,7 +50,10 @@ export function createLock({ call, t, can }) {
   async function refresh() {
     if (!can) return false;
     const was = locked();
-    mark = String((await call("lock_state").catch(() => "")) || "");
+    const now = await call("lock_state").catch(() => null);
+    if (now === null) return locked();          // not asked (OVOS not up yet): nothing changes
+    mark = String(now || "");
+    known = true;
     if (kept() && kept() !== mark) keep("");    // a new code (or none): locked again
     if (locked() !== was) changed();
     return locked();
@@ -129,6 +133,8 @@ export function createLock({ call, t, can }) {
     refresh,
     /** Locked now? */
     get locked() { return locked(); },
+    /** Asked once at least (a panel request right after a reload waits for it). */
+    async known() { if (!known) await refresh(); return known; },
     /** There is a code and the settings are open now (the bar offers "Lock"). */
     get unlocked() { return !!mark && !locked(); },
     /** May this change be made? Asks for the code when it is locked. */

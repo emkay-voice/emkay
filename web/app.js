@@ -1709,6 +1709,7 @@ if ("serviceWorker" in navigator) {
     try {
       await ready;   // OVOS (and so the panel) is up
       req.headers = withCookies(req.headers);
+      await lock.known();              // after a reload: whether they were kept unlocked
       req.unlocked = lock.unlocked;    // signed in by the worker while the settings are unlocked (lock.js)
       lock.touch();
       const res = await call("panel_request", req, req.body ? [req.body] : []);
