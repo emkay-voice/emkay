@@ -1,19 +1,35 @@
-// Emkay – one code for the settings (#151).
+// Emkay – one code for the settings (#151, #302).
 //
 // It has to be easy at home and still not changeable by anyone passing by an
 // Emkay in a reception or a family with children. Changing anything in the
-// control panel already needs its access token, so that token locks Emkay's
-// own settings too: where it hears, speaks and thinks, the microphone and
-// speaker, the screen. No token (a new Emkay): nothing is locked, nothing to
-// set up. A token: those show what is chosen, with a lock, and changing one
-// asks for the code – the same as the panel's. Unlocked, they stay open a
-// while (OPEN_MS), as a signed-in panel does.
+// control panel already needs its access token, so that token locks the
+// settings in Emkay's own menus too: where it hears, speaks and thinks, the
+// microphone, the connections – and the control panel itself. No token (a new
+// Emkay): nothing is locked, nothing to set up.
+//
+// One unlock is enough for both. The panel runs in this browser (panel.py),
+// so no one on the network can reach it; its token only guards against the
+// one holding the device, as this lock does. While the settings are unlocked
+// the worker signs the panel's requests in itself (worker_main.panel_request),
+// and the panel's own sign-in page never shows. Signing in there, or setting
+// the first code there, unlocks here too; signing out there locks.
+//
+// Unlocked, they stay open a while (OPEN_MS, longer while the panel is used),
+// or until locked again with "Lock" – unless "Keep settings unlocked" was
+// ticked: then they stay open on this device, also after a reload, until
+// "Lock" or until the code is changed (a mark of the code is kept, never the
+// code itself).
 //
 // Going offline and online is never locked – by voice, with the switch, or
 // when Guardian asks "shall I go online and try again?" – and nothing that
 // is only shown ever is: the listening icon and What happened? always tell.
+// Nor is the screen (the face, full screen, keep awake) or the speaker.
 
 const OPEN_MS = 10 * 60 * 1000;
+const KEPT = "emkay.settings.unlocked";
+
+const kept = () => { try { return localStorage.getItem(KEPT) || ""; } catch { return ""; } };
+const keep = (mark) => { try { if (mark) localStorage.setItem(KEPT, mark); else localStorage.removeItem(KEPT); } catch {} };
 
 /**
  * @param {object} o
@@ -22,20 +38,38 @@ const OPEN_MS = 10 * 60 * 1000;
  * @param {boolean} o.can   this brain has the local OVOS (and its panel) to ask
  */
 export function createLock({ call, t, can }) {
-  let set = false;
+  let mark = "";        // a mark of the code (lock_state); "" = no code, nothing locked
   let openUntil = 0;
   const listeners = new Set();
 
-  const locked = () => set && Date.now() > openUntil;
+  const locked = () => !!mark && kept() !== mark && Date.now() > openUntil;
   const changed = () => { for (const fn of listeners) fn(locked()); };
 
   /** Is there a code? Asked again whenever a menu opens: it may have been set in the panel meanwhile. */
   async function refresh() {
     if (!can) return false;
     const was = locked();
-    set = !!(await call("lock_state").catch(() => false));
+    mark = String((await call("lock_state").catch(() => "")) || "");
+    if (kept() && kept() !== mark) keep("");    // a new code (or none): locked again
     if (locked() !== was) changed();
     return locked();
+  }
+
+  /** Unlocked now – for a while, or kept on this device. */
+  function open(keepIt) {
+    openUntil = Date.now() + OPEN_MS;
+    if (keepIt) keep(mark);
+    changed();
+  }
+
+  /** The "Keep settings unlocked" tick, with what happens without it. */
+  function keepBox() {
+    const row = document.createElement("label");
+    row.className = "lock-keep";
+    row.innerHTML = `<input type="checkbox"><span><span></span><small></small></span>`;
+    row.querySelector("span > span").textContent = t("lock.keep");
+    row.querySelector("small").textContent = t("lock.keep_hint");
+    return row;
   }
 
   /** The code, asked over whatever is on screen; true when it was right. */
@@ -49,7 +83,9 @@ export function createLock({ call, t, can }) {
         <p class="error" hidden></p><button type="submit"></button><button type="button" class="secondary"></button></form>`;
       const [title, hint, err] = [box.querySelector("h2 span:last-child"), box.querySelector("p"), box.querySelector(".error")];
       const input = box.querySelector("input"), [ok, cancel] = box.querySelectorAll("button");
-      title.textContent = t("lock.title");
+      const tick = keepBox();
+      err.before(tick);
+      title.textContent = t("lock.locked");
       hint.textContent = t("lock.hint");
       ok.textContent = t("lock.unlock");
       cancel.textContent = t("close");
@@ -66,8 +102,7 @@ export function createLock({ call, t, can }) {
           input.select();
           return;
         }
-        openUntil = Date.now() + OPEN_MS;
-        changed();
+        open(tick.querySelector("input").checked);
         done(true);
       };
       document.body.append(box);
@@ -75,17 +110,53 @@ export function createLock({ call, t, can }) {
     });
   }
 
+  /** The first code was just set in the panel: say that it locks the settings too. */
+  function tellCodeSet() {
+    const box = document.createElement("div");
+    box.className = "menu lock-ask";
+    box.innerHTML = `<div class="menu-card setup-card"><h2 class="with-icon card-title">
+      <span class="lock-icon" aria-hidden="true">🔒</span><span></span></h2><button type="button"></button></div>`;
+    box.querySelector("h2 span:last-child").textContent = t("lock.code_set");
+    const tick = keepBox();
+    const ok = box.querySelector("button");
+    ok.before(tick);
+    ok.textContent = t("lock.ok");
+    ok.onclick = () => { if (tick.querySelector("input").checked) keep(mark); changed(); box.remove(); };
+    document.body.append(box);
+  }
+
   return {
     refresh,
     /** Locked now? */
     get locked() { return locked(); },
+    /** There is a code and the settings are open now (the bar offers "Lock"). */
+    get unlocked() { return !!mark && !locked(); },
     /** May this change be made? Asks for the code when it is locked. */
     async allow() {
       await refresh();
       return locked() ? ask() : true;
     },
-    /** Unlock by hand (the lock in a menu). */
+    /** Unlock by hand (the bar in a menu). */
     unlock: () => ask(),
+    /** Lock now (the bar in a menu), also when kept unlocked on this device. */
+    lockNow() {
+      openUntil = 0;
+      keep("");
+      changed();
+    },
+    /** The panel is in use while open: it stays open a while longer. */
+    touch() {
+      if (mark && !locked() && openUntil > Date.now()) openUntil = Date.now() + OPEN_MS;
+    },
+    /** Signed in in the panel itself: open here too. */
+    async signedIn() { await refresh(); open(false); },
+    /** A code was set in the panel by the one who typed it: open, and the first time say what it does. */
+    async codeSet(first) {
+      const wasKept = !!kept();
+      await refresh();
+      open(wasKept);
+      if (first) tellCodeSet();
+    },
     /** fn(locked) when that changes. */
     onChange: (fn) => listeners.add(fn),
   };

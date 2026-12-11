@@ -447,6 +447,11 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .lock-bar { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   font-size: 13px; color: #f0c674; background: #2a2210; border: 1px solid #4a3a10; border-radius: 12px; padding: 8px 12px; }
 .lock-bar[hidden] { display: none; }
+/* unlocked with the code (lock.js): calm, with "Lock" */
+.lock-bar.open { color: #9fd9a8; background: #122a18; border-color: #1f4a2a; }
+.lock-keep { display: flex; align-items: flex-start; gap: 10px; margin: 10px 0 4px; color: #ddd; font-size: 15px; text-align: left; }
+.lock-keep input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.lock-keep small { display: block; color: #9ab; font-size: 13px; margin-top: 2px; }
 .menu-card .lock-bar button.link { background: none; padding: 4px 6px; color: #9cd3f5; font-size: 13px; }
 .menu-card select:disabled { opacity: .6; }
 .lock-ask { z-index: 90; }
