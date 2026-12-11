@@ -277,6 +277,7 @@ def entry(info: dict, path: str, prev: dict) -> dict:
     lines = notes(prev.get("commit", ""), info.get("commit", ""))
     return {"build": str(info.get("build", "")), "version": info.get("version", ""),
             "commit": info.get("commit", ""), "built": info.get("built", ""), "path": path,
+            "data": int(info.get("data") or 1),   # builds before #217 are level 1
             "notes": lines[:6], "more": max(len(lines) - 6, 0),
             "since": prev.get("commit", "")}
 
@@ -327,7 +328,8 @@ def assemble(site: Path, out: Path, kept_dir: Path | None):
     infos = [newest] + [builds[n][0] for n in order]
     listed = [entry(info, f"b/{info['build']}/", infos[i + 1] if i + 1 < len(infos) else {})
               for i, info in enumerate(infos)]
-    doc = {"newest": newest.get("build"), "builds": listed, "repo": REPO}
+    doc = {"newest": newest.get("build"), "builds": listed, "repo": REPO,
+           "data_breaking": newest.get("data_breaking", [])}   # the newest knows them all (#217)
     if stable:
         doc["stable"] = entry(build_info(stable), "stable/", {})
     if tests:

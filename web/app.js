@@ -13,6 +13,7 @@ import { onRequest as deviceRequest, startDevice, setPresenceHooks, presenceActi
 import { createMediaPlayer } from "./media.js";
 import { createLocalMedia } from "./localmedia.js";
 import { createBrain, chosenBrain } from "./brains/brain.js";
+import { markStarted, raiseData, dataOf } from "./marks.js";
 import { haLinkWanted, startHaDevice } from "./ha-device.js";
 import { chooseBrain, addLocalRows } from "./brains/choose.js";
 import { createActivity } from "./activity.js";
@@ -520,7 +521,12 @@ let housePanel = null;
  * (reload, another page, closed); one still there at the next start means
  * the last start ended with the page closed by the browser. boot.py then
  * uses the light STT model, and the page says so (info.light_after_crash).
+ *
+ * The mark says which build it was, so /boot/ can show that build crashed
+ * on this device, and a start that got the ears open marks its build as
+ * started fine (web/marks.js, #217).
  */
+const release = fetch("build.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => ({}));
 const opening = {
   KEY: "emkay.opening",
   /** Whether the last start ended without the page being left. */
@@ -528,10 +534,35 @@ const opening = {
   start() {
     if (devMode) return;   // a dev Emkay may share this storage with the Emkay you use (from the house)
     if (safeMode) return;  // safe mode changes nothing stored
-    try { localStorage.setItem(this.KEY, String(Date.now())); } catch {}
+    if (this.crashed) {
+      let left = null;
+      try { left = JSON.parse(localStorage.getItem(this.KEY)); } catch {}
+      markStarted(left?.build, "crashed");   // a mark from before #217 is only a time: no build
+    }
+    const at = Date.now();
+    try { localStorage.setItem(this.KEY, JSON.stringify({ at })); } catch {}
+    release.then((b) => {
+      try {
+        if (b.build && JSON.parse(localStorage.getItem(this.KEY))?.at === at) {
+          localStorage.setItem(this.KEY, JSON.stringify({ at, build: String(b.build) }));
+        }
+      } catch {}
+    });
     addEventListener("pagehide", () => this.done());
   },
   done() { try { localStorage.removeItem(this.KEY); } catch {} },
+  /** The start went fine: the ears opened (or there were none to open). */
+  ok() {
+    if (!devMode && !safeMode && !this.marked) {
+      this.marked = true;
+      release.then((b) => markStarted(b.build, "ok"));
+    }
+    this.done();
+  },
+  /** OVOS is up: whatever this build stores is now on the device. */
+  ran() {
+    if (!devMode && !safeMode) release.then((b) => raiseData(dataOf(b)));
+  },
 };
 opening.start();
 
@@ -559,7 +590,8 @@ async function deviceInfo() {
     const info = await call("boot", { userConfig: devLang ? { lang: devLang } : null, crashed: opening.crashed, dev: devMode,
       safe: safeMode, device: await deviceInfo() });
     // no ears on the device to wait for (a server, another brain): nothing can close the page there
-    if (!/whisper-browser/.test(info.stt_module || "")) opening.done();
+    opening.ran();
+    if (!/whisper-browser/.test(info.stt_module || "")) opening.ok();
     console.log("[emkay] OVOS up", info);
     setLang(info.lang);   // from here on Emkay's texts follow OVOS' language
     if (info.light_after_crash) caption(t(info.light_after_crash === "profile" ? "light.profile_after_crash" : "light.after_crash"), null, 9000);
@@ -1358,7 +1390,7 @@ const modelStatus = {
       $("model-status-interim").hidden = true;
       privacy.ready(what);
       speechWait.ready(what);
-      if (what === "stt") opening.done();   // the ears opened: this start did not end there
+      if (what === "stt") opening.ok();   // the ears opened: this start did not end there
     }
     if (state === "error") speechWait.fail(what, detail);
     if (state === "error" && what === "stt") opening.done();   // it failed, the page did not close
@@ -2040,10 +2072,10 @@ addEventListener("appinstalled", () => { installPrompt = null; $("install-tip").
 // --------------------------------------------------------------- version
 /**
  * What this site is, to refer to in a bug report: Emkay's version, the CI
- * build number and the commit (build.json, tools/build_site.py). Shown
- * under the boot screen's progress bar and in About.
+ * build number and the commit (build.json, tools/build_site.py; `release`
+ * is fetched at the start, for the crash guard). Shown under the boot
+ * screen's progress bar and in About.
  */
-const release = fetch("build.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => ({}));
 const releaseLine = (b) => b.version ? `Emkay ${b.version} · build ${b.build} · ${b.commit}` : "";
 release.then((b) => { $("boot-version").textContent = releaseLine(b); });
 

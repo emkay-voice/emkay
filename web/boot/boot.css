@@ -23,6 +23,10 @@ h1 { font-weight: 300; letter-spacing: .08em; font-size: 24px; margin: 0 0 8px; 
 .chip { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px;
   border-radius: 10px; background: #22a7f0; color: #fff; }
 .chip.quiet { background: transparent; border: 1px solid #456; color: #9cd3f5; }
+/* what this device knows (#217): started fine here / crashed here, older than your data */
+.chip.ok { background: transparent; border: 1px solid #2e7d4f; color: #7fd8a0; }
+.chip.bad { background: #5a1f1f; color: #ffb3b3; }
+.card .warn { color: #f5c26b; font-size: 14px; margin: 6px 0 0; }
 .card .sub { color: #9aa; font-size: 14px; margin: 4px 0 0; }
 .card .line { color: #678; font-size: 12px; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
 .card ul { margin: 10px 0 0; padding-left: 18px; color: #bcc; font-size: 13px; line-height: 1.45; }

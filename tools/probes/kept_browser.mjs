@@ -59,6 +59,23 @@ try {
   const tests = await js(`document.querySelectorAll("#test-cards .card").length`);
   log(`test builds: ${tests}`);
   check(tests === (builds.tests || []).length, "a card per test build");
+
+  // what this device knows (#217): the newest started fine, the oldest
+  // crashed, and data from a level above every build makes them all older
+  const level = Math.max(...builds.builds.map((b) => Number(b.data) || 1)) + 1;
+  await js(`localStorage.setItem("emkay.started", ${JSON.stringify(JSON.stringify({ [builds.newest]: "ok", [oldest.build]: "crashed" }))});
+    localStorage.setItem("emkay.data", "${level}"); true`);
+  await open("boot/");
+  await until(`document.querySelectorAll("#cards .card").length > 0`, 30, "the version cards again");
+  const marks = await js(`JSON.stringify({ ok: document.querySelectorAll("#cards .chip.ok").length,
+    crashed: document.querySelectorAll("#cards .chip.bad").length,
+    older: document.querySelectorAll("#cards .warn").length })`);
+  log(`marks: ${marks}`);
+  const m = JSON.parse(marks);
+  // (Stable may be the same build as a kept one, and then shows its mark too)
+  check(m.ok >= 1 && (oldest.build === String(builds.newest) || m.crashed >= 1), "started fine / crashed marks");
+  check(m.older === cards, "older than your data on every card");
+  await js(`localStorage.removeItem("emkay.started"); localStorage.removeItem("emkay.data"); true`);
   if (process.env.SHOT) {
     const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
     (await import("fs")).writeFileSync(process.env.SHOT, Buffer.from(shot.result.data, "base64"));
