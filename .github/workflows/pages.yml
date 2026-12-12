@@ -24,8 +24,9 @@
 # deploy      GitHub Pages
 #
 # A pull request runs wheelhouse, intents and site (with the browser tests)
-# and stops there; test-builds.yml then puts its site on app.emkay.ai as a
-# test build, /pr/<n>/ (#290).
+# and stops there. As soon as its site is packed – before the browser tests –
+# test-builds.yml puts it on app.emkay.ai as a test build, /pr/<n>/ (#290),
+# marked "tests running"; when the tests are done it says how they went.
 #
 # To add a language: add it to `matrix.lang` below. The site job takes the
 # language list from the intent caches it receives, and fetches the m2v
@@ -171,6 +172,9 @@ jobs:
   site:
     needs: [wheelhouse, intents]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write     # a pull request's test build starts before the browser tests
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -253,6 +257,17 @@ jobs:
           # site (/b/<n>/, tools/kept_builds.py, #216)
           retention-days: 90
           compression-level: 0
+      # a pull request's site on app.emkay.ai at /pr/<n>/ now, marked "tests
+      # running" – to try it without waiting for every test; test-builds.yml
+      # runs again when they are done. Never a fork's (its token can't, and a
+      # test build runs on the site's own origin)
+      - name: Test build now, before the browser tests
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run test-builds.yml --ref main -R "$GITHUB_REPOSITORY"
       # the site in a real headless Chrome before it goes out: first start
       # and setup, languages, installing a skill, a dialog transformer, the
       # browser PHAL plugin (tools/probes/ci.py); a failure stops the deploy

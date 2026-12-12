@@ -1,8 +1,9 @@
 # Test builds of pull requests on app.emkay.ai (#290).
 #
 # A pull request is built and tested by pages.yml like main, but not
-# deployed. When such a build is done (passed, or failed a test – its site is
-# packed before the tests), or a pull request is closed, this
+# deployed. As soon as such a build's site is packed (pages.yml starts this
+# by hand, before its browser tests: "tests running"), again when the build is
+# done (passed, or failed a test), and when a pull request is closed, this
 # puts the site together again without building anything: the newest build
 # of main, the kept builds and the newest release, and the newest build of
 # every open pull request from a branch of this repository as /pr/<n>/
