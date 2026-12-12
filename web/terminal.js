@@ -62,6 +62,7 @@ export function createTerminal({ call, on, t, lock, can }) {
       // reboot: what is kept is saved, and Emkay starts again
       if (m.reload) return call("sync").catch(() => {}).then(() => location.reload());
       received += 1;
+      if (m.id !== undefined && m.id !== "" && m.id !== String(sid)) return;   // Emkay Code's terminal (dev.js)
       if (m.clip !== undefined) return copy(m.clip);
       if (m.open) return openTab(m.open);
       if (m.download) return save(m.download, d.data);

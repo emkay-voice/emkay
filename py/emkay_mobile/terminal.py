@@ -279,31 +279,33 @@ def _host_class():
 
         # -- what only the page can do: the clipboard, a new tab, a download, choosing files --
 
+        sid = ""   # the panel or editor terminal this Host's session is in (open())
+
         def clipboard_write(self, text):
-            _post("term", json.dumps({"clip": text}))
+            _post("term", json.dumps({"id": self.sid, "clip": text}))
             return True
 
         def clipboard_read(self):
-            return _ask("paste")
+            return _ask("paste", self.sid)
 
         def open_url(self, url):
-            _post("term", json.dumps({"open": url}))
+            _post("term", json.dumps({"id": self.sid, "open": url}))
             return True
 
         def download(self, name, data):
-            _post("term", json.dumps({"download": name}), bytes(data))
+            _post("term", json.dumps({"id": self.sid, "download": name}), bytes(data))
             return True
 
         async def upload(self):
             import base64
-            files = await _ask("upload") or []
+            files = await _ask("upload", self.sid) or []
             return [(f["name"], base64.b64decode(f["data"])) for f in files]
 
         # mount: My folder – Chrome/Edge's folder access, mounted under /mnt by the worker (worker.js)
         def mount_folder(self):
             if not _can_folder:
                 return None
-            return _ask("folder")
+            return _ask("folder", self.sid)
 
         # autostart on/off: Emkay runs the script itself, once its skills are loaded (after_start)
         def autostart(self, on):
@@ -338,13 +340,14 @@ def _host_class():
     return EmkayHost
 
 
-def _ask(kind):
-    """Ask the page (web/terminal.js) – it answers with answer(); a future of its answer."""
+def _ask(kind, sid=""):
+    """Ask the page (web/terminal.js) or the editor (Emkay Code) whose terminal `sid`
+    is – it answers with answer(); a future of its answer."""
     loop = asyncio.get_event_loop()
     fut = loop.create_future()
     aid = str(len(_asks) + 1) + "-" + str(int(time.time() * 1000))
     _asks[aid] = fut
-    _post("term", json.dumps({"ask": kind, "aid": aid}))
+    _post("term", json.dumps({"id": sid, "ask": kind, "aid": aid}))
     return fut
 
 
@@ -395,6 +398,7 @@ def open(sid: str, cols: int, rows: int, lang: str, version: str, post, device: 
     global _can_folder
     _can_folder = bool(info.get("folders"))
     host = _host_class()(lang, version, info)
+    host.sid = sid
     session = Session(write, host=host, lang=lang, cols=int(cols), rows=int(rows),
                       overlay=_overlay or Overlay())
     session.on_close = lambda sid=sid: (_sessions.pop(sid, None),

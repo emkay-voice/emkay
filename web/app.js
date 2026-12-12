@@ -198,7 +198,7 @@ const ready = new Promise((r) => (ovosReady = r));
 let emitHappened = null;   // a question is done: to the page driving a dev Emkay (afterQuestion)
 if (devMode) {
   import("./dev.js").then(({ startDev }) => startDev({
-    call, ready, onHappened: (fn) => { emitHappened = fn; }, ask: (text) => askTyped(text),
+    call, ready, lock, onHappened: (fn) => { emitHappened = fn; }, ask: (text) => askTyped(text),
     onMessage: (fn) => brain.onMessage(fn), on: (k, fn) => brain.on(k, fn),
   }));
 }
