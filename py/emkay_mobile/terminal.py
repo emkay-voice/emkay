@@ -37,8 +37,8 @@ from . import profile
 #: python, download/upload, mount and autostart, which this Host answers; 0.1.0a21:
 #: emkay export into Emkay Code's workspace; 0.1.0a25-a26: the overlay; 0.1.0a28:
 #: installed programs and Textual apps, emkay#319; 0.1.0a31: /etc, /proc, mount,
-#: dmesg, journalctl; 0.1.0a32: shell scripts, terminal#52)
-SPEC = "emkay-terminal>=0.1.0a32"
+#: dmesg, journalctl; 0.1.0a32-a34: shell scripts, Tab for programs, terminal#52)
+SPEC = "emkay-terminal>=0.1.0a34"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 
