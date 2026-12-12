@@ -30,9 +30,9 @@ import time
 
 from . import profile
 
-#: what *Turn on the terminal* installs (the bus, the logs and the device for
-#: its OVOS tools and df/free/top need 0.1.0a2)
-SPEC = "emkay-terminal>=0.1.0a2"
+#: what *Turn on the terminal* installs (0.1.0a3: its OVOS tools, df/free/top,
+#: nano, git and emkay skills load ask this Host)
+SPEC = "emkay-terminal>=0.1.0a3"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 
@@ -122,6 +122,27 @@ def apply_overlay():
         return None
 
 
+#: skill id -> the folder it was loaded from with emkay skills load (reload loads from there again)
+_sources = {}
+
+
+async def _load_from(skill_id, folder, requirements):
+    """Load a skill from a folder the way Emkay Code sends one (dev.load): its files, as base64."""
+    import base64
+    import os
+    from . import dev
+    files = {}
+    for root, dirs, names in os.walk(folder):
+        dirs[:] = [d for d in dirs if d not in ("__pycache__", ".git", ".emkay-git", "test", "tests")]
+        for n in names:
+            if n.endswith((".pyc", ".remote")):
+                continue
+            full = os.path.join(root, n)
+            with open(full, "rb") as f:
+                files[os.path.relpath(full, folder).replace(os.sep, "/")] = base64.b64encode(f.read()).decode()
+    return json.loads(await dev.load(skill_id, json.dumps(files), json.dumps(list(requirements))))
+
+
 def _host_class():
     from emkay_terminal.host import Host
 
@@ -165,6 +186,38 @@ def _host_class():
                 return set(boot._manager.plugin_skills.keys())
             except Exception:
                 return None
+
+        # emkay skills load/reload: Emkay Dev's way, a skill from its files (dev.py)
+        async def load_skill(self, folder):
+            from pathlib import Path
+            from . import github
+            root = Path(folder)
+            try:
+                meta = github.describe(root)
+            except Exception as e:
+                return {"ok": False, "skill_id": root.name, "problems": [str(e)]}
+            eps = meta["entry_points"].get("opm.skill") or meta["entry_points"].get("ovos.plugin.skill") or {}
+            if not eps:
+                return {"ok": False, "skill_id": meta.get("name"), "problems": ["it declares no skill entry point (opm.skill)"]}
+            skill_id, value = next(iter(eps.items()))
+            package = value.split(":")[0].split(".")[0]
+            pkg_folder = github._package_folders(root, meta).get(package)
+            if pkg_folder is None or not pkg_folder.is_dir():
+                return {"ok": False, "skill_id": skill_id, "problems": [f"no folder for the package {package}"]}
+            _sources[skill_id] = str(pkg_folder)
+            return await _load_from(skill_id, str(pkg_folder), meta.get("requires") or [])
+
+        async def reload_skill(self, skill_id):
+            # loaded from a folder before: from it again; else the installed one, from its (edited) folder
+            folder = _sources.get(skill_id) or self.skill_dirs().get(skill_id)
+            if not folder:
+                return {"ok": False, "skill_id": skill_id, "problems": ["not installed"]}
+            return await _load_from(skill_id, folder, [])
+
+        async def pip(self, sub, packages):
+            from . import worker_main
+            topic = "ovos.pip.install" if sub == "install" else "ovos.pip.uninstall"
+            return await worker_main._pip(topic, {"packages": list(packages)})
 
         def logs(self, lines=200):
             return list(_ring)[-lines:]

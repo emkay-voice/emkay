@@ -195,6 +195,8 @@ PROBES = [
         r"status: true",
         r"say-to: true",
         r"df/free: true",
+        r"cloned: true",
+        r"loaded: true",
         r"edited: true",
         r"diff: true",
         r"reset: true",

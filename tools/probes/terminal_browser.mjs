@@ -83,6 +83,12 @@ try {
   await type("df -h; free -h", 3000);
   const sys = await screen();
   log(`df/free: ${sys.includes("Emkay") && sys.includes("Python")}`);
+  // the dev loop: a skill from GitHub, loaded from its folder without installing it
+  await type("clear");
+  await type("git clone github.com/emkay-voice/ovos-skill-hello-example ~/hello", 20000);
+  log(`cloned: ${(await screen()).includes("Cloned emkay-voice/ovos-skill-hello-example")}`);
+  await type("emkay skills load ~/hello", 30000);
+  log(`loaded: ${/loaded in [\d.]+ s/.test(await screen())}`);
   // an edit to a skill that came with the site: into the overlay, in emkay diff
   await type("clear");
   await type("echo 'Probe was here' >> /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog", 4000);
