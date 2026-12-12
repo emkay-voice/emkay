@@ -568,6 +568,12 @@ const commands = {
     main.term_answer(String(aid), JSON.stringify(path));
   },
   term_close: ({ sid }) => { main.term_close(String(sid)); termKeep(); },
+  // Emkay's files for Emkay Code's editor (emkay-live:, code#27); what is written is kept a moment later
+  term_fs: ({ op, path, data }) => {
+    const out = main.term_fs(String(op), String(path), String(data ?? ""));
+    if (op === "write" || op === "mkdir" || op === "delete" || op === "rename") termKeep();
+    return out;
+  },
   /** Run a line of Python and return its value as text (for debugging). */
   python: ({ code }) => String(py.runPython(code)),
   /** The same through runPythonAsync: Python that may wait (JSPI – a model run, pyodide.ffi.run_sync; issue #20). */

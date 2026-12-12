@@ -834,6 +834,12 @@ def term_close(sid: str):
     terminal.close(sid)
 
 
+def term_fs(op: str, path: str, data: str = "") -> str:
+    """Emkay's files for Emkay Code's editor (emkay-live:, code#27). JSON."""
+    from . import terminal
+    return terminal.fs(op, path, data)
+
+
 async def house_persona(on: bool) -> str:
     """The switch "Ask the house's assistant when I don't know" (house_persona.py).
     JSON {ok, error?, detail?, lent?}."""
