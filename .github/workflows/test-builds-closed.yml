@@ -1,0 +1,24 @@
+# A pull request closed: its test build goes from app.emkay.ai (#290).
+#
+# test-builds.yml is started from main for it. Not from a pull_request_target
+# run of its own: the github-pages environment deploys only from main, and that
+# run counts as the pull request's branch, so it never started.
+name: Test builds – a pull request closed
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  actions: write   # start test-builds.yml
+
+jobs:
+  again:
+    # never a fork's (its token can't, and it has no test build)
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make the test builds again, from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run test-builds.yml --ref main -R "$GITHUB_REPOSITORY"
