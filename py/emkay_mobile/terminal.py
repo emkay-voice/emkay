@@ -432,7 +432,8 @@ def fs(op: str, path: str, data: str = "") -> str:
     """Emkay's files for Emkay Code's editor (its emkay-live: file system, code#27), the way
     the terminal sees them: /opt/emkay/skills/<skill> and the rest, and a write goes through
     the overlay like nano's, so it is kept and survives an update.
-    op: stat, list, read (data: base64), write (data: base64), mkdir, delete, rename (data: to).
+    op: stat, list, read (data: base64), write (data: base64), mkdir, delete, rename (data: to),
+    places (where the skills, settings, data and Python are).
     JSON {ok, …} – {ok: false, error: "notfound"|"dir"|<why>}."""
     import base64
     import os
@@ -442,6 +443,14 @@ def fs(op: str, path: str, data: str = "") -> str:
     if _fs is None:
         _fs = FS(_host_class()("en-us", "", {}), _overlay or Overlay())
     f = _fs
+    if op == "places":
+        # where things are, for Emkay Code's "Emkay's files" view (code#29)
+        import sysconfig
+        home = os.path.expanduser("~")
+        places = [("skills", f.SKILLS), ("settings", os.path.join(home, ".config", "mycroft")),
+                  ("data", os.path.join(home, ".local", "share", "mycroft")),
+                  ("python", sysconfig.get_paths().get("purelib", "")), ("all", "/")]
+        return json.dumps({"ok": True, "places": [[k, p] for k, p in places if p and f.exists(p)]})
     try:
         if op != "write" and op != "mkdir" and not f.exists(path):
             return json.dumps({"ok": False, "error": "notfound"})
