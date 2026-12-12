@@ -229,6 +229,7 @@ export function startDev({ call, ready, lock, onMessage, on, onHappened, ask }) 
     term_fs: async ({ op, path, data }) => {
       await ready;
       if (lock && !(await lock.allow())) throw new Error("locked");
+      if (!(await call("term_available"))) throw new Error("not turned on");   // it reads through the terminal
       return JSON.parse(await call("term_fs", { op, path, data: data ?? "" }));
     },
     // the debugger (Emkay Code, code#13)
