@@ -38,8 +38,9 @@ from . import profile
 #: emkay export into Emkay Code's workspace; 0.1.0a25-a26: the overlay; 0.1.0a28:
 #: installed programs and Textual apps, emkay#319; 0.1.0a31: /etc, /proc, mount,
 #: dmesg, journalctl; 0.1.0a32-a35: shell scripts, Tab for programs,
-#: uname -v, terminal#52; 0.1.0a37: Ctrl+C stops a busy command)
-SPEC = "emkay-terminal>=0.1.0a37"
+#: uname -v, terminal#52; 0.1.0a37: Ctrl+C stops a busy command;
+#: 0.1.0a38: pip shows its own lines, terminal#67)
+SPEC = "emkay-terminal>=0.1.0a38"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 
@@ -279,10 +280,16 @@ def _host_class():
                 return {"ok": False, "skill_id": skill_id, "problems": ["not installed"]}
             return await _load_from(skill_id, folder, [])
 
-        async def pip(self, sub, packages):
-            from . import worker_main
+        async def pip(self, sub, packages, say=None):
+            from . import pip, worker_main
             topic = "ovos.pip.install" if sub == "install" else "ovos.pip.uninstall"
-            return await worker_main._pip(topic, {"packages": list(packages)})
+            if say is not None:            # pip's own lines in the terminal (terminal#67)
+                pip.listeners.append(say)
+            try:
+                return await worker_main._pip(topic, {"packages": list(packages)})
+            finally:
+                if say in pip.listeners:
+                    pip.listeners.remove(say)
 
         def logs(self, lines=200):
             return list(_ring)[-lines:]

@@ -71,6 +71,10 @@ def _built_wheels(name: str) -> dict:
     return _store_wheels.get(canonicalize_name(name), {})
 
 
+#: who else hears pip's lines as they come: the terminal's pip (terminal#67)
+listeners = []
+
+
 class PipError(RuntimeError):
     """A run that failed; the message is what pip would have printed."""
 
@@ -90,6 +94,11 @@ def run(args: list, print_logs: bool = True) -> str:
         out.append(line)
         if print_logs:
             print(f"[emkay] (pip) {line}")
+        for hear in list(listeners):
+            try:
+                hear(line)
+            except Exception:
+                pass
 
     try:
         action, opts, targets = _parse(args)
