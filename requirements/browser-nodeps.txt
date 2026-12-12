@@ -19,3 +19,11 @@ ovos-good-manners-pipeline-plugin
 ovos-ww-plugin-wakeforge
 # ours, but it needs the two above (good manners, wakeforge)
 ovos-audio-transformer-plugin-overheard-manners>=0.1.0   # works without threads (Pyodide)
+
+# ours: "send a message to the bedroom", "say it in the kitchen", "say it on
+# all devices" - spoken messages to the house's other Emkays, sent with peers
+# (ovos.intercom, an addressed offer); it speaks messages, never runs commands.
+# Without deps: on the build machine it would bring peers' WebRTC extra
+# (aiortc, av - native; a browser has its own WebRTC). Its other dependencies,
+# ovos-workshop and peers, are in browser.txt; no [lan]: a browser can't use zeroconf
+ovos-skill-intercom>=0.4.0
