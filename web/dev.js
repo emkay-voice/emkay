@@ -219,11 +219,11 @@ export function startDev({ call, ready, lock, onMessage, on, onHappened, ask }) 
       await ready;
       if (lock && !(await lock.allow())) throw new Error("locked");
       if (!(await call("term_available"))) throw new Error("not turned on");
-      return await call("term_open", { id: String(sid), cols, rows, lang: "" });
+      return await call("term_open", { sid: String(sid), cols, rows, lang: "" });
     },
-    term_input: async ({ sid, data }) => { await call("term_input", { id: String(sid), data: String(data) }); return true; },
-    term_resize: async ({ sid, cols, rows }) => { await call("term_resize", { id: String(sid), cols, rows }); return true; },
-    term_close: async ({ sid }) => { await call("term_close", { id: String(sid) }); return true; },
+    term_input: async ({ sid, data }) => { await call("term_input", { sid: String(sid), data: String(data) }); return true; },
+    term_resize: async ({ sid, cols, rows }) => { await call("term_resize", { sid: String(sid), cols, rows }); return true; },
+    term_close: async ({ sid }) => { await call("term_close", { sid: String(sid) }); return true; },
     term_answer: async ({ aid, value }) => { await call("term_answer", { aid, value }); return true; },
     // the debugger (Emkay Code, code#13)
     debug: async ({ request }) => {

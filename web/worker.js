@@ -538,18 +538,19 @@ const commands = {
     await syncfs(false);   // the package is in ~/.local: kept for the next reload
     return out;
   },
-  term_open: async ({ id, cols, rows, lang }) => {
+  // the terminal's session is `sid`: `id` is the call's own (self.onmessage takes it for the answer)
+  term_open: async ({ sid, cols, rows, lang }) => {
     const b = await build;
     // what the browser tells about the device, for df, free and top
     const est = await navigator.storage?.estimate?.().catch(() => null);
     const device = JSON.stringify({ quota: est?.quota || 0, usage: est?.usage || 0,
       folders: typeof self.FileSystemDirectoryHandle === "function",
       deviceMemory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 1, ua: navigator.userAgent });
-    return main.term_open(String(id), cols, rows, lang || "", `Emkay ${b.version} · build ${b.build}`, device);
+    return main.term_open(String(sid), cols, rows, lang || "", `Emkay ${b.version} · build ${b.build}`, device);
   },
   // a command may wait (JSPI), and what it changed in ~/.local is kept a moment later
-  term_input: async ({ id, data }) => { await promising(main.term_input, String(id), String(data)); termKeep(); },
-  term_resize: ({ id, cols, rows }) => main.term_resize(String(id), cols, rows),
+  term_input: async ({ sid, data }) => { await promising(main.term_input, String(sid), String(data)); termKeep(); },
+  term_resize: ({ sid, cols, rows }) => main.term_resize(String(sid), cols, rows),
   term_answer: ({ aid, value }) => main.term_answer(String(aid), JSON.stringify(value ?? null)),
   // My folder: the folder the page was given, under /mnt/<its name> (Pyodide's native file system)
   term_mount: async ({ aid, handle }) => {
@@ -566,7 +567,7 @@ const commands = {
     }
     main.term_answer(String(aid), JSON.stringify(path));
   },
-  term_close: ({ id }) => { main.term_close(String(id)); termKeep(); },
+  term_close: ({ sid }) => { main.term_close(String(sid)); termKeep(); },
   /** Run a line of Python and return its value as text (for debugging). */
   python: ({ code }) => String(py.runPython(code)),
   /** The same through runPythonAsync: Python that may wait (JSPI – a model run, pyodide.ffi.run_sync; issue #20). */

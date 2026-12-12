@@ -43,8 +43,8 @@ export function createTerminal({ call, on, t, lock, can }) {
     xterm.loadAddon(fit);
     xterm.loadAddon(new WebLinksAddon((e, uri) => window.open(uri, "_blank", "noopener")));
     xterm.open(panel.querySelector(".terminal-screen"));
-    xterm.onData((data) => call("term_input", { id: String(sid), data }).catch(() => {}));
-    xterm.onResize(({ cols, rows }) => call("term_resize", { id: String(sid), cols, rows }).catch(() => {}));
+    xterm.onData((data) => call("term_input", { sid: String(sid), data }).catch(() => {}));
+    xterm.onResize(({ cols, rows }) => call("term_resize", { sid: String(sid), cols, rows }).catch(() => {}));
     new ResizeObserver(() => { if (!panel.hidden) fit.fit(); }).observe(panel);
   }
 
@@ -135,7 +135,7 @@ export function createTerminal({ call, on, t, lock, can }) {
     xterm.reset();
     sid += 1;
     try {
-      await call("term_open", { id: String(sid), cols: xterm.cols, rows: xterm.rows, lang: "" });   // "": the terminal speaks OVOS' language, as Emkay does
+      await call("term_open", { sid: String(sid), cols: xterm.cols, rows: xterm.rows, lang: "" });   // "": the terminal speaks OVOS' language, as Emkay does
     } catch (e) {
       // it couldn't start: say so, in the panel and in the log, rather than a black screen
       console.error("[emkay] terminal:", e);
@@ -150,7 +150,7 @@ export function createTerminal({ call, on, t, lock, can }) {
   function close(fromShell = false) {
     if (!panel) return;
     panel.hidden = true;
-    if (!fromShell) call("term_close", { id: String(sid) }).catch(() => {});
+    if (!fromShell) call("term_close", { sid: String(sid) }).catch(() => {});
   }
 
   /** Asked once: turn it on (installs it like a skill). */
