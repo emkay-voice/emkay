@@ -594,6 +594,7 @@ async function deviceInfo() {
     if (!/whisper-browser/.test(info.stt_module || "")) opening.ok();
     console.log("[emkay] OVOS up", info);
     setLang(info.lang);   // from here on Emkay's texts follow OVOS' language
+    if (info.conf_broken) caption(t("conf.broken", { name: info.conf_broken }), null, 15000);   // #307
     if (info.light_after_crash) caption(t(info.light_after_crash === "profile" ? "light.profile_after_crash" : "light.after_crash"), null, 9000);
     // Emkay Light (#210): the first start says so, under its text
     $("first-light").hidden = info.profile !== "light";
