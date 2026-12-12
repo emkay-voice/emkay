@@ -1741,14 +1741,36 @@ if ("serviceWorker" in navigator) {
     try {
       await ready;   // OVOS (and so the panel) is up
       req.headers = withCookies(req.headers);
+      await lock.known();              // after a reload: whether they were kept unlocked
+      req.unlocked = lock.unlocked;    // signed in by the worker while the settings are unlocked (lock.js)
+      lock.touch();
       const res = await call("panel_request", req, req.body ? [req.body] : []);
       keepCookies(res.headers);
+      panelSignedInOrOut(req, res);
       port.postMessage(res, [res.body.buffer]);
     } catch (e) {
       const body = new TextEncoder().encode(String(e));
       port.postMessage({ status: 502, headers: [["content-type", "text/plain"]], body }, [body.buffer]);
     }
   };
+}
+
+/**
+ * One unlock for both (lock.js, #302): signing in on the panel's own page,
+ * or setting the first code there, unlocks Emkay's settings too – the one
+ * who did it knows the code; signing out there locks them.
+ */
+function panelSignedInOrOut(req, res) {
+  if ((req.method || "").toUpperCase() !== "POST") return;
+  const where = (res.headers.find(([k]) => k.toLowerCase() === "location") || [])[1] || "";
+  const ok = res.status === 200 || (res.status === 303 && !where.includes("bad="));
+  if (req.path === "/api/login" && ok) lock.signedIn();
+  else if (req.path === "/api/logout" && ok) lock.lockNow();
+  else if (req.path === "/api/auth/token" && res.status === 200) {
+    let first = false;
+    try { first = !JSON.parse(new TextDecoder().decode(res.body)).had_token; } catch {}
+    lock.codeSet(first);
+  }
 }
 
 let bootInfo = null;   // what boot() returned
@@ -1860,9 +1882,15 @@ $("menu-store").onclick = (e) => { e.preventDefault(); openFromMenu("store", ope
  * Show the OpenVoiceOS settings over the face.
  * @param {string} page  a panel page to open, e.g. "setup"; "" keeps the
  *   page that was open last (the dashboard the first time)
+ * @param {boolean} allowed  the lock was asked already (lock.allow)
  */
-function openPanel(page = "") {
+function openPanel(page = "", allowed = false) {
   $("menu").hidden = true;
+  // the panel is locked as the settings are (lock.js): Emkay's own code box, not the panel's sign-in page
+  if (!housePanel && !allowed) {
+    lock.allow().then((ok) => (ok ? openPanel(page, true) : closeView("panel")));
+    return;
+  }
   if (housePanel) {
     const frame = $("panel-frame");
     if (!frame.getAttribute("src")) frame.src = housePanel;
@@ -1916,12 +1944,33 @@ function openWhere() {
   lock.refresh().then(() => { lockBars(); privacy.render(); });
 }
 
-/** Locked (lock.js): the menus say so, with a way to unlock; what is chosen still shows. */
+/**
+ * Locked (lock.js): the menus say so, with a way to unlock; what is chosen
+ * still shows. Unlocked with a code: they say that too, with a way to lock
+ * again – before handing the device to a child, or leaving it in a reception.
+ */
 function lockBars() {
-  for (const id of ["menu-lock", "where-lock"]) $(id).hidden = !lock.locked;
-  for (const id of ["sound-mic", "sound-speaker", "screen-face"]) $(id).disabled = lock.locked;
+  for (const id of ["menu-lock", "where-lock"]) {
+    $(id).hidden = !lock.locked && !lock.unlocked;
+    $(id).classList.toggle("open", lock.unlocked);
+    $(id).querySelector("span").textContent = `${lock.locked ? "🔒" : "🔓"} ${t(lock.locked ? "lock.locked" : "lock.unlocked")}`;
+    $(`${id}-open`).textContent = t(lock.locked ? "lock.unlock" : "lock.lock");
+  }
+  $("sound-mic").disabled = lock.locked;
 }
-for (const id of ["menu-lock", "where-lock"]) $(`${id}-open`).onclick = async () => { await lock.unlock(); lockBars(); privacy.render(); };
+for (const id of ["menu-lock", "where-lock"]) {
+  $(`${id}-open`).onclick = async () => {
+    if (lock.locked) await lock.unlock();
+    else {
+      lock.lockNow();
+      panelCookies.clear();                     // a sign-in made on the panel's own page ends here too
+      $("panel-frame").removeAttribute("src");  // and the panel opens anew, asking for the code
+    }
+    lockBars();
+    privacy.render();
+  };
+}
+onLangChange(lockBars);
 lock.onChange(() => { lockBars(); privacy.render(); });
 $("where-close").onclick = () => { $("where").hidden = true; };
 
@@ -1985,13 +2034,12 @@ function faceMenu() {
   const select = $("screen-face");
   select.replaceChildren(...PRESETS.map(([v, label]) => new Option(label, v, false, v === now?.preset)));
   if (!PRESETS.some(([v]) => v === now?.preset)) select.prepend(new Option("–", "", true, true));
-  select.disabled = lock.locked;
   $("screen-face-row").hidden = !now;
   screenButtons();
 }
 $("screen-face").onchange = async (e) => {
   const value = e.target.value;
-  if (value && (await lock.allow())) face.preset(value);
+  if (value) face.preset(value);
   faceMenu();
 };
 
@@ -2006,18 +2054,17 @@ function screenButtons() {
   $("screen-settings").hidden = [...$("screen-settings").querySelectorAll("button")].every((b) => b.hidden)
     && $("screen-face-row").hidden;
 }
+// the screen is never locked (lock.js): only how it looks and stays on
 $("screen-full").onclick = async () => {
-  if (!(await lock.allow())) return;
   if (document.fullscreenElement) { kiosk = false; document.exitFullscreen?.().catch(() => {}); }
   else { kiosk = true; enterKiosk(); }
   setTimeout(screenButtons, 300);
 };
 $("screen-awake").onclick = async () => {
-  if (!(await lock.allow())) return;
   if (wakeLockOn) letSleep(); else { wakeLockOn = true; keepAwake(); }
   screenButtons();
 };
-$("screen-install").onclick = async () => { if (await lock.allow()) await installApp(); screenButtons(); };
+$("screen-install").onclick = async () => { await installApp(); screenButtons(); };
 
 // ------------------------------------------------------- install as an app
 // Chrome, Edge and Android offer installing a site with a manifest

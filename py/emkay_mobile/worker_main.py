@@ -376,10 +376,16 @@ def _access_token() -> str:
     return (Configuration().get("webui") or {}).get("access_token") or ""
 
 
-def lock_state() -> bool:
-    """Emkay's own settings are locked when the control panel has an access
-    token (#151): one code for both. Going offline and online never is."""
-    return bool(_access_token())
+def lock_state() -> str:
+    """The settings in Emkay's menus are locked when the control panel has an
+    access token (#151): one code for both. Going offline and online never is.
+
+    The answer is a mark of the code, "" when there is none: "Keep settings
+    unlocked" (web/lock.js) keeps the mark on the device, never the code, so a
+    new code locks them again."""
+    import hashlib
+    token = _access_token()
+    return hashlib.sha256(f"emkay-settings:{token}".encode()).hexdigest()[:32] if token else ""
 
 
 def unlock(code: str) -> bool:
@@ -844,13 +850,23 @@ def phal_event(event, data_json):
         phal.plugin().on_page_event(event, json.loads(data_json))
 
 
-async def panel_request(method, path, query, headers_json, body):
+async def panel_request(method, path, query, headers_json, body, unlocked=False):
     """One request for the stock settings panel (see panel.py and sw.js).
+
+    `unlocked`: the settings are unlocked in Emkay (web/lock.js, #302), so
+    the request is signed in with the token here – the panel's own sign-in
+    is never needed. The panel runs in this browser, so the token only
+    guards against whoever holds the device, as Emkay's lock does.
 
     Returns a JS object {status, headers: [[k, v], ...], body: Uint8Array}.
     """
     import js
     from pyodide.ffi import to_js
+    token = _access_token()
+    if unlocked and token:
+        headers = [[k, v] for k, v in json.loads(headers_json) if k.lower() != "authorization"]
+        headers.append(["authorization", f"Bearer {token}"])
+        headers_json = json.dumps(headers)
     status, headers, data = await panel.request(method, path, query, headers_json, body)
     return to_js({"status": status, "headers": json.loads(headers), "body": to_js(data)},
                  dict_converter=js.Object.fromEntries)

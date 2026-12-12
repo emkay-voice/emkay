@@ -414,8 +414,8 @@ const commands = {
   playback_started: ({ ident, visemes }) => promising(main.playback_started, ident, JSON.stringify(visemes || [])),
   playback_ended: ({ ident }) => promising(main.playback_ended, ident),
   /** One request for the settings panel (see sw.js and panel.py). */
-  panel_request: async ({ method, path, query, headers, body }) =>
-    main.panel_request(method, path, query, JSON.stringify(headers), body ? new Uint8Array(body) : null),
+  panel_request: async ({ method, path, query, headers, body, unlocked }) =>
+    main.panel_request(method, path, query, JSON.stringify(headers), body ? new Uint8Array(body) : null, !!unlocked),
   /** Something the page saw for the PHAL plugin (device.js, ovos-phal-plugin-browser). */
   phal_event: ({ event, data }) => promising(main.phal_event, event, JSON.stringify(data ?? {})),
   /** The page's WebRTC for ovos-PHAL-plugin-peers (web/peers.js, py/emkay_mobile/peers_link.py). */

@@ -185,6 +185,26 @@ PROBES = [
         r'kept: .*"colours":"mint"',
         r"early bus errors: 0",   # nothing lost before OVOS is up (#293)
     ]),
+    # the settings' code (#151, #302): none on a new Emkay; the first one
+    # set on the panel's page unlocks and says what it does; one unlock opens
+    # Emkay's menus and the panel, "Lock" locks both, the screen never is;
+    # "Keep settings unlocked" lasts a reload; signing out there locks
+    ("lock_browser.mjs", {}, [], [
+        r"no code: hidden",
+        r"set code: 200",
+        r"note: The code now locks the settings too\.",
+        r"after setting: 🔓 Settings are unlocked · Lock",
+        r"panel while unlocked: 200",
+        r"after lock: 🔒 Settings are locked · Unlock",
+        r"panel while locked: 401",
+        r"face locked: false",
+        r"asked: Settings are locked",
+        r"wrong: That isn't the code\.",
+        r"panel page: /panel/(?!login)",
+        r"after reload: 🔓 Settings are unlocked · Lock",
+        r"panel after reload: 200",
+        r"after logout: 🔒 Settings are locked · Unlock",
+    ]),
     # music (#16, #85): ovos-media plays a short tone through
     # ovos-audio-plugin-browser in the page's <audio>, ducks it while OVOS
     # speaks, and hears the end of the track (no radio station needed)
