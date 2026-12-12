@@ -33,8 +33,9 @@ from . import profile
 
 #: what *Turn on the terminal* installs (0.1.0a13: also clip, open, issue/discuss,
 #: python, download/upload, mount and autostart, which this Host answers; 0.1.0a21:
-#: emkay export into Emkay Code's workspace; 0.1.0a25: a quick overlay)
-SPEC = "emkay-terminal>=0.1.0a25"
+#: emkay export into Emkay Code's workspace; 0.1.0a25-a26: the overlay; 0.1.0a28:
+#: installed programs and Textual apps, emkay#319)
+SPEC = "emkay-terminal>=0.1.0a28"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 
@@ -48,6 +49,62 @@ _can_folder = False   # the browser can give a folder (showDirectoryPicker): set
 
 _ring = collections.deque(maxlen=3000)
 _followers = []
+
+
+#: where a program run in the terminal finds Emkay's logs (ovos-tui, emkay#319): one
+#: file per service as on a real OVOS, written only once such a program has run, in
+#: memory (/tmp – not ~/.local, which is kept in IndexedDB), and OVOS' own
+#: get_log_paths() says so
+LOG_DIR = "/tmp/mycroft"
+#: a file is cut to its newest half past this size
+LOG_CAP = 512 * 1024
+_SERVICES = (("bus", ("bus",)), ("audio", ("audio", "tts", "speech")),
+             ("voice", ("listener", "stt", "voice", "wake", "hotword", "vad")),
+             ("gui", ("gui",)), ("phal", ("phal",)))
+_log_files_on = False
+
+
+def _service(line):
+    parts = line.split(" - ", 3)
+    name = (parts[1] if len(parts) > 1 else "").lower()
+    for service, words in _SERVICES:
+        if any(w in name for w in words):
+            return service
+    return "skills"
+
+
+def _write_log(line):
+    import os
+    path = os.path.join(LOG_DIR, _service(line) + ".log")
+    try:
+        with io.open(path, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+        if os.path.getsize(path) > LOG_CAP:
+            with io.open(path, encoding="utf-8", errors="replace") as f:
+                kept = f.readlines()
+            with io.open(path, "w", encoding="utf-8") as f:
+                f.writelines(kept[len(kept) // 2:])
+    except OSError:
+        pass
+
+
+def log_files():
+    """The log ring as log files in LOG_DIR from here on, as a real OVOS has them."""
+    global _log_files_on
+    if _log_files_on:
+        return LOG_DIR
+    import os
+    os.makedirs(LOG_DIR, exist_ok=True)
+    for line in list(_ring):
+        _write_log(line)
+    _followers.append(_write_log)
+    try:
+        import ovos_utils.log as ovos_log
+        ovos_log.get_log_paths = lambda config=None: {LOG_DIR}
+    except Exception:
+        pass
+    _log_files_on = True
+    return LOG_DIR
 
 
 class _RingHandler(logging.Handler):
@@ -225,6 +282,31 @@ def _host_class():
 
         def logs(self, lines=200):
             return list(_ring)[-lines:]
+
+        # an installed program (terminal#49) runs in this Python: no programs to start
+        # here. It finds the logs where a real OVOS keeps them (emkay#319)
+        def run_program(self, ctx, name, ep, args):
+            log_files()
+            return None
+
+        # its MessageBusClient(): the bus in this worker, and what it sends is handed
+        # over to the event loop, as bus() does – sent from a key in a Textual app, an
+        # answer handled right there would hold the app until the next key
+        def bus_client(self):
+            try:
+                from . import boot
+                from .browser import hand_over
+                raw = boot.bus()
+            except Exception:
+                return None
+
+            class Client:
+                def __getattr__(self, name):
+                    return getattr(raw, name)
+
+                def emit(self, message):
+                    hand_over(lambda: raw.emit(message))
+            return Client()
 
         def follow_logs(self, fn):
             _followers.append(fn)

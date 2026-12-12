@@ -128,6 +128,20 @@ try {
   await type("clear");
   await type('python -c "print(6*7, len(skills) > 5)"', 4000);
   log(`python: ${/42 True/.test(await screen())}`);
+  // an installed program, a Textual app, in the terminal (emkay#319): ovos-tui-client
+  await type("clear");
+  await type("pip install ovos-tui-client", 500);
+  await check("tui installed", await shows(/Done\.|didn't install/, 180) && (await screen()).includes("Done."));
+  await type("clear");
+  await type("ovos-tui", 500);
+  await check("tui ready", await shows("OK ready.", 90));
+  await check("tui logs", (await screen()).includes("Logs found and loaded: skills"));
+  await js(`window.emkay.call("term_input", { sid: "1", data: "what time is it" }).then(() => true)`);
+  await sleep(800);
+  await js(`window.emkay.call("term_input", { sid: "1", data: "\\r" }).then(() => true)`);
+  await check("tui answered", await shows("OVOS: ", 60));
+  await js(`window.emkay.call("term_input", { sid: "1", data: "\\x11" }).then(() => true)`);   // Ctrl+Q
+  await check("tui quit", await shows(/emkay@app:~\$ *$/, 20));
   await type("exit");
   log(`closed: ${await js(`document.getElementById("terminal").hidden`)}`);
 } catch (e) {
