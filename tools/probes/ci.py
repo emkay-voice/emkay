@@ -201,6 +201,12 @@ PROBES = [
         r"diff: true",
         r"reset: true",
         r"python: true",
+        # an installed Textual app in the terminal, with Emkay's bus and logs (emkay#319)
+        r"tui installed: true",
+        r"tui ready: true",
+        r"tui logs: true",
+        r"tui answered: true",
+        r"tui quit: true",
         r"closed: true",
     ]),
     # the settings' code (#151, #302): none on a new Emkay; the first one
