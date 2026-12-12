@@ -98,6 +98,10 @@ try {
   log(`diff: ${(await screen()).includes("+Probe was here")}`);
   await type("emkay reset ovos-skill-hygge.emkay-voice");
   log(`reset: ${/1 change/.test(await screen())}`);
+  // Python in Emkay's own process, with the skills there
+  await type("clear");
+  await type('python -c "print(6*7, len(skills) > 5)"', 4000);
+  log(`python: ${/42 True/.test(await screen())}`);
   await type("exit");
   log(`closed: ${await js(`document.getElementById("terminal").hidden`)}`);
 } catch (e) {

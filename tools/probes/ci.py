@@ -200,6 +200,7 @@ PROBES = [
         r"edited: true",
         r"diff: true",
         r"reset: true",
+        r"python: true",
         r"closed: true",
     ]),
     # the settings' code (#151, #302): none on a new Emkay; the first one

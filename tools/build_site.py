@@ -353,7 +353,7 @@ def add_piper(out: Path):
 
 
 def add_xterm(out: Path):
-    """xterm.js and its fit addon (pinned in package.json) into xterm/, for
+    """xterm.js and its fit and web-links addons (pinned in package.json) into xterm/, for
     Emkay Terminal's panel (web/terminal.js, #305). Loaded only when the
     terminal is opened."""
     src = REPO / "node_modules/@xterm"
@@ -366,6 +366,7 @@ def add_xterm(out: Path):
     shutil.copy(src / "xterm/css/xterm.css", dest / "xterm.css")
     shutil.copy(src / "xterm/LICENSE", dest / "LICENSE")
     shutil.copy(src / "addon-fit/lib/addon-fit.mjs", dest / "addon-fit.mjs")
+    shutil.copy(src / "addon-web-links/lib/addon-web-links.mjs", dest / "addon-web-links.mjs")
 
 
 def add_hivemind(out: Path):

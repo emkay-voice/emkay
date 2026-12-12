@@ -197,9 +197,13 @@ function syncfs(populate) {
 
 /** Emkay Terminal: what its commands changed in ~/.local is kept, once typing pauses (#305). */
 let termTimer = null;
+const termMounts = [];   // My folder (mount): what is changed there is written to the real folder too
 function termKeep() {
   clearTimeout(termTimer);
-  termTimer = setTimeout(() => syncfs(false).catch(() => {}), 2000);
+  termTimer = setTimeout(() => {
+    syncfs(false).catch(() => {});
+    for (const m of termMounts) m.syncfs().catch?.(() => {});
+  }, 2000);
 }
 
 /**
@@ -539,12 +543,29 @@ const commands = {
     // what the browser tells about the device, for df, free and top
     const est = await navigator.storage?.estimate?.().catch(() => null);
     const device = JSON.stringify({ quota: est?.quota || 0, usage: est?.usage || 0,
+      folders: typeof self.FileSystemDirectoryHandle === "function",
       deviceMemory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 1, ua: navigator.userAgent });
     return main.term_open(String(id), cols, rows, lang || "", `Emkay ${b.version} · build ${b.build}`, device);
   },
   // a command may wait (JSPI), and what it changed in ~/.local is kept a moment later
   term_input: async ({ id, data }) => { await promising(main.term_input, String(id), String(data)); termKeep(); },
   term_resize: ({ id, cols, rows }) => main.term_resize(String(id), cols, rows),
+  term_answer: ({ aid, value }) => main.term_answer(String(aid), JSON.stringify(value ?? null)),
+  // My folder: the folder the page was given, under /mnt/<its name> (Pyodide's native file system)
+  term_mount: async ({ aid, handle }) => {
+    let path = null;
+    if (handle) {
+      path = `/mnt/${handle.name.replace(/[^\w .-]/g, "_")}`;
+      try {
+        py.FS.mkdirTree(path);
+        termMounts.push(await py.mountNativeFS(path, handle));
+      } catch (e) {
+        console.error("[emkay] mount:", e);
+        path = null;
+      }
+    }
+    main.term_answer(String(aid), JSON.stringify(path));
+  },
   term_close: ({ id }) => { main.term_close(String(id)); termKeep(); },
   /** Run a line of Python and return its value as text (for debugging). */
   python: ({ code }) => String(py.runPython(code)),

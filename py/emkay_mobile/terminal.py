@@ -30,15 +30,17 @@ import time
 
 from . import profile
 
-#: what *Turn on the terminal* installs (0.1.0a3: its OVOS tools, df/free/top,
-#: nano, git and emkay skills load ask this Host)
-SPEC = "emkay-terminal>=0.1.0a3"
+#: what *Turn on the terminal* installs (0.1.0a13: also clip, open, issue/discuss,
+#: python, download/upload, mount and autostart, which this Host answers)
+SPEC = "emkay-terminal>=0.1.0a13"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 
 _sessions = {}
 _overlay = None
 _post = None   # worker_main._post, given by open()
+_asks = {}     # what the page was asked (paste, upload) -> the future its answer resolves
+_can_folder = False   # the browser can give a folder (showDirectoryPicker): set by open()
 
 # -- the logs: a ring of the last lines, from the start ---------------------------------
 
@@ -275,6 +277,38 @@ def _host_class():
             return [{"name": name, "active": True, "since": STARTED, "what": what}
                     for name in ("ovos", "ovos-audio", "ovos-listener", "ovos-phal", "ovos-gui")]
 
+        # -- what only the page can do: the clipboard, a new tab, a download, choosing files --
+
+        def clipboard_write(self, text):
+            _post("term", json.dumps({"clip": text}))
+            return True
+
+        def clipboard_read(self):
+            return _ask("paste")
+
+        def open_url(self, url):
+            _post("term", json.dumps({"open": url}))
+            return True
+
+        def download(self, name, data):
+            _post("term", json.dumps({"download": name}), bytes(data))
+            return True
+
+        async def upload(self):
+            import base64
+            files = await _ask("upload") or []
+            return [(f["name"], base64.b64decode(f["data"])) for f in files]
+
+        # mount: My folder – Chrome/Edge's folder access, mounted under /mnt by the worker (worker.js)
+        def mount_folder(self):
+            if not _can_folder:
+                return None
+            return _ask("folder")
+
+        # autostart on/off: Emkay runs the script itself, once its skills are loaded (after_start)
+        def autostart(self, on):
+            return None
+
         def restart(self):
             # the page saves what is kept and starts again (web/terminal.js)
             _post("term", json.dumps({"reload": True}))
@@ -304,6 +338,45 @@ def _host_class():
     return EmkayHost
 
 
+def _ask(kind):
+    """Ask the page (web/terminal.js) – it answers with answer(); a future of its answer."""
+    loop = asyncio.get_event_loop()
+    fut = loop.create_future()
+    aid = str(len(_asks) + 1) + "-" + str(int(time.time() * 1000))
+    _asks[aid] = fut
+    _post("term", json.dumps({"ask": kind, "aid": aid}))
+    return fut
+
+
+def answer(aid: str, value: str):
+    """The page's answer to _ask (JSON)."""
+    fut = _asks.pop(aid, None)
+    if fut is not None and not fut.done():
+        fut.set_result(json.loads(value) if value else None)
+
+
+def after_start(post, lang: str, version: str = ""):
+    """Once the skills are loaded: ~/.emkay/autostart.sh, if the terminal is installed
+    and autostart is on (`autostart on`). What it writes goes to the log (ologs)."""
+    global _post
+    if not available():
+        return
+    try:
+        from emkay_terminal import autostart as auto
+        if not auto.is_on():
+            return
+    except Exception:
+        return
+    _post = _post or post
+
+    def run():
+        try:
+            auto.run(_host_class()(lang, version, {}))
+        except Exception as e:   # autostart must never stop Emkay
+            print(f"[emkay] autostart: {e!r}", file=sys.stderr)
+    asyncio.get_event_loop().call_later(3, run)
+
+
 def open(sid: str, cols: int, rows: int, lang: str, version: str, post, device: str = "") -> bool:
     """A new terminal for the panel `sid`: the welcome and the first prompt."""
     global _post
@@ -319,6 +392,8 @@ def open(sid: str, cols: int, rows: int, lang: str, version: str, post, device: 
         info = json.loads(device) if device else {}
     except ValueError:
         info = {}
+    global _can_folder
+    _can_folder = bool(info.get("folders"))
     host = _host_class()(lang, version, info)
     session = Session(write, host=host, lang=lang, cols=int(cols), rows=int(rows),
                       overlay=_overlay or Overlay())

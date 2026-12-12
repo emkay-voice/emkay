@@ -108,6 +108,10 @@ def start(js_post, user_config=None) -> str:
     # the phone's cache, so the first question does not wait for it; for
     # server plugins this does nothing
     speech.prewarm()
+    # Emkay Terminal: ~/.emkay/autostart.sh, if it is turned on (autostart on, terminal.py)
+    from . import terminal
+    from ovos_config import Configuration
+    terminal.after_start(_post, Configuration().get("lang", "en-us"))
     info["speech_blocked"] = speech.blocked_parts()   # no JSPI: app.js says so at once
     bus.on("message", _watch)
     # how each sentence was understood, for the x-ray (xray.py, web/xray.js)
@@ -812,6 +816,12 @@ def term_open(sid: str, cols: int, rows: int, lang: str = "", version: str = "",
 def term_input(sid: str, data: str):
     from . import terminal
     terminal.input(sid, data)
+
+
+def term_answer(aid: str, value: str):
+    """The page's answer to something the terminal asked it (paste, upload)."""
+    from . import terminal
+    terminal.answer(aid, value)
 
 
 def term_resize(sid: str, cols: int, rows: int):

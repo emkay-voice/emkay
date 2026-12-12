@@ -32,7 +32,8 @@ export function createTerminal({ call, on, t, lock, can }) {
     css.rel = "stylesheet";
     css.href = "xterm/xterm.css";
     document.head.append(css);
-    const [{ Terminal }, { FitAddon }] = await Promise.all([import("./xterm/xterm.mjs"), import("./xterm/addon-fit.mjs")]);
+    const [{ Terminal }, { FitAddon }, { WebLinksAddon }] = await Promise.all([import("./xterm/xterm.mjs"),
+      import("./xterm/addon-fit.mjs"), import("./xterm/addon-web-links.mjs")]);
     xterm = new Terminal({
       cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: false,
       fontFamily: "ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace",
@@ -40,6 +41,7 @@ export function createTerminal({ call, on, t, lock, can }) {
     });
     fit = new FitAddon();
     xterm.loadAddon(fit);
+    xterm.loadAddon(new WebLinksAddon((e, uri) => window.open(uri, "_blank", "noopener")));
     xterm.open(panel.querySelector(".terminal-screen"));
     xterm.onData((data) => call("term_input", { id: String(sid), data }).catch(() => {}));
     xterm.onResize(({ cols, rows }) => call("term_resize", { id: String(sid), cols, rows }).catch(() => {}));
@@ -56,14 +58,70 @@ export function createTerminal({ call, on, t, lock, can }) {
     panel.querySelector(".terminal-close").onclick = () => close();
     document.body.append(panel);
     on("term", (d) => {
-      const m = JSON.parse(d.payload);
+      const m = typeof d.payload === "string" ? JSON.parse(d.payload) : d.payload;
       // reboot: what is kept is saved, and Emkay starts again
       if (m.reload) return call("sync").catch(() => {}).then(() => location.reload());
       received += 1;
+      if (m.clip !== undefined) return copy(m.clip);
+      if (m.open) return openTab(m.open);
+      if (m.download) return save(m.download, d.data);
+      if (m.ask) return ask(m.ask, m.aid);
       if (m.id !== String(sid) || !xterm) return;
       if (m.closed) return close(true);
       xterm.write(m.data);
     });
+  }
+
+  // -- what only the page can do, asked by the terminal (clip, open, download, paste, upload) --
+
+  const say = (text) => xterm?.write(`\x1b[33m${text}\x1b[0m\r\n`);
+
+  function copy(text) {
+    navigator.clipboard?.writeText(text).catch((e) => say(t("terminal.no_clipboard", { error: String(e?.message || e) })));
+  }
+
+  // a new tab; where the browser stops it, the address is shown to click (the web links addon)
+  function openTab(url) {
+    const w = window.open(url, "_blank", "noopener");
+    if (!w) xterm?.write(`${url}\r\n`);
+  }
+
+  function save(name, data) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data]));
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  async function ask(kind, aid) {
+    const answer = (value) => call("term_answer", { aid, value }).catch(() => {});
+    if (kind === "paste") {
+      return navigator.clipboard?.readText ? navigator.clipboard.readText().then(answer, () => answer(null)) : answer(null);
+    }
+    if (kind === "folder") {
+      // the worker mounts it and answers itself (term_mount)
+      const handle = await window.showDirectoryPicker?.({ id: "emkay-terminal", mode: "readwrite" }).catch(() => null);
+      return call("term_mount", { aid, handle: handle || null }).catch(() => answer(null));
+    }
+    if (kind === "upload") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.multiple = true;
+      input.onchange = async () => {
+        const files = await Promise.all([...input.files].map(async (f) => {
+          const bytes = new Uint8Array(await f.arrayBuffer());
+          let bin = "";
+          for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          return { name: f.name, data: btoa(bin) };
+        }));
+        answer(files);
+      };
+      input.oncancel = () => answer([]);
+      input.click();
+    }
   }
 
   /** Open the panel with a new terminal (the welcome and a prompt). */
