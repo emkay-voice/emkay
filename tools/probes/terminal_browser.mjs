@@ -139,10 +139,6 @@ try {
   await js(`window.emkay.call("term_input", { sid: "1", data: "what time is it" }).then(() => true)`);
   await sleep(800);
   await js(`window.emkay.call("term_input", { sid: "1", data: "\\r" }).then(() => true)`);
-  await sleep(1500);
-  if (!(await screen()).includes("You: what time is it")) {   // the first Enter can take a suggestion
-    await js(`window.emkay.call("term_input", { sid: "1", data: "\\r" }).then(() => true)`);
-  }
   await check("tui answered", await shows("OVOS: ", 60));
   await js(`window.emkay.call("term_input", { sid: "1", data: "\\x11" }).then(() => true)`);   // Ctrl+Q
   await check("tui quit", await shows(/emkay@app:~\$ *$/, 20));

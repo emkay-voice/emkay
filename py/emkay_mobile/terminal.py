@@ -289,6 +289,25 @@ def _host_class():
             log_files()
             return None
 
+        # its MessageBusClient(): the bus in this worker, and what it sends is handed
+        # over to the event loop, as bus() does – sent from a key in a Textual app, an
+        # answer handled right there would hold the app until the next key
+        def bus_client(self):
+            try:
+                from . import boot
+                from .browser import hand_over
+                raw = boot.bus()
+            except Exception:
+                return None
+
+            class Client:
+                def __getattr__(self, name):
+                    return getattr(raw, name)
+
+                def emit(self, message):
+                    hand_over(lambda: raw.emit(message))
+            return Client()
+
         def follow_logs(self, fn):
             _followers.append(fn)
             return lambda: fn in _followers and _followers.remove(fn)
