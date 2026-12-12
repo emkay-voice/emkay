@@ -98,7 +98,7 @@ const allowed = (origin) => origin === location.origin || ALLOWED.some((re) => r
  * @param {(fn: (q: object) => void) => void} emkay.onHappened  a question is done (app.js afterQuestion)
  * @param {(text: string) => Promise<void>} emkay.ask  a typed question, as from Emkay's own keyboard (so `happened` follows)
  */
-export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
+export function startDev({ call, ready, lock, onMessage, on, onHappened, ask }) {
   // Emkay's build (build.json, tools/build_site.py), for the extension to show
   let version = "";
   fetch("build.json", { cache: "no-cache" }).then((r) => r.json())
@@ -123,6 +123,17 @@ export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
   on("devlog", (d) => send({ op: "log", record: JSON.parse(d.payload) }));
   on("activity", (d) => { try { send({ op: "activity", event: JSON.parse(d.payload) }); } catch {} });
   onHappened((q) => send({ op: "happened", ...q }));
+  // Emkay Terminal in Emkay Code (code#25): what its sessions write, and what they ask for
+  on("term", (d) => {
+    let data64;
+    if (d.data) {   // a download's bytes: as base64, since the editor's webview passes JSON
+      const bytes = new Uint8Array(d.data);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      data64 = btoa(bin);
+    }
+    send({ op: "term", payload: typeof d.payload === "string" ? d.payload : JSON.stringify(d.payload), data64 });
+  });
   // the debugger: the editor learns where the skill stopped; the badge says it,
   // so a paused Emkay doesn't look frozen
   let badgeBefore = "";
@@ -195,6 +206,25 @@ export function startDev({ call, ready, onMessage, on, onHappened, ask }) {
     translate: async ({ lang, files }) => { await ready; return JSON.parse(await call("dev_translate", { lang, files })); },
     // a line of Python in this Emkay's OVOS, for looking around while debugging
     python: async ({ code }) => { await ready; return await call("python_async", { code }); },
+    // Emkay Terminal as a VS Code terminal (code#25): the same Session as the
+    // panel's, behind the same settings lock; ids from the editor ("code-…")
+    // keep its sessions apart from the panel's
+    term_available: async () => { await ready; return !!(await call("term_available")); },
+    term_turn_on: async () => {
+      await ready;
+      if (lock && !(await lock.allow())) return { ok: false, error: "locked" };
+      return await call("term_turn_on");
+    },
+    term_open: async ({ sid, cols, rows }) => {
+      await ready;
+      if (lock && !(await lock.allow())) throw new Error("locked");
+      if (!(await call("term_available"))) throw new Error("not turned on");
+      return await call("term_open", { sid: String(sid), cols, rows, lang: "" });
+    },
+    term_input: async ({ sid, data }) => { await call("term_input", { sid: String(sid), data: String(data) }); return true; },
+    term_resize: async ({ sid, cols, rows }) => { await call("term_resize", { sid: String(sid), cols, rows }); return true; },
+    term_close: async ({ sid }) => { await call("term_close", { sid: String(sid) }); return true; },
+    term_answer: async ({ aid, value }) => { await call("term_answer", { aid, value }); return true; },
     // the debugger (Emkay Code, code#13)
     debug: async ({ request }) => {
       await ready;

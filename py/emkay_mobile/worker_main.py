@@ -108,6 +108,10 @@ def start(js_post, user_config=None) -> str:
     # the phone's cache, so the first question does not wait for it; for
     # server plugins this does nothing
     speech.prewarm()
+    # Emkay Terminal: ~/.emkay/autostart.sh, if it is turned on (autostart on, terminal.py)
+    from . import terminal
+    from ovos_config import Configuration
+    terminal.after_start(_post, Configuration().get("lang", "en-us"))
     info["speech_blocked"] = speech.blocked_parts()   # no JSPI: app.js says so at once
     bus.on("message", _watch)
     # how each sentence was understood, for the x-ray (xray.py, web/xray.js)
@@ -785,6 +789,49 @@ async def gh_remove(name: str) -> str:
     if name not in {d["name"] for d in github.installed()}:
         return json.dumps({"ok": False, "error": "not installed from GitHub", "detail": name})
     return json.dumps(await _pip("ovos.pip.uninstall", {"packages": [name]}))
+
+
+def term_available() -> bool:
+    """Is Emkay Terminal installed? (terminal.py, #305)"""
+    from . import terminal
+    return terminal.available()
+
+
+async def term_turn_on() -> str:
+    """*Turn on the terminal*: install it like a skill. JSON {ok, error, detail}."""
+    from . import terminal
+    return json.dumps(await terminal.turn_on(_pip))
+
+
+def term_open(sid: str, cols: int, rows: int, lang: str = "", version: str = "", device: str = "") -> bool:
+    """A terminal for the page's panel (web/terminal.js); it writes "term" messages.
+    `device`: what the browser tells about the device (JSON: storage, memory, cores), for df/free/top."""
+    import importlib
+    importlib.invalidate_caches()   # installed by *Turn on the terminal* a moment ago
+    from ovos_config import Configuration
+    from . import terminal
+    return terminal.open(sid, cols, rows, lang or Configuration().get("lang", "en-us"), version, _post, device)
+
+
+def term_input(sid: str, data: str):
+    from . import terminal
+    terminal.input(sid, data)
+
+
+def term_answer(aid: str, value: str):
+    """The page's answer to something the terminal asked it (paste, upload)."""
+    from . import terminal
+    terminal.answer(aid, value)
+
+
+def term_resize(sid: str, cols: int, rows: int):
+    from . import terminal
+    terminal.resize(sid, cols, rows)
+
+
+def term_close(sid: str):
+    from . import terminal
+    terminal.close(sid)
 
 
 async def house_persona(on: bool) -> str:

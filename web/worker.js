@@ -195,6 +195,17 @@ function syncfs(populate) {
   return new Promise((ok, fail) => py.FS.syncfs(populate, (e) => (e ? fail(e) : ok())));
 }
 
+/** Emkay Terminal: what its commands changed in ~/.local is kept, once typing pauses (#305). */
+let termTimer = null;
+const termMounts = [];   // My folder (mount): what is changed there is written to the real folder too
+function termKeep() {
+  clearTimeout(termTimer);
+  termTimer = setTimeout(() => {
+    syncfs(false).catch(() => {});
+    for (const m of termMounts) m.syncfs().catch?.(() => {});
+  }, 2000);
+}
+
 /**
  * The languages OVOS will boot in, of those the site has pre-trained
  * intents for: its `lang` and `secondary_langs` as ovos-config merges them
@@ -519,6 +530,44 @@ const commands = {
     await syncfs(false);
     return out;
   },
+  // Emkay Terminal (web/terminal.js, py/emkay_mobile/terminal.py, #305):
+  // installed when turned on; what it writes comes back as "term" messages
+  term_available: () => !!main?.term_available(),
+  term_turn_on: async () => {
+    const out = JSON.parse(await main.term_turn_on());
+    await syncfs(false);   // the package is in ~/.local: kept for the next reload
+    return out;
+  },
+  // the terminal's session is `sid`: `id` is the call's own (self.onmessage takes it for the answer)
+  term_open: async ({ sid, cols, rows, lang }) => {
+    const b = await build;
+    // what the browser tells about the device, for df, free and top
+    const est = await navigator.storage?.estimate?.().catch(() => null);
+    const device = JSON.stringify({ quota: est?.quota || 0, usage: est?.usage || 0,
+      folders: typeof self.FileSystemDirectoryHandle === "function",
+      deviceMemory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 1, ua: navigator.userAgent });
+    return main.term_open(String(sid), cols, rows, lang || "", `Emkay ${b.version} · build ${b.build}`, device);
+  },
+  // a command may wait (JSPI), and what it changed in ~/.local is kept a moment later
+  term_input: async ({ sid, data }) => { await promising(main.term_input, String(sid), String(data)); termKeep(); },
+  term_resize: ({ sid, cols, rows }) => main.term_resize(String(sid), cols, rows),
+  term_answer: ({ aid, value }) => main.term_answer(String(aid), JSON.stringify(value ?? null)),
+  // My folder: the folder the page was given, under /mnt/<its name> (Pyodide's native file system)
+  term_mount: async ({ aid, handle }) => {
+    let path = null;
+    if (handle) {
+      path = `/mnt/${handle.name.replace(/[^\w .-]/g, "_")}`;
+      try {
+        py.FS.mkdirTree(path);
+        termMounts.push(await py.mountNativeFS(path, handle));
+      } catch (e) {
+        console.error("[emkay] mount:", e);
+        path = null;
+      }
+    }
+    main.term_answer(String(aid), JSON.stringify(path));
+  },
+  term_close: ({ sid }) => { main.term_close(String(sid)); termKeep(); },
   /** Run a line of Python and return its value as text (for debugging). */
   python: ({ code }) => String(py.runPython(code)),
   /** The same through runPythonAsync: Python that may wait (JSPI – a model run, pyodide.ffi.run_sync; issue #20). */

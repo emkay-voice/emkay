@@ -15,6 +15,7 @@
     hivemind-js/                         Jarbas' HiveMind-js and the @noble files it
                                          needs, for the Noise handshake of
                                          hivemind-core 5 (web/brains/hivemind.js)
+    xterm/                               xterm.js for Emkay Terminal's panel (web/terminal.js)
 
 Usage:
   python3 tools/build_site.py WHEELHOUSE PLAN.json [INTENT_CACHE_DIR ...]
@@ -351,6 +352,23 @@ def add_piper(out: Path):
         shutil.copy(src / name, out / "piper" / name)
 
 
+def add_xterm(out: Path):
+    """xterm.js and its fit and web-links addons (pinned in package.json) into xterm/, for
+    Emkay Terminal's panel (web/terminal.js, #305). Loaded only when the
+    terminal is opened."""
+    src = REPO / "node_modules/@xterm"
+    if not (src / "xterm").exists():
+        print("no @xterm/xterm (npm install): no Emkay Terminal panel", file=sys.stderr)
+        return
+    dest = out / "xterm"
+    dest.mkdir()
+    shutil.copy(src / "xterm/lib/xterm.mjs", dest / "xterm.mjs")
+    shutil.copy(src / "xterm/css/xterm.css", dest / "xterm.css")
+    shutil.copy(src / "xterm/LICENSE", dest / "LICENSE")
+    shutil.copy(src / "addon-fit/lib/addon-fit.mjs", dest / "addon-fit.mjs")
+    shutil.copy(src / "addon-web-links/lib/addon-web-links.mjs", dest / "addon-web-links.mjs")
+
+
 def add_hivemind(out: Path):
     """HiveMind-js (JarbasHiveMind/HiveMind-js, pinned in package.json) into
     hivemind-js/, with the @noble files ChaCha20-Poly1305 and argon2id need:
@@ -462,6 +480,7 @@ def main():
     add_vision(OUT)
     add_piper(OUT)
     add_hivemind(OUT)
+    add_xterm(OUT)
     add_whisper(OUT)
     precise = precise_models(OUT)
 

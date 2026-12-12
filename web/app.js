@@ -23,6 +23,7 @@ import { createXray } from "./xray.js";
 import { createSound, micAudio } from "./sound.js";
 import { createAttention } from "./attention.js";
 import { createLock } from "./lock.js";
+import { createTerminal } from "./terminal.js";
 import { chooseSpeech } from "./speech-choice.js";
 import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
@@ -197,7 +198,7 @@ const ready = new Promise((r) => (ovosReady = r));
 let emitHappened = null;   // a question is done: to the page driving a dev Emkay (afterQuestion)
 if (devMode) {
   import("./dev.js").then(({ startDev }) => startDev({
-    call, ready, onHappened: (fn) => { emitHappened = fn; }, ask: (text) => askTyped(text),
+    call, ready, lock, onHappened: (fn) => { emitHappened = fn; }, ask: (text) => askTyped(text),
     onMessage: (fn) => brain.onMessage(fn), on: (k, fn) => brain.on(k, fn),
   }));
 }
@@ -2486,6 +2487,12 @@ $("menu-github").onclick = () => {
 };
 $("github-close").onclick = () => { ghOffered = null; closeView("github"); };
 
+// Emkay Terminal (terminal.js, #305): a shell into the Emkay that's running,
+// for developers too, so under About; behind the settings lock, turned on once
+const terminal = createTerminal({ call, on: (k, fn) => brain.on(k, fn), t, lock, can: !!brain.can.install });
+$("menu-about").addEventListener("click", () => terminal.refresh($("menu-terminal")));
+$("menu-terminal").onclick = () => terminal.start(() => { $("about").hidden = true; });
+
 // --------------------------------------------------------- what happened
 // What Emkay heard, who answered, what it said and sent, live (activity.js,
 // #50); it follows the bus from the start, so the last questions are there.
@@ -2515,5 +2522,5 @@ $("activity-xray").onclick = () => {
   xray.show();
 };
 
-window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, sound, releaseMic,
+window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
   stt: () => sttModule };
