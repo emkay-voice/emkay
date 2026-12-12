@@ -60,7 +60,7 @@ try {
   await js(`document.getElementById("menu-button").click(); true`);
   await sleep(800);
   await js(`document.getElementById("menu-about").click(); true`);
-  await sleep(1500);
+  await until(`!document.getElementById("menu-terminal").hidden`, 30, "the offer in About").catch(() => {});
   log(`offered: ${await js(`!document.getElementById("menu-terminal").hidden`)}`);
   await js(`document.getElementById("menu-terminal").click(); true`);
   await until(`!!document.querySelector(".menu .card-title img[src='menu/terminal.svg']")`, 20, "the offer");
@@ -103,6 +103,10 @@ try {
 } catch (e) {
   log(`FAILED: ${e.message}`);
   log(`screen: ${await screen().catch(() => "")}`);
+  // why: is the terminal installed, and does it start in the worker?
+  log(`worker: ${await js(`window.emkay.call("python", { code: ${JSON.stringify(
+    "import importlib, traceback\ntry:\n    importlib.invalidate_caches()\n    import emkay_terminal\n    r = 'emkay_terminal ' + emkay_terminal.__version__\nexcept Exception:\n    r = traceback.format_exc()[-600:]\nr")} }).catch((e) => String(e))`).catch((e) => String(e))}`);
+  log(`panel error: ${await js(`document.querySelector("#terminal .terminal-error")?.textContent || ""`).catch(() => "")}`);
 } finally {
   ws.close();
   chrome.kill();

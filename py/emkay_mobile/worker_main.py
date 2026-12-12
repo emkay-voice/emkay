@@ -802,6 +802,8 @@ async def term_turn_on() -> str:
 def term_open(sid: str, cols: int, rows: int, lang: str = "", version: str = "", device: str = "") -> bool:
     """A terminal for the page's panel (web/terminal.js); it writes "term" messages.
     `device`: what the browser tells about the device (JSON: storage, memory, cores), for df/free/top."""
+    import importlib
+    importlib.invalidate_caches()   # installed by *Turn on the terminal* a moment ago
     from ovos_config import Configuration
     from . import terminal
     return terminal.open(sid, cols, rows, lang or Configuration().get("lang", "en-us"), version, _post, device)

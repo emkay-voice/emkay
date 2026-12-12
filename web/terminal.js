@@ -74,7 +74,15 @@ export function createTerminal({ call, on, t, lock, can }) {
     fit.fit();
     xterm.reset();
     sid += 1;
-    await call("term_open", { id: String(sid), cols: xterm.cols, rows: xterm.rows, lang: "" });   // "": the terminal speaks OVOS' language, as Emkay does
+    try {
+      await call("term_open", { id: String(sid), cols: xterm.cols, rows: xterm.rows, lang: "" });   // "": the terminal speaks OVOS' language, as Emkay does
+    } catch (e) {
+      // it couldn't start: say so, in the panel and in the log, rather than a black screen
+      console.error("[emkay] terminal:", e);
+      xterm.write(`\x1b[31m${t("terminal.failed", { error: String(e?.message || e) })}\x1b[0m\r\n`);
+      panel.querySelector(".terminal-screen").classList.add("terminal-error");
+      return;
+    }
     xterm.focus();
   }
 
