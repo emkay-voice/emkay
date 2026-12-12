@@ -46,7 +46,7 @@ async function boot() {
   await sleep(3000);
 }
 // what the terminal shows now, as text
-const screen = () => js(`[...document.querySelectorAll("#terminal .xterm-rows > div")].map((d) => d.textContent.replace(/\\u00a0/g, " ")).join("\\n")`);
+const screen = () => js(`window.emkay.terminal.screen()`);
 // type a line, as the keys xterm.js would send
 async function type(line, wait = 2000) {
   await js(`window.emkay.call("term_input", { id: "1", data: ${JSON.stringify(line + "\r")} }).then(() => true)`);
@@ -67,7 +67,7 @@ try {
   log(`offer: ${await js(`document.querySelector(".menu .card-title img[src='menu/terminal.svg']").closest(".menu-card").querySelector("button").textContent`)}`);
   await js(`document.querySelector(".menu .card-title img[src='menu/terminal.svg']").closest(".menu-card").querySelector("button").click(); true`);
   await until(`!!document.getElementById("terminal") && !document.getElementById("terminal").hidden`, 600, "the panel");
-  await until(`(document.querySelector("#terminal .xterm-rows")?.textContent || "").includes("emkay@app")`, 60, "the prompt");
+  await until(`window.emkay.terminal.screen().includes("emkay@app")`, 60, "the prompt");
   const welcome = await screen();
   log(`welcome: face=${welcome.includes("◉   ◉")} title=${welcome.includes("E M K A Y   T E R M I N A L")}`);
   await type("ls -1 /opt/emkay/skills | grep -c emkay-voice");
@@ -106,6 +106,9 @@ try {
   // why: is the terminal installed, and does it start in the worker?
   log(`worker: ${await js(`window.emkay.call("python", { code: ${JSON.stringify(
     "import importlib, traceback\ntry:\n    importlib.invalidate_caches()\n    import emkay_terminal\n    r = 'emkay_terminal ' + emkay_terminal.__version__\nexcept Exception:\n    r = traceback.format_exc()[-600:]\nr")} }).catch((e) => String(e))`).catch((e) => String(e))}`);
+  log(`received: ${await js(`window.emkay.terminal.received`).catch((e) => String(e))}`);
+  log(`sessions: ${await js(`window.emkay.call("python", { code: "import emkay_mobile.terminal as t\\nstr(list(t._sessions)) + ' post=' + str(t._post)" }).catch((e) => String(e))`).catch((e) => String(e))}`);
+  log(`dom rows: ${await js(`document.querySelectorAll("#terminal .xterm-rows > div").length + " " + (document.querySelector("#terminal .xterm-screen")?.className || "no xterm-screen")`).catch((e) => String(e))}`);
   log(`panel error: ${await js(`document.querySelector("#terminal .terminal-error")?.textContent || ""`).catch(() => "")}`);
 } finally {
   ws.close();

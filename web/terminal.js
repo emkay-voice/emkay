@@ -23,7 +23,7 @@ const coarse = () => matchMedia("(pointer: coarse)").matches;
  * @param {boolean} o.can   this brain has the local OVOS to open a terminal in
  */
 export function createTerminal({ call, on, t, lock, can }) {
-  let xterm = null, fit = null, panel = null, sid = 0, installed = false;
+  let xterm = null, fit = null, panel = null, sid = 0, installed = false, received = 0;
 
   /** Load xterm.js and its CSS, once. */
   async function load() {
@@ -59,6 +59,7 @@ export function createTerminal({ call, on, t, lock, can }) {
       const m = JSON.parse(d.payload);
       // reboot: what is kept is saved, and Emkay starts again
       if (m.reload) return call("sync").catch(() => {}).then(() => location.reload());
+      received += 1;
       if (m.id !== String(sid) || !xterm) return;
       if (m.closed) return close(true);
       xterm.write(m.data);
@@ -140,5 +141,13 @@ export function createTerminal({ call, on, t, lock, can }) {
       await open();
     },
     get open() { return !!panel && !panel.hidden; },
+    /** What the terminal shows, as text lines (xterm's buffer) – for the probe. */
+    screen() {
+      if (!xterm) return "";
+      const b = xterm.buffer.active, out = [];
+      for (let i = 0; i < b.length; i++) out.push(b.getLine(i)?.translateToString(true) ?? "");
+      return out.join("\n").replace(/\n+$/, "");
+    },
+    get received() { return received; },
   };
 }
