@@ -37,8 +37,9 @@ from . import profile
 #: python, download/upload, mount and autostart, which this Host answers; 0.1.0a21:
 #: emkay export into Emkay Code's workspace; 0.1.0a25-a26: the overlay; 0.1.0a28:
 #: installed programs and Textual apps, emkay#319; 0.1.0a31: /etc, /proc, mount,
-#: dmesg, journalctl; 0.1.0a32-a34: shell scripts, Tab for programs, terminal#52)
-SPEC = "emkay-terminal>=0.1.0a34"
+#: dmesg, journalctl; 0.1.0a32-a35: shell scripts, Tab for programs,
+#: uname -v, terminal#52)
+SPEC = "emkay-terminal>=0.1.0a35"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 
@@ -303,6 +304,21 @@ def _host_class():
                     "PRETTY_NAME": f"Emkay {full} – OpenVoiceOS in your browser",
                     "HOME_URL": "https://emkay.ai", "DOCUMENTATION_URL": "https://emkay.ai/manual",
                     "BUG_REPORT_URL": "https://github.com/emkay-voice/emkay/issues"}
+
+        def kernel_version(self):
+            """uname -v: Emkay's build and when it was built, as a kernel's #n and date."""
+            m = re.search(r"build (\S+)", self._version or "")
+            if not m:
+                return None
+            when = ""
+            try:
+                from datetime import datetime
+                from pyodide.http import open_url
+                built = json.loads(open_url("build.json").read()).get("built") or ""
+                when = " " + datetime.fromisoformat(built.replace("Z", "+00:00")).strftime("%a %b %d %H:%M:%S UTC %Y")
+            except Exception:
+                pass
+            return f"#{m.group(1)}{when}"
 
         def mounts(self):
             notes = {"idbfs": "kept in the browser", "memfs": "in memory",
