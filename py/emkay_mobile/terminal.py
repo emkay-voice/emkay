@@ -168,6 +168,41 @@ def available() -> bool:
     return find_spec("emkay_terminal") is not None
 
 
+def outdated() -> bool:
+    """Is the installed terminal older than this Emkay needs (SPEC)? It is not
+    updated with the other packages when it came from GitHub (pip install git+…)."""
+    from importlib import metadata
+    from packaging.requirements import Requirement
+    try:
+        have = metadata.version("emkay-terminal")
+    except metadata.PackageNotFoundError:
+        return False
+    return not Requirement(SPEC).specifier.contains(have, prereleases=True)
+
+
+#: the terminal's version when its modules were imported: a newer one installed
+#: since is imported again when the next terminal opens
+_imported = None
+
+
+def _fresh():
+    """After an update, the next terminal runs the new version, not the one in memory."""
+    global _imported, _overlay
+    import importlib
+    from importlib import metadata
+    try:
+        have = metadata.version("emkay-terminal")
+    except metadata.PackageNotFoundError:
+        return
+    if _imported is not None and have != _imported:
+        for name in [m for m in sys.modules if m == "emkay_terminal" or m.startswith("emkay_terminal.")]:
+            del sys.modules[name]
+        importlib.invalidate_caches()
+        _overlay = None
+        print(f"[emkay] terminal {_imported} -> {have}")
+    _imported = have
+
+
 async def turn_on(pip) -> dict:
     """Install the terminal (worker_main._pip: ovos-core's installer over the bus)."""
     return await pip("ovos.pip.install", {"packages": [SPEC]})
@@ -586,6 +621,7 @@ def open(sid: str, cols: int, rows: int, lang: str, version: str, post, device: 
     """A new terminal for the panel `sid`: the welcome and the first prompt."""
     global _post
     _post = post
+    _fresh()
     from emkay_terminal import Session
     from emkay_terminal.overlay import Overlay
     close(sid)

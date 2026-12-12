@@ -61,17 +61,26 @@ def check(bus) -> list:
     from ovos_config import Configuration
     from . import pip
     cfg = Configuration().get("skills", {}).get("installer", {})
-    if not cfg.get("allow_pip") or cfg.get("auto_update") is False:
+    if not cfg.get("allow_pip"):
         return []
+    found = []
+    from . import terminal
+    if terminal.outdated():    # what this Emkay needs, also from GitHub and without auto_update
+        print(f"[emkay] update: {terminal.SPEC}")
+        bus.emit(Message("ovos.pip.install", {"packages": [terminal.SPEC]}))
+        found.append(("emkay-terminal", "", terminal.SPEC))
+    if cfg.get("auto_update") is False:
+        return found
     packages = user_packages()
     if not packages:
-        return []
+        return found
     try:
         constraints = pip._read_constraints(cfg.get("constraints"), lambda line: None)
     except Exception:
-        return []              # offline: next start
-    found = []
+        return found           # offline: next start
     for name, have in packages:
+        if found and name.lower().replace("_", "-") == "emkay-terminal":
+            continue           # asked for above
         version = newer(name, have, constraints, bool(cfg.get("allow_alphas")))
         if version:
             found.append((name, have, version))
