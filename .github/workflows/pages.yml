@@ -230,11 +230,11 @@ jobs:
           EMKAY_M2V=m2v EMKAY_OWW=oww EMKAY_VISION=vision python tools/build_site.py wheelhouse plan.json intents/*
           du -sh build/site
       # the same site as one download, for serving Emkay yourself (Emkay
-      # – packed before the browser tests, so a pull request's test build at
+      # Home, issue #30); published by the bundle job once it is deployed.
+      # Packed before the browser tests, so a pull request's test build at
       # /pr/<n>/ is there even when a test fails: to try what it is about
-      # without waiting for every test (test-builds.yml). main only deploys
-      # when they all pass.
-      # Home, issue #30); published by the bundle job once it is deployed
+      # without waiting for every test (test-builds.yml). main still deploys
+      # only when they all pass.
       - name: Pack the site for self-hosting
         run: |
           tar -czf build/emkay-site.tar.gz -C build/site .
@@ -248,6 +248,11 @@ jobs:
             build/emkay-site.tar.gz
             build/emkay-site.tar.gz.sha256
             build/emkay-site.json
+            build/emkay-lock.txt
+          # kept 90 days: the next builds keep this one next to them on the
+          # site (/b/<n>/, tools/kept_builds.py, #216)
+          retention-days: 90
+          compression-level: 0
       # the site in a real headless Chrome before it goes out: first start
       # and setup, languages, installing a skill, a dialog transformer, the
       # browser PHAL plugin (tools/probes/ci.py); a failure stops the deploy
@@ -264,11 +269,6 @@ jobs:
           name: probe-logs
           path: build/probe-logs
           retention-days: 7
-            build/emkay-lock.txt
-          # kept 90 days: the next builds keep this one next to them on the
-          # site (/b/<n>/, tools/kept_builds.py, #216)
-          retention-days: 90
-          compression-level: 0
 
   # The Pages site: the newest build with the latest builds before it and
   # the newest release kept next to it (/b/<n>/, /stable/, chosen at
