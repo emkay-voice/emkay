@@ -47,6 +47,11 @@ async function boot() {
 }
 // what the terminal shows now, as text
 const screen = () => js(`window.emkay.terminal.screen()`);
+// a check: true or false – and when false, what the terminal showed, to see why in the log
+async function check(name, ok) {
+  log(`${name}: ${ok}`);
+  if (!ok) log(`  ${name} screen: ${JSON.stringify((await screen()).split("\n").slice(-12).join("\n"))}`);
+}
 // type a line, as the keys xterm.js would send
 async function type(line, wait = 2000) {
   await js(`window.emkay.call("term_input", { sid: "1", data: ${JSON.stringify(line + "\r")} }).then(() => true)`);
@@ -92,7 +97,7 @@ try {
   // OVOS' own tools: a sentence through the pipeline, as raspOVOS' ovos-say-to
   await type("clear");
   await type('ovos-say-to "what time is it"', 15000);
-  log(`say-to: ${(await screen()).includes("» ")}`);
+  await check("say-to", (await screen()).includes("» "));
   await type("clear");
   await type("df -h; free -h", 3000);
   const sys = await screen();
@@ -102,14 +107,14 @@ try {
   await type("git clone github.com/emkay-voice/ovos-skill-hello-example ~/hello", 20000);
   log(`cloned: ${(await screen()).includes("Cloned emkay-voice/ovos-skill-hello-example")}`);
   await type("emkay skills load ~/hello", 30000);
-  log(`loaded: ${/loaded in [\d.]+ s/.test(await screen())}`);
+  await check("loaded", /loaded in [\d.]+ s/.test(await screen()));
   // an edit to a skill that came with the site: into the overlay, in emkay diff
   await type("clear");
   await type("echo 'Probe was here' >> /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog", 4000);
   await type("cat /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog");
-  log(`edited: ${(await screen()).includes("\nProbe was here")}`);
+  await check("edited", (await screen()).includes("\nProbe was here"));
   await type("emkay diff ovos-skill-hygge.emkay-voice");
-  log(`diff: ${(await screen()).includes("+Probe was here")}`);
+  await check("diff", (await screen()).includes("+Probe was here"));
   await type("emkay reset ovos-skill-hygge.emkay-voice");
   log(`reset: ${/1 change/.test(await screen())}`);
   // Python in Emkay's own process, with the skills there
