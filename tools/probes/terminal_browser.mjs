@@ -128,6 +128,19 @@ try {
   await type("clear");
   await type('python -c "print(6*7, len(skills) > 5)"', 4000);
   log(`python: ${/42 True/.test(await screen())}`);
+  // an almost real system (terminal#52): /etc, mount, dmesg, OVOS' logs where they are expected
+  await type("clear");
+  await type("cat /etc/os-release", 1500);
+  await check("os-release", (await screen()).includes("NAME=Emkay"));
+  await type("clear");
+  await type("mount", 1500);
+  await check("mounts", /IDBFS on \S+\/\.local type idbfs/.test(await screen()));
+  await type("clear");
+  await type("dmesg | tail -3", 1500);
+  await check("dmesg", /\[\s*\d+\.\d+\] /.test(await screen()));
+  await type("clear");
+  await type("ls ~/.local/state/mycroft; journalctl -n 3 | wc -l", 2000);
+  await check("journal", (await screen()).includes("skills.log") && !(await screen()).includes("no logs"));
   // an installed program, a Textual app, in the terminal (emkay#319): ovos-tui-client
   await type("clear");
   await type("pip install ovos-tui-client", 500);

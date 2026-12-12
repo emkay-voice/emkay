@@ -146,9 +146,13 @@ let jediLoaded = false;   // Jedi, for Emkay Code's questions (dev_code): fetche
 const build = fetch("build.json", { cache: "no-cache" }).then((r) => r.json());
 
 /** Tell the page how the boot is going (shown on the start screen). */
+// the start, step by step, for the terminal's dmesg (terminal#52): seconds since the worker began
+const bootLog = [];
 function status(key, progress, vars) {
+  if (bootLog.length < 500) bootLog.push({ t: performance.now() / 1000, key, vars: vars ? { ...vars } : null });
   self.postMessage({ kind: "status", key, vars, progress });   // texts: i18n.js
 }
+self.termBootLog = () => JSON.stringify(bootLog);
 // ... and from Python while OVOS starts (worker_main._boot_status: skills loaded)
 globalThis.emkayBootStatus = (key, progress, vars) => status(key, progress ?? undefined, vars);
 
@@ -198,6 +202,24 @@ function syncfs(populate) {
 /** Emkay Terminal: what its commands changed in ~/.local is kept, once typing pauses (#305). */
 let termTimer = null;
 const termMounts = [];   // My folder (mount): what is changed there is written to the real folder too
+// what is mounted, for the terminal's mount and /proc/mounts (terminal#52)
+self.termMountList = () => {
+  const FS = py.FS, kinds = Object.entries(FS.filesystems);
+  return JSON.stringify(FS.getMounts(FS.root.mount).map((m) => ({
+    path: m.mountpoint,
+    type: termMounts.some((t) => t.path === m.mountpoint) ? "nativefs"
+      : (kinds.find(([, fs]) => fs === m.type)?.[0] || "?").toLowerCase(),
+  })));
+};
+// umount: what was changed goes to the real folder first, then the folder goes
+self.termUnmount = async (path) => {
+  const i = termMounts.findIndex((t) => t.path === path);
+  if (i < 0) return false;
+  const [m] = termMounts.splice(i, 1);
+  try { await m.syncfs(); } catch (e) { console.error("[emkay] umount sync:", e); }
+  try { py.FS.unmount(path); py.FS.rmdir(path); } catch (e) { console.error("[emkay] umount:", e); }
+  return true;
+};
 function termKeep() {
   clearTimeout(termTimer);
   termTimer = setTimeout(() => {
@@ -266,6 +288,16 @@ async function boot({ userConfig, crashed = false, dev = false, safe = false, de
     py.FS.mount(py.FS.filesystems.IDBFS, {}, disk);
     if (dev) { py.FS.mkdirTree(home); py.FS.symlink(disk, `${home}/${d}`); }
   }
+  // OVOS' logs (~/.local/state/mycroft/*.log, written for the terminal, emkay#319/terminal#52)
+  // are in ~/.local as on any OVOS, but a log is not kept: left out of what IndexedDB stores.
+  // Only the logs – OVOS keeps more there that must stay (schedule.json: alarms, reminders)
+  const idbfs = py.FS.filesystems.IDBFS;
+  const localSet = idbfs.getLocalSet;
+  const isLog = (p) => p.includes("/.local/state/mycroft/") && p.endsWith(".log");
+  idbfs.getLocalSet = (mount, callback) => localSet.call(idbfs, mount, (err, set) => {
+    if (set) for (const p of Object.keys(set.entries)) if (isLog(p)) delete set.entries[p];
+    callback(err, set);
+  });
   await syncfs(true);
   // Safe mode (?safe, #217): nothing is written back from here on, and the
   // settings (~/.config: mycroft.conf, the skills' settings), the skills
@@ -559,7 +591,9 @@ const commands = {
       path = `/mnt/${handle.name.replace(/[^\w .-]/g, "_")}`;
       try {
         py.FS.mkdirTree(path);
-        termMounts.push(await py.mountNativeFS(path, handle));
+        const m = await py.mountNativeFS(path, handle);
+        m.path = path;
+        termMounts.push(m);
       } catch (e) {
         console.error("[emkay] mount:", e);
         path = null;

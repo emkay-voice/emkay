@@ -25,6 +25,8 @@ import collections
 import json
 import io
 import logging
+import os
+import re
 import sys
 import threading
 import time
@@ -34,8 +36,10 @@ from . import profile
 #: what *Turn on the terminal* installs (0.1.0a13: also clip, open, issue/discuss,
 #: python, download/upload, mount and autostart, which this Host answers; 0.1.0a21:
 #: emkay export into Emkay Code's workspace; 0.1.0a25-a26: the overlay; 0.1.0a28:
-#: installed programs and Textual apps, emkay#319)
-SPEC = "emkay-terminal>=0.1.0a28"
+#: installed programs and Textual apps, emkay#319; 0.1.0a31: /etc, /proc, mount,
+#: dmesg, journalctl; 0.1.0a32-a35: shell scripts, Tab for programs,
+#: uname -v, terminal#52; 0.1.0a37: Ctrl+C stops a busy command)
+SPEC = "emkay-terminal>=0.1.0a37"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 
@@ -51,11 +55,11 @@ _ring = collections.deque(maxlen=3000)
 _followers = []
 
 
-#: where a program run in the terminal finds Emkay's logs (ovos-tui, emkay#319): one
-#: file per service as on a real OVOS, written only once such a program has run, in
-#: memory (/tmp – not ~/.local, which is kept in IndexedDB), and OVOS' own
-#: get_log_paths() says so
-LOG_DIR = "/tmp/mycroft"
+#: OVOS' logs where a real OVOS keeps them (emkay#319, terminal#52): one file per
+#: service, written from when the terminal opens, for tail -f, journalctl and ovos-tui;
+#: OVOS' own get_log_paths() says so. ~/.local is kept in IndexedDB, but this folder
+#: is left out of it (worker.js): a log is not kept
+LOG_DIR = os.path.expanduser("~/.local/state/mycroft")
 #: a file is cut to its newest half past this size
 LOG_CAP = 512 * 1024
 _SERVICES = (("bus", ("bus",)), ("audio", ("audio", "tts", "speech")),
@@ -289,6 +293,98 @@ def _host_class():
             log_files()
             return None
 
+        # -- an almost real system (terminal#52) --------------------------------------
+
+        def os_release(self):
+            m = re.match(r"Emkay (\S+)(?: · build (\S+))?", self._version or "")
+            version, build = (m.group(1), m.group(2)) if m else ("", None)
+            full = f"{version} (build {build})" if build else version
+            return {"NAME": "Emkay", "VERSION": full, "ID": "emkay", "ID_LIKE": "ovos",
+                    "VERSION_ID": version, "BUILD_ID": build or "",
+                    "PRETTY_NAME": f"Emkay {full} – OpenVoiceOS in your browser",
+                    "HOME_URL": "https://emkay.ai", "DOCUMENTATION_URL": "https://emkay.ai/manual",
+                    "BUG_REPORT_URL": "https://github.com/emkay-voice/emkay/issues"}
+
+        def pause(self):
+            """A command is busy (Session.tick): Python here has one thread, so it stops a
+            moment and lets the page's messages through – the keys, Ctrl+C among them –
+            where this call can wait (JSPI); they come to the session as term_input."""
+            try:
+                from .browser import _really_wait, can_wait
+                if can_wait():
+                    _really_wait(0.001)
+            except Exception:
+                pass
+            return None
+
+        def kernel_version(self):
+            """uname -v: Emkay's build and when it was built, as a kernel's #n and date."""
+            m = re.search(r"build (\S+)", self._version or "")
+            if not m:
+                return None
+            when = ""
+            try:
+                from datetime import datetime
+                from pyodide.http import open_url
+                built = json.loads(open_url("build.json").read()).get("built") or ""
+                when = " " + datetime.fromisoformat(built.replace("Z", "+00:00")).strftime("%a %b %d %H:%M:%S UTC %Y")
+            except Exception:
+                pass
+            return f"#{m.group(1)}{when}"
+
+        def mounts(self):
+            notes = {"idbfs": "kept in the browser", "memfs": "in memory",
+                     "nativefs": "a folder on your computer", "workerfs": "read-only"}
+            try:
+                import js
+                found = json.loads(str(js.termMountList()))
+            except Exception:
+                return []
+            home = os.path.expanduser("~")
+            out = []
+            for m in found:
+                path, kind = m.get("path") or "/", m.get("type") or "?"
+                if path.startswith("/proc") or path.startswith("/dev"):
+                    continue
+                note = notes.get(kind, "")
+                if path == home + "/.local":
+                    note += "; the logs in .local/state/mycroft are not kept"
+                out.append({"source": os.path.basename(path) if kind == "nativefs" else kind.upper(),
+                            "path": path, "type": kind, "options": "ro" if kind == "workerfs" else "rw",
+                            "note": note})
+            return out
+
+        async def unmount(self, path):
+            try:
+                import js
+                return bool(await js.termUnmount(path))
+            except Exception:
+                return False
+
+        def boot_log(self):
+            try:
+                import js
+                steps = json.loads(str(js.termBootLog()))
+            except Exception:
+                return None
+            texts = _boot_texts()
+            lines, last = [], None
+            for st in steps:
+                same = (st.get("key"), json.dumps(st.get("vars"), sort_keys=True))
+                if same == last:    # the start bar moving on the same step: one line
+                    continue
+                last = same
+                text = texts.get(st.get("key"), st.get("key") or "")
+                try:
+                    text = text.format(**(st.get("vars") or {}))
+                except (KeyError, IndexError, ValueError):
+                    pass
+                lines.append(f"[{st.get('t', 0):12.6f}] {text}")
+            return lines
+
+        def log_dir(self):
+            return LOG_DIR
+
         # its MessageBusClient(): the bus in this worker, and what it sends is handed
         # over to the event loop, as bus() does – sent from a key in a Textual app, an
         # answer handled right there would hold the app until the next key
@@ -503,11 +599,25 @@ def open(sid: str, cols: int, rows: int, lang: str, version: str, post, device: 
     session.on_close = lambda sid=sid: (_sessions.pop(sid, None),
                                         _post("term", json.dumps({"id": sid, "closed": True})))
     _sessions[sid] = session
+    log_files()   # OVOS' logs where they are expected, for tail, journalctl and ovos-tui
     session.start()
     return True
 
 
 _fs = None
+_texts = None
+
+
+def _boot_texts():
+    """Emkay's start-screen texts in English (the site's texts.json), for dmesg."""
+    global _texts
+    if _texts is None:
+        try:
+            from pyodide.http import open_url
+            _texts = json.loads(open_url("texts.json").read()).get("en-us") or {}
+        except Exception:
+            _texts = {}
+    return _texts
 
 
 def fs(op: str, path: str, data: str = "") -> str:

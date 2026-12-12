@@ -201,6 +201,11 @@ PROBES = [
         r"diff: true",
         r"reset: true",
         r"python: true",
+        # an almost real system (terminal#52)
+        r"os-release: true",
+        r"mounts: true",
+        r"dmesg: true",
+        r"journal: true",
         # an installed Textual app in the terminal, with Emkay's bus and logs (emkay#319)
         r"tui installed: true",
         r"tui ready: true",
