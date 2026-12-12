@@ -52,6 +52,12 @@ async function check(name, ok) {
   log(`${name}: ${ok}`);
   if (!ok) log(`  ${name} screen: ${JSON.stringify((await screen()).split("\n").slice(-12).join("\n"))}`);
 }
+// wait until the terminal shows a text (or a regex matches), up to `seconds`
+async function shows(what, seconds) {
+  const test = what instanceof RegExp ? (t) => what.test(t) : (t) => t.includes(what);
+  for (let i = 0; i < seconds * 2; i++) { if (test(await screen())) return true; await sleep(500); }
+  return false;
+}
 // type a line, as the keys xterm.js would send
 async function type(line, wait = 2000) {
   await js(`window.emkay.call("term_input", { sid: "1", data: ${JSON.stringify(line + "\r")} }).then(() => true)`);
@@ -96,8 +102,8 @@ try {
   log(`status: ${/Terminal\s+\S+/.test(await screen())}`);
   // OVOS' own tools: a sentence through the pipeline, as raspOVOS' ovos-say-to
   await type("clear");
-  await type('ovos-say-to "what time is it"', 15000);
-  await check("say-to", (await screen()).includes("» "));
+  await type('ovos-say-to "what time is it"', 500);
+  await check("say-to", await shows("» ", 60));   // the first answer in a browser can take half a minute
   await type("clear");
   await type("df -h; free -h", 3000);
   const sys = await screen();
@@ -106,8 +112,8 @@ try {
   await type("clear");
   await type("git clone github.com/emkay-voice/ovos-skill-hello-example ~/hello", 20000);
   log(`cloned: ${(await screen()).includes("Cloned emkay-voice/ovos-skill-hello-example")}`);
-  await type("emkay skills load ~/hello", 30000);
-  await check("loaded", /loaded in [\d.]+ s/.test(await screen()));
+  await type("emkay skills load ~/hello", 500);
+  await check("loaded", await shows(/loaded in [\d.]+ s/, 60));
   // an edit to a skill that came with the site: into the overlay, in emkay diff
   await type("clear");
   await type("echo 'Probe was here' >> /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog", 4000);
