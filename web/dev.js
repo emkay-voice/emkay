@@ -225,6 +225,12 @@ export function startDev({ call, ready, lock, onMessage, on, onHappened, ask }) 
     term_resize: async ({ sid, cols, rows }) => { await call("term_resize", { sid: String(sid), cols, rows }); return true; },
     term_close: async ({ sid }) => { await call("term_close", { sid: String(sid) }); return true; },
     term_answer: async ({ aid, value }) => { await call("term_answer", { aid, value }); return true; },
+    // Emkay's files for the editor's emkay-live: file system (code#27) – behind the same lock
+    term_fs: async ({ op, path, data }) => {
+      await ready;
+      if (lock && !(await lock.allow())) throw new Error("locked");
+      return JSON.parse(await call("term_fs", { op, path, data: data ?? "" }));
+    },
     // the debugger (Emkay Code, code#13)
     debug: async ({ request }) => {
       await ready;
