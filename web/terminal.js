@@ -11,8 +11,17 @@
 // loaded the first time the panel opens) sends the keys with term_input and
 // writes what comes back as "term" messages. Emkay keeps running and
 // listening behind the panel.
+//
+// On a wide screen the terminal is on the left and Emkay on the right, in a
+// phone-wide column (#311), so you see and hear Emkay while you type; on a
+// narrow one it is over Emkay. A button in the bar switches, and the choice
+// is kept. The panel sits outside <body> then, and Emkay's page (the body) is
+// the column: its fixed parts – the face's frame, the captions, the menus –
+// are laid out in it, as on a phone.
 
 const coarse = () => matchMedia("(pointer: coarse)").matches;
+const WIDE = matchMedia("(min-width: 1000px) and (orientation: landscape)");
+const BESIDE = "emkay.terminal.beside";
 
 /**
  * @param {object} o
@@ -24,6 +33,8 @@ const coarse = () => matchMedia("(pointer: coarse)").matches;
  */
 export function createTerminal({ call, on, t, lock, can }) {
   let xterm = null, fit = null, panel = null, sid = 0, installed = false, received = 0;
+  let beside = true;
+  try { beside = localStorage.getItem(BESIDE) !== "0"; } catch {}
 
   /** Load xterm.js and its CSS, once. */
   async function load() {
@@ -54,9 +65,18 @@ export function createTerminal({ call, on, t, lock, can }) {
     panel.className = "terminal";
     panel.hidden = true;
     panel.innerHTML = `<div class="terminal-bar"><img src="menu/terminal.svg" alt=""><b>Emkay Terminal</b>
+      <button type="button" class="terminal-side"></button>
       <button type="button" class="terminal-close"></button></div><div class="terminal-screen"></div>`;
     panel.querySelector(".terminal-close").onclick = () => close();
-    document.body.append(panel);
+    panel.querySelector(".terminal-side").onclick = () => {
+      beside = !beside;
+      try { localStorage.setItem(BESIDE, beside ? "1" : "0"); } catch {}
+      layout();
+      xterm?.focus();
+    };
+    // outside <body>: beside Emkay, the body is Emkay's column (layout())
+    document.documentElement.append(panel);
+    WIDE.addEventListener("change", () => layout());
     on("term", (d) => {
       const m = typeof d.payload === "string" ? JSON.parse(d.payload) : d.payload;
       // reboot: what is kept is saved, and Emkay starts again
@@ -125,11 +145,26 @@ export function createTerminal({ call, on, t, lock, can }) {
     }
   }
 
+  /** Beside Emkay (a wide screen, and chosen) or over it: the panel, Emkay's column and the button. */
+  function layout() {
+    const side = !!panel && !panel.hidden && beside && WIDE.matches;
+    document.body.classList.toggle("term-beside", side);
+    panel?.classList.toggle("beside", side);
+    if (panel) {
+      const b = panel.querySelector(".terminal-side");
+      b.hidden = !WIDE.matches;
+      b.textContent = t(beside ? "terminal.over" : "terminal.beside");
+    }
+    // Emkay's own layout (the face, the captions) follows its column
+    window.dispatchEvent(new Event("resize"));
+  }
+
   /** Open the panel with a new terminal (the welcome and a prompt). */
   async function open() {
     if (!panel) build();
     panel.querySelector(".terminal-close").textContent = t("close");
     panel.hidden = false;
+    layout();
     await load();
     fit.fit();
     xterm.reset();
@@ -150,6 +185,7 @@ export function createTerminal({ call, on, t, lock, can }) {
   function close(fromShell = false) {
     if (!panel) return;
     panel.hidden = true;
+    layout();
     if (!fromShell) call("term_close", { sid: String(sid) }).catch(() => {});
   }
 
@@ -200,6 +236,8 @@ export function createTerminal({ call, on, t, lock, can }) {
       await open();
     },
     get open() { return !!panel && !panel.hidden; },
+    /** Beside Emkay right now? (for the probe) */
+    get beside() { return document.body.classList.contains("term-beside"); },
     /** What the terminal shows, as text lines (xterm's buffer) – for the probe. */
     screen() {
       if (!xterm) return "";

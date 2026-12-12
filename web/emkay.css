@@ -53,7 +53,7 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .privacy-chip { right: 64px; }
 .happened { left: 12px; }
 .happened .happened-mark { display: none; font-weight: 700; }
-.happened .happened-label { display: none; white-space: nowrap; max-width: 46vw; overflow: hidden;
+.happened .happened-label { display: none; white-space: nowrap; max-width: calc(var(--ew, 100vw) * 0.46); overflow: hidden;
   text-overflow: ellipsis; }
 .happened.open .happened-mark, .happened.open .happened-label { display: inline; }
 .happened.answered .happened-mark { color: #7ee0a0; }
@@ -124,7 +124,7 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 
 /* the microphone's line under the face (app.js, caption) */
 .caption { position: fixed; left: 50%; transform: translateX(-50%); z-index: 25;
-  bottom: max(34px, calc(env(safe-area-inset-bottom) + 24px)); max-width: 86vw;
+  bottom: max(34px, calc(env(safe-area-inset-bottom) + 24px)); max-width: calc(var(--ew, 100vw) * 0.86);
   padding: 8px 16px; border-radius: 18px; background: #000c; color: #dde;
   font-size: 16px; text-align: center; pointer-events: none; }
 .caption[hidden] { display: none; }
@@ -173,7 +173,7 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 
 /* passing messages, one place under the corners, one under the other (#149) */
 .notices { position: fixed; left: 50%; transform: translateX(-50%); z-index: 31;
-  top: calc(max(10px, env(safe-area-inset-top)) + 54px); width: min(86vw, 420px);
+  top: calc(max(10px, env(safe-area-inset-top)) + 54px); width: min(calc(var(--ew, 100vw) * 0.86), 420px);
   display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .notices > * { pointer-events: auto; }
 /* a model download after a settings change (app.js modelStatus) */
@@ -386,7 +386,7 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 
 /* the privacy chip (privacy.js): left of ⚙, faint at rest, open while
    Emkay listens or speaks; amber when that goes elsewhere */
-.privacy-chip .privacy-label { display: none; white-space: nowrap; max-width: 52vw; overflow: hidden; text-overflow: ellipsis; }
+.privacy-chip .privacy-label { display: none; white-space: nowrap; max-width: calc(var(--ew, 100vw) * 0.52); overflow: hidden; text-overflow: ellipsis; }
 .privacy-chip.open .privacy-label { display: inline; }
 .privacy-chip.external { color: #f0b429; border-color: #f0b42966; opacity: .85; }
 .privacy-chip.external.open { border-color: #f0b429; }
@@ -417,7 +417,7 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 
 /* the device's speech isn't ready yet (app.js speechWait): under the
    download line, with the choice of OpenVoiceOS' servers for now */
-.speech-wait { width: min(86vw, 380px); box-sizing: border-box;
+.speech-wait { width: min(calc(var(--ew, 100vw) * 0.86), 380px); box-sizing: border-box;
   background: #0c1016f2; border: 1px solid #2d3a48; border-radius: 16px; padding: 12px 14px;
   color: #dfe6ee; font-size: 14px; text-align: center; }
 .speech-wait[hidden] { display: none; }
@@ -430,7 +430,7 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 
 /* install as an app: a small tip under ⚙, offered once (app.js offerInstall) */
 .install-tip { position: fixed; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 54px); z-index: 31;
-  max-width: min(340px, calc(100vw - 24px)); box-sizing: border-box; display: grid;
+  max-width: min(340px, calc(var(--ew, 100vw) - 24px)); box-sizing: border-box; display: grid;
   grid-template-columns: 40px 1fr; gap: 6px 12px; align-items: center; padding: 12px 14px;
   background: #141b24; border: 1px solid #232c38; border-radius: 18px; color: #fff;
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45); }
@@ -493,3 +493,10 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .terminal-bar b { flex: 1; font-weight: 300; letter-spacing: .2em; font-size: 13px; }
 .terminal-bar button { background: #222; color: #fff; border: 0; border-radius: 10px; padding: 6px 12px; font-size: 14px; }
 .terminal-screen { flex: 1; min-height: 0; padding: 6px 8px; }
+/* beside Emkay (#311): the terminal on the left, Emkay's page – the body – a phone-wide column on the
+   right; the transform makes the body the box its fixed parts (the face's frame, captions, menus) lay out in */
+:root { --ew-beside: clamp(360px, 32vw, 460px); }
+.terminal.beside { right: var(--ew-beside); border-right: 1px solid #1d2430; }
+body.term-beside { position: fixed; top: 0; bottom: 0; right: 0; left: auto; width: var(--ew-beside); margin: 0;
+  overflow: hidden; transform: translateZ(0); --ew: var(--ew-beside); }
+.terminal-side[hidden] { display: none; }

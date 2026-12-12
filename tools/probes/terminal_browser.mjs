@@ -70,6 +70,20 @@ try {
   await until(`window.emkay.terminal.screen().includes("emkay@app")`, 60, "the prompt");
   const welcome = await screen();
   log(`welcome: face=${welcome.includes("◉   ◉")} title=${welcome.includes("E M K A Y   T E R M I N A L")}`);
+  // a wide window (1100 px): the terminal on the left, Emkay's face in a phone-wide column on the right (#311)
+  const sides = await js(`(() => { const p = document.getElementById("terminal").getBoundingClientRect();
+    const f = document.querySelector(".visage2, iframe#face, body").getBoundingClientRect();
+    return JSON.stringify({ beside: window.emkay.terminal.beside, term: [Math.round(p.left), Math.round(p.right)],
+      face: [Math.round(f.left), Math.round(f.right)] }); })()`);
+  log(`beside: ${sides}`);
+  const s = JSON.parse(sides);
+  if (!s.beside || s.face[0] < s.term[1] - 2 || s.face[1] - s.face[0] > 470) throw new Error("not beside Emkay");
+  await js(`document.querySelector("#terminal .terminal-side").click(); true`);
+  await sleep(300);
+  if (await js(`window.emkay.terminal.beside`)) throw new Error("the switch didn't put it over Emkay");
+  await js(`document.querySelector("#terminal .terminal-side").click(); true`);
+  await sleep(300);
+  log(`switch: ${await js(`window.emkay.terminal.beside`)}`);
   await type("ls -1 /opt/emkay/skills | grep -c emkay-voice");
   const count = Number((await screen()).split("\n").filter((l) => /^\d+$/.test(l.trim())).pop());
   log(`skills listed: ${count > 5}`);
