@@ -39,6 +39,9 @@
 //                                   {op: complete|hover|definition|signature,
 //                                   skillId, path, source, line, column} or
 //                                   {op: source, path}
+//     term_fs {fs_op, path, data}   Emkay's files for Emkay Code's emkay-live:
+//                                   (terminal.fs: stat|list|read|write|mkdir|
+//                                   delete|rename|places), behind the lock
 //     debug  {request}              the debugger (debugger.py; code#13):
 //                                   {op: start|stop|setBreakpoints|continue|
 //                                   next|stepIn|stepOut|stackTrace|scopes|
@@ -225,12 +228,13 @@ export function startDev({ call, ready, lock, onMessage, on, onHappened, ask }) 
     term_resize: async ({ sid, cols, rows }) => { await call("term_resize", { sid: String(sid), cols, rows }); return true; },
     term_close: async ({ sid }) => { await call("term_close", { sid: String(sid) }); return true; },
     term_answer: async ({ aid, value }) => { await call("term_answer", { aid, value }); return true; },
-    // Emkay's files for the editor's emkay-live: file system (code#27) – behind the same lock
-    term_fs: async ({ op, path, data }) => {
+    // Emkay's files for the editor's emkay-live: file system (code#27) – behind the same lock.
+    // The file operation is fs_op: op is the order's own name ("term_fs").
+    term_fs: async ({ fs_op, path, data }) => {
       await ready;
       if (lock && !(await lock.allow())) throw new Error("locked");
       if (!(await call("term_available"))) throw new Error("not turned on");   // it reads through the terminal
-      return JSON.parse(await call("term_fs", { op, path, data: data ?? "" }));
+      return JSON.parse(await call("term_fs", { op: fs_op, path, data: data ?? "" }));
     },
     // the debugger (Emkay Code, code#13)
     debug: async ({ request }) => {
