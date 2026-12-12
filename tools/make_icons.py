@@ -12,7 +12,7 @@ from pathlib import Path
 DESIGN = "https://raw.githubusercontent.com/emkay-voice/design/main/icons"
 
 #: the ones Emkay's own menu shows (web/menu/), next to its logo (web/icon.svg)
-MENU = ("settings", "panel", "store", "kiosk", "install", "guardian", "github", "activity", "sound",
+MENU = ("settings", "panel", "store", "kiosk", "install", "guardian", "github", "terminal", "activity", "sound",
         "emkay-home", "smart-home", "music", "sensors", "my-emkay")
 
 

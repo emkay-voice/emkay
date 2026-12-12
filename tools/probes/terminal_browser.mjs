@@ -1,0 +1,95 @@
+// Emkay Terminal (#305): About offers it for developers; the first time it
+// is turned on (installed like a skill, emkay-voice/terminal), then the panel
+// opens with the welcome – the little face – and a prompt; commands run in
+// Emkay's own worker (the skills' folders, emkay status); an edit to a skill
+// that came with the site (read-only) goes into the terminal's overlay and
+// shows in emkay diff, and reset takes it away; exit closes the panel.
+//
+//   CHROME=... node tools/probes/terminal_browser.mjs [url]
+import { spawn } from "child_process";
+
+const url = process.argv[2] || "http://127.0.0.1:8080/";
+const port = 9391;
+const chrome = spawn(process.env.CHROME, [
+  "--headless=new", `--remote-debugging-port=${port}`, "--user-data-dir=/tmp/emkay-chrome-terminal",
+  "--window-size=1100,800", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream",
+  "--use-fake-ui-for-media-stream", "--no-first-run", "--enable-unsafe-swiftshader", "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const t0 = Date.now();
+const log = (m) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}`);
+
+let target;
+for (let i = 0; i < 150 && !target; i++) {
+  await sleep(200);
+  try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"); } catch {}
+}
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let id = 0;
+const pending = new Map();
+ws.onmessage = (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
+};
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const js = async (expression) => {
+  const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  return r.result?.result?.value ?? r.result?.exceptionDetails?.exception?.description;
+};
+async function until(expression, seconds, what) {
+  for (let i = 0; i < seconds * 2; i++) { if (await js(expression)) return; await sleep(500); }
+  throw new Error(`timed out waiting for ${what}`);
+}
+async function boot() {
+  await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 600, "OVOS boot");
+  await js(`document.getElementById("start").click(); true`);
+  await sleep(3000);
+}
+// what the terminal shows now, as text
+const screen = () => js(`[...document.querySelectorAll("#terminal .xterm-rows > div")].map((d) => d.textContent.replace(/\\u00a0/g, " ")).join("\\n")`);
+// type a line, as the keys xterm.js would send
+async function type(line, wait = 2000) {
+  await js(`window.emkay.call("term_input", { id: "1", data: ${JSON.stringify(line + "\r")} }).then(() => true)`);
+  await sleep(wait);
+}
+
+try {
+  await send("Runtime.enable");
+  await send("Page.navigate", { url });
+  await boot();
+  await js(`document.getElementById("menu-button").click(); true`);
+  await sleep(800);
+  await js(`document.getElementById("menu-about").click(); true`);
+  await sleep(1500);
+  log(`offered: ${await js(`!document.getElementById("menu-terminal").hidden`)}`);
+  await js(`document.getElementById("menu-terminal").click(); true`);
+  await until(`!!document.querySelector(".menu .card-title img[src='menu/terminal.svg']")`, 20, "the offer");
+  log(`offer: ${await js(`document.querySelector(".menu .card-title img[src='menu/terminal.svg']").closest(".menu-card").querySelector("button").textContent`)}`);
+  await js(`document.querySelector(".menu .card-title img[src='menu/terminal.svg']").closest(".menu-card").querySelector("button").click(); true`);
+  await until(`!!document.getElementById("terminal") && !document.getElementById("terminal").hidden`, 600, "the panel");
+  await until(`(document.querySelector("#terminal .xterm-rows")?.textContent || "").includes("emkay@app")`, 60, "the prompt");
+  const welcome = await screen();
+  log(`welcome: face=${welcome.includes("◉   ◉")} title=${welcome.includes("E M K A Y   T E R M I N A L")}`);
+  await type("ls -1 /opt/emkay/skills | grep -c emkay-voice");
+  const count = Number((await screen()).split("\n").filter((l) => /^\d+$/.test(l.trim())).pop());
+  log(`skills listed: ${count > 5}`);
+  await type("emkay status");
+  log(`status: ${/Terminal\s+\S+/.test(await screen())}`);
+  // an edit to a skill that came with the site: into the overlay, in emkay diff
+  await type("clear");
+  await type("echo 'Probe was here' >> /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog", 4000);
+  await type("cat /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog");
+  log(`edited: ${(await screen()).includes("\nProbe was here")}`);
+  await type("emkay diff ovos-skill-hygge.emkay-voice");
+  log(`diff: ${(await screen()).includes("+Probe was here")}`);
+  await type("emkay reset ovos-skill-hygge.emkay-voice");
+  log(`reset: ${/1 change/.test(await screen())}`);
+  await type("exit");
+  log(`closed: ${await js(`document.getElementById("terminal").hidden`)}`);
+} catch (e) {
+  log(`FAILED: ${e.message}`);
+  log(`screen: ${await screen().catch(() => "")}`);
+} finally {
+  ws.close();
+  chrome.kill();
+}

@@ -185,6 +185,19 @@ PROBES = [
         r'kept: .*"colours":"mint"',
         r"early bus errors: 0",   # nothing lost before OVOS is up (#293)
     ]),
+    # Emkay Terminal (#305): turned on once, the welcome, commands in the
+    # worker, an edit to a read-only skill in the overlay, exit
+    ("terminal_browser.mjs", {}, [], [
+        r"offered: true",
+        r"offer: Turn on the terminal",
+        r"welcome: face=true title=true",
+        r"skills listed: true",
+        r"status: true",
+        r"edited: true",
+        r"diff: true",
+        r"reset: true",
+        r"closed: true",
+    ]),
     # the settings' code (#151, #302): none on a new Emkay; the first one
     # set on the panel's page unlocks and says what it does; one unlock opens
     # Emkay's menus and the panel, "Lock" locks both, the screen never is;

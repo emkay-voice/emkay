@@ -23,6 +23,7 @@ import { createXray } from "./xray.js";
 import { createSound, micAudio } from "./sound.js";
 import { createAttention } from "./attention.js";
 import { createLock } from "./lock.js";
+import { createTerminal } from "./terminal.js";
 import { chooseSpeech } from "./speech-choice.js";
 import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
@@ -2485,6 +2486,12 @@ $("menu-github").onclick = () => {
 };
 $("github-close").onclick = () => { ghOffered = null; closeView("github"); };
 
+// Emkay Terminal (terminal.js, #305): a shell into the Emkay that's running,
+// for developers too, so under About; behind the settings lock, turned on once
+const terminal = createTerminal({ call, on: (k, fn) => brain.on(k, fn), t, lock, can: !!brain.can.install });
+$("menu-about").addEventListener("click", () => terminal.refresh($("menu-terminal")));
+$("menu-terminal").onclick = () => terminal.start(() => { $("about").hidden = true; });
+
 // --------------------------------------------------------- what happened
 // What Emkay heard, who answered, what it said and sent, live (activity.js,
 // #50); it follows the bus from the start, so the last questions are there.
@@ -2514,5 +2521,5 @@ $("activity-xray").onclick = () => {
   xray.show();
 };
 
-window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, sound, releaseMic,
+window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
   stt: () => sttModule };
