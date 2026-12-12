@@ -116,7 +116,8 @@ try {
   await check("loaded", await shows(/loaded in [\d.]+ s/, 60));
   // an edit to a skill that came with the site: into the overlay, in emkay diff
   await type("clear");
-  await type("echo 'Probe was here' >> /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog", 4000);
+  await type("echo 'Probe was here' >> /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog", 500);
+  await shows(/\$ *$/, 60);   // the first write copies the skill into the overlay
   await type("cat /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog");
   await check("edited", (await screen()).includes("\nProbe was here"));
   await type("emkay diff ovos-skill-hygge.emkay-voice");

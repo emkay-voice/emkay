@@ -33,7 +33,7 @@ from . import profile
 
 #: what *Turn on the terminal* installs (0.1.0a13: also clip, open, issue/discuss,
 #: python, download/upload, mount and autostart, which this Host answers)
-SPEC = "emkay-terminal>=0.1.0a24"
+SPEC = "emkay-terminal>=0.1.0a25"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 
