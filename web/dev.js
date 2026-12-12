@@ -124,8 +124,16 @@ export function startDev({ call, ready, lock, onMessage, on, onHappened, ask }) 
   on("activity", (d) => { try { send({ op: "activity", event: JSON.parse(d.payload) }); } catch {} });
   onHappened((q) => send({ op: "happened", ...q }));
   // Emkay Terminal in Emkay Code (code#25): what its sessions write, and what they ask for
-  on("term", (d) => send({ op: "term", payload: typeof d.payload === "string" ? d.payload : JSON.stringify(d.payload),
-    data: d.data }));
+  on("term", (d) => {
+    let data64;
+    if (d.data) {   // a download's bytes: as base64, since the editor's webview passes JSON
+      const bytes = new Uint8Array(d.data);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      data64 = btoa(bin);
+    }
+    send({ op: "term", payload: typeof d.payload === "string" ? d.payload : JSON.stringify(d.payload), data64 });
+  });
   // the debugger: the editor learns where the skill stopped; the badge says it,
   // so a paused Emkay doesn't look frozen
   let badgeBefore = "";
