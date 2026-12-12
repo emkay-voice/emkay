@@ -134,9 +134,11 @@ def fetch_newest(dest: Path):
 
 
 def fetch_previews(kept: Path):
-    """The newest successful build of each open pull request from a branch of
-    this repository (#290). Never a fork's: a test build runs on the site's
-    own origin, next to the settings people keep there."""
+    """The newest build of each open pull request from a branch of this
+    repository that has a site (#290) – also when a browser test failed: its
+    site is packed before the tests, and pr.json says so, for /boot/. Never a
+    fork's: a test build runs on the site's own origin, next to the settings
+    people keep there."""
     pulls = json.loads(gh("api", f"repos/{REPO}/pulls?state=open&sort=updated&direction=desc&per_page=50"))
     found = 0
     for pr in pulls:
@@ -146,8 +148,9 @@ def fetch_previews(kept: Path):
         if (head.get("repo") or {}).get("full_name") != REPO:
             continue
         runs = json.loads(gh("api", f"repos/{REPO}/actions/workflows/pages.yml/runs?event=pull_request"
-                                    f"&status=success&branch={head['ref']}&per_page=10"))["workflow_runs"]
-        runs = [r for r in runs if (r.get("head_repository") or {}).get("full_name") == REPO]
+                                    f"&status=completed&branch={head['ref']}&per_page=10"))["workflow_runs"]
+        runs = [r for r in runs if (r.get("head_repository") or {}).get("full_name") == REPO
+                and r.get("conclusion") in ("success", "failure")]
         run = next((r for r in runs if site_artifact(r)), None)
         if not run:
             print(f"pull request #{pr['number']}: no test build yet")
@@ -161,7 +164,8 @@ def fetch_previews(kept: Path):
             continue
         (dest / "pr.json").write_text(json.dumps({
             "pr": pr["number"], "title": pr["title"], "url": pr["html_url"], "branch": head["ref"],
-            "sha": run["head_sha"][:7], "current": run["head_sha"] == head["sha"]}))
+            "sha": run["head_sha"][:7], "current": run["head_sha"] == head["sha"],
+            "tests_failed": run.get("conclusion") != "success"}))
         found += 1
         print(f"pull request #{pr['number']}: build {run['run_number']} ({run['head_sha'][:7]})")
 

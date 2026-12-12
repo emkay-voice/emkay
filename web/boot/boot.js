@@ -77,6 +77,8 @@ function testCard(b) {
     el("h2", {}, t("versions.test_title", { pr: b.pr }), startedChip(b)),
     el("p", { class: "sub" }, b.title || ""),
     el("p", { class: "line" }, t("versions.line", { version: b.version || "?", build: b.build || "?", date: date(b.built) })),
+    // its site is there before its tests are done; one failed: say so (it may be what is being fixed)
+    b.tests_failed ? el("p", { class: "warn" }, t("versions.test_failed")) : null,
     dataWarning(b),
     b.url ? el("ul", {}, el("li", {}, el("a", { href: b.url, target: "_blank", rel: "noopener" }, t("versions.test_link")))) : null,
     el("div", { class: "buttons" }, blocked
