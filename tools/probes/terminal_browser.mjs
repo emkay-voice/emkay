@@ -49,7 +49,7 @@ async function boot() {
 const screen = () => js(`window.emkay.terminal.screen()`);
 // type a line, as the keys xterm.js would send
 async function type(line, wait = 2000) {
-  await js(`window.emkay.call("term_input", { id: "1", data: ${JSON.stringify(line + "\r")} }).then(() => true)`);
+  await js(`window.emkay.call("term_input", { sid: "1", data: ${JSON.stringify(line + "\r")} }).then(() => true)`);
   await sleep(wait);
 }
 
