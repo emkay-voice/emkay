@@ -23,6 +23,7 @@ it to Emkay:
 import asyncio
 import collections
 import json
+import io
 import logging
 import sys
 import threading
@@ -32,7 +33,7 @@ from . import profile
 
 #: what *Turn on the terminal* installs (0.1.0a13: also clip, open, issue/discuss,
 #: python, download/upload, mount and autostart, which this Host answers)
-SPEC = "emkay-terminal>=0.1.0a13"
+SPEC = "emkay-terminal>=0.1.0a25"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 
@@ -140,7 +141,7 @@ async def _load_from(skill_id, folder, requirements):
             if n.endswith((".pyc", ".remote")):
                 continue
             full = os.path.join(root, n)
-            with open(full, "rb") as f:
+            with io.open(full, "rb") as f:
                 files[os.path.relpath(full, folder).replace(os.sep, "/")] = base64.b64encode(f.read()).decode()
     return json.loads(await dev.load(skill_id, json.dumps(files), json.dumps(list(requirements))))
 

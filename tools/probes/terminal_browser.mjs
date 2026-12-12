@@ -47,6 +47,17 @@ async function boot() {
 }
 // what the terminal shows now, as text
 const screen = () => js(`window.emkay.terminal.screen()`);
+// a check: true or false – and when false, what the terminal showed, to see why in the log
+async function check(name, ok) {
+  log(`${name}: ${ok}`);
+  if (!ok) log(`  ${name} screen: ${JSON.stringify((await screen()).split("\n").slice(-12).join("\n"))}`);
+}
+// wait until the terminal shows a text (or a regex matches), up to `seconds`
+async function shows(what, seconds) {
+  const test = what instanceof RegExp ? (t) => what.test(t) : (t) => t.includes(what);
+  for (let i = 0; i < seconds * 2; i++) { if (test(await screen())) return true; await sleep(500); }
+  return false;
+}
 // type a line, as the keys xterm.js would send
 async function type(line, wait = 2000) {
   await js(`window.emkay.call("term_input", { sid: "1", data: ${JSON.stringify(line + "\r")} }).then(() => true)`);
@@ -70,6 +81,20 @@ try {
   await until(`window.emkay.terminal.screen().includes("emkay@app")`, 60, "the prompt");
   const welcome = await screen();
   log(`welcome: face=${welcome.includes("◉   ◉")} title=${welcome.includes("E M K A Y   T E R M I N A L")}`);
+  // a wide window (1100 px): the terminal on the left, Emkay's face in a phone-wide column on the right (#311)
+  const sides = await js(`(() => { const p = document.getElementById("terminal").getBoundingClientRect();
+    const f = document.querySelector(".visage2, iframe#face, body").getBoundingClientRect();
+    return JSON.stringify({ beside: window.emkay.terminal.beside, term: [Math.round(p.left), Math.round(p.right)],
+      face: [Math.round(f.left), Math.round(f.right)] }); })()`);
+  log(`beside: ${sides}`);
+  const s = JSON.parse(sides);
+  if (!s.beside || s.face[0] < s.term[1] - 2 || s.face[1] - s.face[0] > 470) throw new Error("not beside Emkay");
+  await js(`document.querySelector("#terminal .terminal-side").click(); true`);
+  await sleep(300);
+  if (await js(`window.emkay.terminal.beside`)) throw new Error("the switch didn't put it over Emkay");
+  await js(`document.querySelector("#terminal .terminal-side").click(); true`);
+  await sleep(300);
+  log(`switch: ${await js(`window.emkay.terminal.beside`)}`);
   await type("ls -1 /opt/emkay/skills | grep -c emkay-voice");
   const count = Number((await screen()).split("\n").filter((l) => /^\d+$/.test(l.trim())).pop());
   log(`skills listed: ${count > 5}`);
@@ -77,8 +102,8 @@ try {
   log(`status: ${/Terminal\s+\S+/.test(await screen())}`);
   // OVOS' own tools: a sentence through the pipeline, as raspOVOS' ovos-say-to
   await type("clear");
-  await type('ovos-say-to "what time is it"', 15000);
-  log(`say-to: ${(await screen()).includes("» ")}`);
+  await type('ovos-say-to "what time is it"', 500);
+  await check("say-to", await shows("» ", 60));   // the first answer in a browser can take half a minute
   await type("clear");
   await type("df -h; free -h", 3000);
   const sys = await screen();
@@ -87,15 +112,16 @@ try {
   await type("clear");
   await type("git clone github.com/emkay-voice/ovos-skill-hello-example ~/hello", 20000);
   log(`cloned: ${(await screen()).includes("Cloned emkay-voice/ovos-skill-hello-example")}`);
-  await type("emkay skills load ~/hello", 30000);
-  log(`loaded: ${/loaded in [\d.]+ s/.test(await screen())}`);
+  await type("emkay skills load ~/hello", 500);
+  await check("loaded", await shows(/loaded in [\d.]+ s/, 60));
   // an edit to a skill that came with the site: into the overlay, in emkay diff
   await type("clear");
-  await type("echo 'Probe was here' >> /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog", 4000);
+  await type("echo 'Probe was here' >> /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog", 500);
+  await shows(/\$ *$/, 60);   // the first write copies the skill into the overlay
   await type("cat /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog");
-  log(`edited: ${(await screen()).includes("\nProbe was here")}`);
+  await check("edited", (await screen()).includes("\nProbe was here"));
   await type("emkay diff ovos-skill-hygge.emkay-voice");
-  log(`diff: ${(await screen()).includes("+Probe was here")}`);
+  await check("diff", (await screen()).includes("+Probe was here"));
   await type("emkay reset ovos-skill-hygge.emkay-voice");
   log(`reset: ${/1 change/.test(await screen())}`);
   // Python in Emkay's own process, with the skills there
