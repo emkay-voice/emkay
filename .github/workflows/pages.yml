@@ -229,6 +229,25 @@ jobs:
           python tools/wheelplan.py wheelhouse node_modules/pyodide/pyodide-lock.json > plan.json
           EMKAY_M2V=m2v EMKAY_OWW=oww EMKAY_VISION=vision python tools/build_site.py wheelhouse plan.json intents/*
           du -sh build/site
+      # the same site as one download, for serving Emkay yourself (Emkay
+      # – packed before the browser tests, so a pull request's test build at
+      # /pr/<n>/ is there even when a test fails: to try what it is about
+      # without waiting for every test (test-builds.yml). main only deploys
+      # when they all pass.
+      # Home, issue #30); published by the bundle job once it is deployed
+      - name: Pack the site for self-hosting
+        run: |
+          tar -czf build/emkay-site.tar.gz -C build/site .
+          cp build/site/build.json build/emkay-site.json
+          (cd build && sha256sum emkay-site.tar.gz > emkay-site.tar.gz.sha256)
+          ls -l build/emkay-site.*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emkay-site
+          path: |
+            build/emkay-site.tar.gz
+            build/emkay-site.tar.gz.sha256
+            build/emkay-site.json
       # the site in a real headless Chrome before it goes out: first start
       # and setup, languages, installing a skill, a dialog transformer, the
       # browser PHAL plugin (tools/probes/ci.py); a failure stops the deploy
@@ -245,21 +264,6 @@ jobs:
           name: probe-logs
           path: build/probe-logs
           retention-days: 7
-      # the same site as one download, for serving Emkay yourself (Emkay
-      # Home, issue #30); published by the bundle job once it is deployed
-      - name: Pack the site for self-hosting
-        run: |
-          tar -czf build/emkay-site.tar.gz -C build/site .
-          cp build/site/build.json build/emkay-site.json
-          (cd build && sha256sum emkay-site.tar.gz > emkay-site.tar.gz.sha256)
-          ls -l build/emkay-site.*
-      - uses: actions/upload-artifact@v4
-        with:
-          name: emkay-site
-          path: |
-            build/emkay-site.tar.gz
-            build/emkay-site.tar.gz.sha256
-            build/emkay-site.json
             build/emkay-lock.txt
           # kept 90 days: the next builds keep this one next to them on the
           # site (/b/<n>/, tools/kept_builds.py, #216)
