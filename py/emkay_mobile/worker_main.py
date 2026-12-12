@@ -787,6 +787,41 @@ async def gh_remove(name: str) -> str:
     return json.dumps(await _pip("ovos.pip.uninstall", {"packages": [name]}))
 
 
+def term_available() -> bool:
+    """Is Emkay Terminal installed? (terminal.py, #305)"""
+    from . import terminal
+    return terminal.available()
+
+
+async def term_turn_on() -> str:
+    """*Turn on the terminal*: install it like a skill. JSON {ok, error, detail}."""
+    from . import terminal
+    return json.dumps(await terminal.turn_on(_pip))
+
+
+def term_open(sid: str, cols: int, rows: int, lang: str = "", version: str = "", device: str = "") -> bool:
+    """A terminal for the page's panel (web/terminal.js); it writes "term" messages.
+    `device`: what the browser tells about the device (JSON: storage, memory, cores), for df/free/top."""
+    from ovos_config import Configuration
+    from . import terminal
+    return terminal.open(sid, cols, rows, lang or Configuration().get("lang", "en-us"), version, _post, device)
+
+
+def term_input(sid: str, data: str):
+    from . import terminal
+    terminal.input(sid, data)
+
+
+def term_resize(sid: str, cols: int, rows: int):
+    from . import terminal
+    terminal.resize(sid, cols, rows)
+
+
+def term_close(sid: str):
+    from . import terminal
+    terminal.close(sid)
+
+
 async def house_persona(on: bool) -> str:
     """The switch "Ask the house's assistant when I don't know" (house_persona.py).
     JSON {ok, error?, detail?, lent?}."""

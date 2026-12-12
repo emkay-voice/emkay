@@ -195,6 +195,13 @@ function syncfs(populate) {
   return new Promise((ok, fail) => py.FS.syncfs(populate, (e) => (e ? fail(e) : ok())));
 }
 
+/** Emkay Terminal: what its commands changed in ~/.local is kept, once typing pauses (#305). */
+let termTimer = null;
+function termKeep() {
+  clearTimeout(termTimer);
+  termTimer = setTimeout(() => syncfs(false).catch(() => {}), 2000);
+}
+
 /**
  * The languages OVOS will boot in, of those the site has pre-trained
  * intents for: its `lang` and `secondary_langs` as ovos-config merges them
@@ -519,6 +526,26 @@ const commands = {
     await syncfs(false);
     return out;
   },
+  // Emkay Terminal (web/terminal.js, py/emkay_mobile/terminal.py, #305):
+  // installed when turned on; what it writes comes back as "term" messages
+  term_available: () => !!main?.term_available(),
+  term_turn_on: async () => {
+    const out = JSON.parse(await main.term_turn_on());
+    await syncfs(false);   // the package is in ~/.local: kept for the next reload
+    return out;
+  },
+  term_open: async ({ id, cols, rows, lang }) => {
+    const b = await build;
+    // what the browser tells about the device, for df, free and top
+    const est = await navigator.storage?.estimate?.().catch(() => null);
+    const device = JSON.stringify({ quota: est?.quota || 0, usage: est?.usage || 0,
+      deviceMemory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 1, ua: navigator.userAgent });
+    return main.term_open(String(id), cols, rows, lang || "", `Emkay ${b.version} · build ${b.build}`, device);
+  },
+  // a command may wait (JSPI), and what it changed in ~/.local is kept a moment later
+  term_input: async ({ id, data }) => { await promising(main.term_input, String(id), String(data)); termKeep(); },
+  term_resize: ({ id, cols, rows }) => main.term_resize(String(id), cols, rows),
+  term_close: ({ id }) => { main.term_close(String(id)); termKeep(); },
   /** Run a line of Python and return its value as text (for debugging). */
   python: ({ code }) => String(py.runPython(code)),
   /** The same through runPythonAsync: Python that may wait (JSPI – a model run, pyodide.ffi.run_sync; issue #20). */

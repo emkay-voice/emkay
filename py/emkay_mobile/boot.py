@@ -998,6 +998,10 @@ def start(on_message=None, user_config=None) -> dict:
     SessionManager.reset_default_session()
     if sys.platform == "emscripten":
         browser.adapt_ovos()
+    # Emkay Terminal (terminal.py, #305): its edits to installed skills laid back
+    # before they load, and the last log lines kept from here on (ologs)
+    from . import terminal
+    terminal.prepare()
 
     from ovos_core.skill_manager import SkillManager
     _bus = FakeBus()

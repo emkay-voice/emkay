@@ -1,0 +1,136 @@
+// Emkay – Emkay Terminal's panel (#305): a shell into the Emkay that's running,
+// for those who love one (emkay-voice/terminal).
+//
+// Not one of Emkay's defaults, and not offered on phones unless it is already
+// there: under About Emkay, for developers, *Terminal* asks once to turn it on
+// – which installs it like a skill – and it is behind the settings lock
+// (lock.js), as a terminal can change Emkay's settings and install packages.
+//
+// The shell is Python in the worker (py/emkay_mobile/terminal.py); this only
+// shows it: xterm.js (copied into the site's xterm/ by tools/build_site.py,
+// loaded the first time the panel opens) sends the keys with term_input and
+// writes what comes back as "term" messages. Emkay keeps running and
+// listening behind the panel.
+
+const coarse = () => matchMedia("(pointer: coarse)").matches;
+
+/**
+ * @param {object} o
+ * @param {(cmd: string, args?: object) => Promise<any>} o.call   worker commands
+ * @param {(kind: string, fn: Function) => void} o.on   worker messages
+ * @param {(key: string, vars?: object) => string} o.t
+ * @param {{allow: () => Promise<boolean>}} o.lock
+ * @param {boolean} o.can   this brain has the local OVOS to open a terminal in
+ */
+export function createTerminal({ call, on, t, lock, can }) {
+  let xterm = null, fit = null, panel = null, sid = 0, installed = false;
+
+  /** Load xterm.js and its CSS, once. */
+  async function load() {
+    if (xterm) return;
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "xterm/xterm.css";
+    document.head.append(css);
+    const [{ Terminal }, { FitAddon }] = await Promise.all([import("./xterm/xterm.mjs"), import("./xterm/addon-fit.mjs")]);
+    xterm = new Terminal({
+      cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: false,
+      fontFamily: "ui-monospace, 'DejaVu Sans Mono', Menlo, Consolas, monospace",
+      theme: { background: "#000000", foreground: "#e6e6e6", cursor: "#22a7f0" },
+    });
+    fit = new FitAddon();
+    xterm.loadAddon(fit);
+    xterm.open(panel.querySelector(".terminal-screen"));
+    xterm.onData((data) => call("term_input", { id: String(sid), data }).catch(() => {}));
+    xterm.onResize(({ cols, rows }) => call("term_resize", { id: String(sid), cols, rows }).catch(() => {}));
+    new ResizeObserver(() => { if (!panel.hidden) fit.fit(); }).observe(panel);
+  }
+
+  function build() {
+    panel = document.createElement("div");
+    panel.id = "terminal";
+    panel.className = "terminal";
+    panel.hidden = true;
+    panel.innerHTML = `<div class="terminal-bar"><img src="menu/terminal.svg" alt=""><b>Emkay Terminal</b>
+      <button type="button" class="terminal-close"></button></div><div class="terminal-screen"></div>`;
+    panel.querySelector(".terminal-close").onclick = () => close();
+    document.body.append(panel);
+    on("term", (d) => {
+      const m = JSON.parse(d.payload);
+      // reboot: what is kept is saved, and Emkay starts again
+      if (m.reload) return call("sync").catch(() => {}).then(() => location.reload());
+      if (m.id !== String(sid) || !xterm) return;
+      if (m.closed) return close(true);
+      xterm.write(m.data);
+    });
+  }
+
+  /** Open the panel with a new terminal (the welcome and a prompt). */
+  async function open() {
+    if (!panel) build();
+    panel.querySelector(".terminal-close").textContent = t("close");
+    panel.hidden = false;
+    await load();
+    fit.fit();
+    xterm.reset();
+    sid += 1;
+    await call("term_open", { id: String(sid), cols: xterm.cols, rows: xterm.rows, lang: "" });   // "": the terminal speaks OVOS' language, as Emkay does
+    xterm.focus();
+  }
+
+  /** Close it (exit or Ctrl+D in the shell, or the button). */
+  function close(fromShell = false) {
+    if (!panel) return;
+    panel.hidden = true;
+    if (!fromShell) call("term_close", { id: String(sid) }).catch(() => {});
+  }
+
+  /** Asked once: turn it on (installs it like a skill). */
+  function offer() {
+    return new Promise((resolve) => {
+      const box = document.createElement("div");
+      box.className = "menu";
+      box.innerHTML = `<div class="menu-card setup-card"><h2 class="with-icon card-title">
+        <img src="menu/terminal.svg" alt=""><span>Emkay Terminal</span></h2><p class="small"></p>
+        <p class="error" hidden></p><button type="button"></button><button type="button" class="secondary"></button></div>`;
+      const [hint, err] = box.querySelectorAll("p");
+      const [yes, no] = box.querySelectorAll("button");
+      hint.textContent = t("terminal.offer");
+      yes.textContent = t("terminal.turn_on");
+      no.textContent = t("close");
+      const done = (ok) => { box.remove(); resolve(ok); };
+      no.onclick = () => done(false);
+      yes.onclick = async () => {
+        yes.disabled = no.disabled = true;
+        yes.textContent = t("terminal.turning_on");
+        const out = await call("term_turn_on").catch((e) => ({ ok: false, error: String(e) }));
+        if (out?.ok) return done(true);
+        err.textContent = t("terminal.failed", { error: out?.error || "?" });
+        err.hidden = false;
+        yes.textContent = t("terminal.turn_on");
+        yes.disabled = no.disabled = false;
+      };
+      document.body.append(box);
+    });
+  }
+
+  return {
+    /** Should About offer *Terminal*? Not on phones, unless it is already there. */
+    async refresh(button) {
+      installed = can && !!(await call("term_available").catch(() => false));
+      button.hidden = !can || (coarse() && !installed);
+    },
+    /** *Terminal* in About: the lock, then turning it on once, then the panel. */
+    async start(beforeOpen) {
+      if (!(await lock.allow())) return;
+      if (!installed) {
+        installed = !!(await call("term_available").catch(() => false));
+        if (!installed && !(await offer())) return;
+        installed = true;
+      }
+      beforeOpen?.();
+      await open();
+    },
+    get open() { return !!panel && !panel.hidden; },
+  };
+}
