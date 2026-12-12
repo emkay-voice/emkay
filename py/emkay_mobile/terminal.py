@@ -32,7 +32,8 @@ import time
 from . import profile
 
 #: what *Turn on the terminal* installs (0.1.0a13: also clip, open, issue/discuss,
-#: python, download/upload, mount and autostart, which this Host answers)
+#: python, download/upload, mount and autostart, which this Host answers; 0.1.0a21:
+#: emkay export into Emkay Code's workspace; 0.1.0a25: a quick overlay)
 SPEC = "emkay-terminal>=0.1.0a25"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
@@ -297,6 +298,21 @@ def _host_class():
             _post("term", json.dumps({"id": self.sid, "download": name}), bytes(data))
             return True
 
+        # Emkay Code (code#27): nano opens VS Code's editor on the file (emkay-live:<path>,
+        # read and written through fs() below), and emkay export goes into the workspace.
+        # Only for the editor's sessions ("code-…"); the panel keeps nano.
+        def edit(self, path):
+            if not str(self.sid).startswith("code-"):
+                return None
+            _post("term", json.dumps({"id": self.sid, "edit": path}))
+            return True
+
+        def export(self, name, data):
+            if not str(self.sid).startswith("code-"):
+                return None
+            _post("term", json.dumps({"id": self.sid, "export": name}), bytes(data))
+            return True
+
         async def upload(self):
             import base64
             files = await _ask("upload", self.sid) or []
@@ -407,6 +423,80 @@ def open(sid: str, cols: int, rows: int, lang: str, version: str, post, device: 
     _sessions[sid] = session
     session.start()
     return True
+
+
+_fs = None
+
+
+def fs(op: str, path: str, data: str = "") -> str:
+    """Emkay's files for Emkay Code's editor (its emkay-live: file system, code#27), the way
+    the terminal sees them: /opt/emkay/skills/<skill> and the rest, and a write goes through
+    the overlay like nano's, so it is kept and survives an update.
+    op: stat, list, read (data: base64), write (data: base64), mkdir, delete, rename (data: to),
+    places (where the skills, settings, data and Python are).
+    JSON {ok, …} – {ok: false, error: "notfound"|"dir"|<why>}."""
+    import base64
+    import os
+    global _fs
+    from emkay_terminal.fs import FS
+    from emkay_terminal.overlay import Overlay
+    if _fs is None:
+        _fs = FS(_host_class()("en-us", "", {}), _overlay or Overlay())
+    f = _fs
+    if op == "places":
+        # where things are, for Emkay Code's "Emkay's files" view (code#29)
+        import sysconfig
+        home = os.path.expanduser("~")
+        places = [("skills", f.SKILLS), ("settings", os.path.join(home, ".config", "mycroft")),
+                  ("data", os.path.join(home, ".local", "share", "mycroft")),
+                  ("python", sysconfig.get_paths().get("purelib", "")), ("all", "/")]
+        return json.dumps({"ok": True, "places": [[k, p] for k, p in places if p and f.exists(p)]})
+    try:
+        if op != "write" and op != "mkdir" and not f.exists(path):
+            return json.dumps({"ok": False, "error": "notfound"})
+        if op == "stat":
+            st = f.stat(path)
+            return json.dumps({"ok": True, "dir": f.isdir(path), "size": getattr(st, "st_size", 0) if st else 0,
+                               "mtime": int((getattr(st, "st_mtime", 0) if st else 0) * 1000)})
+        if op == "list":
+            return json.dumps({"ok": True, "entries": [[n, f.isdir(path.rstrip("/") + "/" + n)]
+                                                       for n in f.listdir(path)]})
+        if op == "read":
+            if f.isdir(path):
+                return json.dumps({"ok": False, "error": "dir"})
+            return json.dumps({"ok": True, "data": base64.b64encode(f.read_bytes(path)).decode()})
+        if op == "write":
+            parent = path.rstrip("/").rsplit("/", 1)[0] or "/"
+            if not f.exists(parent):
+                f.mkdir(parent, parents=True)
+            f.write_bytes(path, base64.b64decode(data or ""))
+            return json.dumps({"ok": True, "skill": _skill_of(f, path)})
+        if op == "mkdir":
+            f.mkdir(path, parents=True)
+            return json.dumps({"ok": True})
+        if op == "delete":
+            f.remove(path, recursive=True)
+            return json.dumps({"ok": True})
+        if op == "rename":
+            f.rename(path, data)
+            return json.dumps({"ok": True})
+    except OSError as e:
+        return json.dumps({"ok": False, "error": e.strerror or str(e)})
+    return json.dumps({"ok": False, "error": f"no such op: {op}"})
+
+
+def _skill_of(f, path):
+    """The skill a file belongs to (for Emkay Code's *Reload the skill*), or None."""
+    root = f.SKILLS.rstrip("/") + "/"
+    vpath = f.abs(path)
+    if vpath.startswith(root):
+        return vpath[len(root):].split("/")[0]
+    import os
+    real = os.path.realpath(f.real(vpath) or "")
+    for sid, folder in f.skills().items():
+        if real.startswith(os.path.realpath(folder) + os.sep):
+            return sid
+    return None
 
 
 def input(sid: str, data: str):
