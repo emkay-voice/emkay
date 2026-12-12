@@ -75,6 +75,14 @@ try {
   log(`skills listed: ${count > 5}`);
   await type("emkay status");
   log(`status: ${/Terminal\s+\S+/.test(await screen())}`);
+  // OVOS' own tools: a sentence through the pipeline, as raspOVOS' ovos-say-to
+  await type("clear");
+  await type('ovos-say-to "what time is it"', 15000);
+  log(`say-to: ${(await screen()).includes("» ")}`);
+  await type("clear");
+  await type("df -h; free -h", 3000);
+  const sys = await screen();
+  log(`df/free: ${sys.includes("Emkay") && sys.includes("Python")}`);
   // an edit to a skill that came with the site: into the overlay, in emkay diff
   await type("clear");
   await type("echo 'Probe was here' >> /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog", 4000);

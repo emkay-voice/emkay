@@ -57,6 +57,8 @@ export function createTerminal({ call, on, t, lock, can }) {
     document.body.append(panel);
     on("term", (d) => {
       const m = JSON.parse(d.payload);
+      // reboot: what is kept is saved, and Emkay starts again
+      if (m.reload) return call("sync").catch(() => {}).then(() => location.reload());
       if (m.id !== String(sid) || !xterm) return;
       if (m.closed) return close(true);
       xterm.write(m.data);

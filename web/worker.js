@@ -536,7 +536,11 @@ const commands = {
   },
   term_open: async ({ id, cols, rows, lang }) => {
     const b = await build;
-    return main.term_open(String(id), cols, rows, lang || "", `Emkay ${b.version} · build ${b.build}`);
+    // what the browser tells about the device, for df, free and top
+    const est = await navigator.storage?.estimate?.().catch(() => null);
+    const device = JSON.stringify({ quota: est?.quota || 0, usage: est?.usage || 0,
+      deviceMemory: navigator.deviceMemory || 0, cores: navigator.hardwareConcurrency || 1, ua: navigator.userAgent });
+    return main.term_open(String(id), cols, rows, lang || "", `Emkay ${b.version} · build ${b.build}`, device);
   },
   // a command may wait (JSPI), and what it changed in ~/.local is kept a moment later
   term_input: async ({ id, data }) => { await promising(main.term_input, String(id), String(data)); termKeep(); },

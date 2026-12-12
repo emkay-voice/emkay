@@ -6,29 +6,94 @@ defaults – *Turn on the terminal* (About Emkay, for developers) installs it
 like a skill, behind the settings lock (web/terminal.js). Here is what ties
 it to Emkay:
 
-  - EmkayHost: what the terminal asks about the OVOS it runs in – the name in
-    the prompt, Emkay's version and profile, and a timer for `tail -f`
-    (asyncio's, which in Pyodide is the page's setTimeout: a worker has no
+  - EmkayHost: what the terminal asks about the OVOS it runs in, answered
+    from Emkay's worker – the name in the prompt, Emkay's version and
+    profile, the bus (boot.bus()), the logs (a ring kept from the start, see
+    keep_logs), what the device is as the browser tells it (storage, memory,
+    cores – for df, free, top), what runs in the worker (ps, systemctl),
+    reboot (the page starts again), and a timer on asyncio (a worker has no
     threads to spare)
   - open/input/resize/close: one Session per panel; what it writes goes to
     the page as "term" messages for xterm.js
-  - apply_overlay(): called by boot.start before the skills load, so edits
-    made in the terminal to installed skills are laid back (the skills that
-    come with the site are read-only, so the terminal keeps edited ones as a
-    copy in ~/.local, first on sys.path)
+  - prepare(): called by boot.start before the skills load: the terminal's
+    edits to installed skills are laid back (the skills that come with the
+    site are read-only, so edited ones are kept as a copy in ~/.local, first
+    on sys.path), and the log ring starts
 """
 import asyncio
+import collections
 import json
+import logging
 import sys
+import threading
+import time
 
 from . import profile
 
-#: what *Turn on the terminal* installs
-SPEC = "git+https://github.com/emkay-voice/terminal"
+#: what *Turn on the terminal* installs (the bus, the logs and the device for
+#: its OVOS tools and df/free/top need 0.1.0a2)
+SPEC = "emkay-terminal>=0.1.0a2"
+#: when the worker's Python started (the terminal's uptime)
+STARTED = time.time()
 
 _sessions = {}
 _overlay = None
 _post = None   # worker_main._post, given by open()
+
+# -- the logs: a ring of the last lines, from the start ---------------------------------
+
+_ring = collections.deque(maxlen=3000)
+_followers = []
+
+
+class _RingHandler(logging.Handler):
+    def emit(self, record):
+        try:
+            line = f"{self.format(record)}"
+        except Exception:
+            return
+        _ring.append(line)
+        for fn in list(_followers):
+            try:
+                fn(line)
+            except Exception:
+                pass
+
+
+_handler = None
+
+
+def keep_logs():
+    """Keep the last log lines for ologs: on the root logger and every logger
+    with its own handlers (OVOS' loggers don't propagate), and on the ones
+    ovos-utils makes later."""
+    global _handler
+    if _handler is not None:
+        return
+    _handler = _RingHandler()
+    _handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(module)s:%(funcName)s:%(lineno)d - %(levelname)s - %(message)s"))
+    logging.getLogger().addHandler(_handler)
+    for logger in list(logging.Logger.manager.loggerDict.values()):
+        if isinstance(logger, logging.Logger) and logger.handlers and not logger.propagate:
+            logger.addHandler(_handler)
+    try:
+        from ovos_utils.log import LOG
+        made = LOG.create_logger
+
+        def create_logger(name, tostdout=False):
+            logger = made(name, tostdout)
+            if _handler not in logger.handlers:
+                logger.addHandler(_handler)
+            return logger
+        LOG.create_logger = create_logger
+    except Exception:
+        pass
+
+
+def prepare():
+    """Before the skills load: the terminal's edits back, and the log ring."""
+    keep_logs()
+    return apply_overlay()
 
 
 def available() -> bool:
@@ -63,9 +128,11 @@ def _host_class():
     class EmkayHost(Host):
         name = "app"
 
-        def __init__(self, lang, version):
+        def __init__(self, lang, version, device):
             super().__init__(lang)
             self._version = version
+            self._device = device or {}
+            self.started = STARTED
             try:
                 self.profile = profile.current()
             except Exception:
@@ -73,6 +140,92 @@ def _host_class():
 
         def version(self):
             return self._version or super().version()
+
+        # the bus in this worker; what is sent is handed over to the event loop, as the listener does
+        def bus(self):
+            if self._bus is None:
+                try:
+                    from emkay_terminal.host import Bus
+                    from ovos_bus_client.message import Message
+                    from . import boot
+                    from .browser import hand_over
+
+                    class WorkerBus(Bus):
+                        def send(self, msg_type, data=None, context=None):
+                            msg = self.Message(msg_type, data or {}, context or {"source": "terminal"})
+                            hand_over(lambda: self.client.emit(msg))
+                    self._bus = WorkerBus(boot.bus(), Message)
+                except Exception:
+                    return None
+            return self._bus
+
+        def loaded_skills(self):
+            try:
+                from . import boot
+                return set(boot._manager.plugin_skills.keys())
+            except Exception:
+                return None
+
+        def logs(self, lines=200):
+            return list(_ring)[-lines:]
+
+        def follow_logs(self, fn):
+            _followers.append(fn)
+            return lambda: fn in _followers and _followers.remove(fn)
+
+        def device(self):
+            d = self._device
+            memory = {}
+            try:
+                import pyodide_js
+                memory["python"] = {"total": 4 << 30, "used": pyodide_js._module.HEAP8.length,
+                                    "note": "WebAssembly (wasm32: at most 4 GB)"}
+            except Exception:
+                pass
+            try:
+                import js
+                pm = js.performance.memory
+                memory["page"] = {"total": int(pm.jsHeapSizeLimit), "used": int(pm.usedJSHeapSize)}
+            except Exception:
+                pass
+            if d.get("deviceMemory"):
+                memory["device"] = {"total": int(float(d["deviceMemory"]) * (1 << 30)), "used": None,
+                                    "note": "as the browser tells it (rounded)"}
+            storage = []
+            if d.get("quota"):
+                storage.append({"name": "Emkay", "total": int(d["quota"]), "used": int(d.get("usage") or 0),
+                                "note": "the browser's storage for Emkay: settings, skills, models"})
+            return {"platform": d.get("ua") or "Browser", "node": "app.emkay.ai",
+                    "cores": int(d.get("cores") or 1), "memory": memory, "storage": storage}
+
+        def processes(self):
+            rows, n = [], 0
+            for s in self.services():
+                n += 1
+                rows.append({"pid": n, "name": s["name"], "what": s.get("what", ""), "since": s["since"]})
+            for sid in sorted(self.loaded_skills() or []):
+                n += 1
+                rows.append({"pid": n, "name": sid, "what": "skill", "since": STARTED})
+            for t in threading.enumerate():
+                n += 1
+                rows.append({"pid": n, "name": t.name, "what": "thread", "since": STARTED})
+            try:
+                tasks = asyncio.all_tasks(asyncio.get_event_loop())
+                n += 1
+                rows.append({"pid": n, "name": "asyncio", "what": f"{len(tasks)} tasks", "since": STARTED})
+            except Exception:
+                pass
+            return rows
+
+        def services(self):
+            what = "in Emkay's worker"
+            return [{"name": name, "active": True, "since": STARTED, "what": what}
+                    for name in ("ovos", "ovos-audio", "ovos-listener", "ovos-phal", "ovos-gui")]
+
+        def restart(self):
+            # the page saves what is kept and starts again (web/terminal.js)
+            _post("term", json.dumps({"reload": True}))
+            return True
 
         def every(self, seconds, fn):
             loop = asyncio.get_event_loop()
@@ -98,7 +251,7 @@ def _host_class():
     return EmkayHost
 
 
-def open(sid: str, cols: int, rows: int, lang: str, version: str, post) -> bool:
+def open(sid: str, cols: int, rows: int, lang: str, version: str, post, device: str = "") -> bool:
     """A new terminal for the panel `sid`: the welcome and the first prompt."""
     global _post
     _post = post
@@ -109,7 +262,11 @@ def open(sid: str, cols: int, rows: int, lang: str, version: str, post) -> bool:
     def write(text, sid=sid):
         _post("term", json.dumps({"id": sid, "data": text}))
 
-    host = _host_class()(lang, version)
+    try:
+        info = json.loads(device) if device else {}
+    except ValueError:
+        info = {}
+    host = _host_class()(lang, version, info)
     session = Session(write, host=host, lang=lang, cols=int(cols), rows=int(rows),
                       overlay=_overlay or Overlay())
     session.on_close = lambda sid=sid: (_sessions.pop(sid, None),

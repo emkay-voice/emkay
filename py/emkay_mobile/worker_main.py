@@ -799,11 +799,12 @@ async def term_turn_on() -> str:
     return json.dumps(await terminal.turn_on(_pip))
 
 
-def term_open(sid: str, cols: int, rows: int, lang: str = "", version: str = "") -> bool:
-    """A terminal for the page's panel (web/terminal.js); it writes "term" messages."""
+def term_open(sid: str, cols: int, rows: int, lang: str = "", version: str = "", device: str = "") -> bool:
+    """A terminal for the page's panel (web/terminal.js); it writes "term" messages.
+    `device`: what the browser tells about the device (JSON: storage, memory, cores), for df/free/top."""
     from ovos_config import Configuration
     from . import terminal
-    return terminal.open(sid, cols, rows, lang or Configuration().get("lang", "en-us"), version, _post)
+    return terminal.open(sid, cols, rows, lang or Configuration().get("lang", "en-us"), version, _post, device)
 
 
 def term_input(sid: str, data: str):
