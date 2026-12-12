@@ -318,12 +318,53 @@ def _merge(base: dict, extra: dict) -> dict:
     return base
 
 
+#: Where a user mycroft.conf that couldn't be read was kept (#307) – the page
+#: says so at start; None when it was fine.
+broken_kept = None
+
+
+def _keep_broken(text: str):
+    """Keep a broken user mycroft.conf next to it before anything is written
+    over it: mycroft.conf.broken, or with a time stamp if that is taken by
+    another one. The same broken text is kept only once."""
+    global broken_kept
+    base = CONF_PATH + ".broken"
+    target = base
+    if os.path.exists(base):
+        try:
+            with open(base) as f:
+                if f.read() == text:
+                    broken_kept = base
+                    return
+        except OSError:
+            pass
+        target = base + time.strftime("-%Y%m%d-%H%M%S")
+    try:
+        with open(target, "w") as f:
+            f.write(text)
+        broken_kept = target
+        print(f"[emkay] {CONF_PATH} couldn't be read – kept as {target}", flush=True)
+    except OSError:
+        pass
+
+
 def read_user_config() -> dict:
-    """The user mycroft.conf as a dict ({} if there is none or it is broken)."""
+    """The user mycroft.conf as a dict ({} if there is none or it is broken).
+
+    Whole-line // comments are allowed, as OpenVoiceOS reads it
+    (load_commented_json). A broken one is kept as mycroft.conf.broken first,
+    so writing a setting never loses what was in it (#307)."""
     try:
         with open(CONF_PATH) as f:
-            return json.load(f)
-    except (OSError, ValueError):
+            text = f.read()
+    except OSError:
+        return {}
+    try:
+        conf = json.loads("\n".join("" if line.lstrip().startswith("//") else line
+                                    for line in text.split("\n")))
+        return conf if isinstance(conf, dict) else {}
+    except ValueError:
+        _keep_broken(text)
         return {}
 
 
@@ -1039,6 +1080,8 @@ def start(on_message=None, user_config=None) -> dict:
                 Configuration().get("listener", {}).get("wake_word") or "", {}),
             "stt_module": Configuration().get("stt", {}).get("module"),
             "light_after_crash": light_after_crash,   # "model" / "profile": app.js says so
+            # a user mycroft.conf that couldn't be read, kept next to it (#307): app.js says so
+            "conf_broken": os.path.basename(broken_kept) if broken_kept else None,
             # Emkay Light or the full Emkay (profile.py, #210), and whether
             # this start chose it (the first start says which)
             "profile": (read_user_config().get("emkay") or {}).get("profile") or "full",
