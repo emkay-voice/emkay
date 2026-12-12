@@ -38,8 +38,8 @@ from . import profile
 #: emkay export into Emkay Code's workspace; 0.1.0a25-a26: the overlay; 0.1.0a28:
 #: installed programs and Textual apps, emkay#319; 0.1.0a31: /etc, /proc, mount,
 #: dmesg, journalctl; 0.1.0a32-a35: shell scripts, Tab for programs,
-#: uname -v, terminal#52)
-SPEC = "emkay-terminal>=0.1.0a35"
+#: uname -v, terminal#52; 0.1.0a37: Ctrl+C stops a busy command)
+SPEC = "emkay-terminal>=0.1.0a37"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 
@@ -304,6 +304,18 @@ def _host_class():
                     "PRETTY_NAME": f"Emkay {full} – OpenVoiceOS in your browser",
                     "HOME_URL": "https://emkay.ai", "DOCUMENTATION_URL": "https://emkay.ai/manual",
                     "BUG_REPORT_URL": "https://github.com/emkay-voice/emkay/issues"}
+
+        def pause(self):
+            """A command is busy (Session.tick): Python here has one thread, so it stops a
+            moment and lets the page's messages through – the keys, Ctrl+C among them –
+            where this call can wait (JSPI); they come to the session as term_input."""
+            try:
+                from .browser import _really_wait, can_wait
+                if can_wait():
+                    _really_wait(0.001)
+            except Exception:
+                pass
+            return None
 
         def kernel_version(self):
             """uname -v: Emkay's build and when it was built, as a kernel's #n and date."""
