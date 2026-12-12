@@ -26,4 +26,4 @@ ovos-audio-transformer-plugin-overheard-manners>=0.1.0   # works without threads
 # Without deps: on the build machine it would bring peers' WebRTC extra
 # (aiortc, av - native; a browser has its own WebRTC). Its other dependencies,
 # ovos-workshop and peers, are in browser.txt; no [lan]: a browser can't use zeroconf
-ovos-skill-intercom>=0.3.1
+ovos-skill-intercom>=0.4.0
