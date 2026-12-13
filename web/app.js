@@ -191,7 +191,8 @@ const myJoin = (() => {
   const h = new URLSearchParams(location.hash.slice(1));
   if (!h.get("join")) return null;
   history.replaceState(null, "", location.pathname + location.search);
-  return { code: h.get("join") };
+  // "set it up like …" (#333): a name only – the setup itself is read from the group
+  return { code: h.get("join"), profile: h.get("profile") || "" };
 })();
 const call = brain.call;   // worker.js commands (local brain)
 // the control panel's code locks Emkay's own settings too (lock.js, #151)
@@ -461,6 +462,72 @@ function setupStarted() {
   }
 }
 
+/** Ask OVOS over the bus and wait for `${type}.response` (or null after `ms`). */
+function busAsk(type, data = {}, ms = 20000) {
+  return new Promise((resolve) => {
+    const answered = (raw) => {
+      let m;
+      try { m = JSON.parse(raw); } catch { return; }
+      if (m.type !== `${type}.response`) return;
+      brain.offMessage(answered);
+      clearTimeout(timer);
+      resolve(m.data || {});
+    };
+    const timer = setTimeout(() => { brain.offMessage(answered); resolve(null); }, ms);
+    brain.onMessage(answered);
+    brain.emit(type, data);
+  });
+}
+
+/**
+ * My Emkay (#333): every Emkay in a group publishes its own setup – language,
+ * Light or full, skills; never a code – under the values "emkay.devices", so
+ * my.emkay.ai can offer "set the new one up like this one". At every start.
+ */
+async function publishMySetup() {
+  const status = await busAsk("ovos.sync.status", {}, 15000);
+  if (!status?.joined || !status.device) return;
+  const profile = await call("share_setup").catch(() => null);
+  if (!profile) return;
+  profile.name = status.name || "";
+  brain.emit("ovos.sync.set", { ns: "emkay.devices", key: status.device, value: { name: status.name, profile } });
+}
+
+/**
+ * Joined My Emkay with "&profile=" (#333): read the setup – another of my
+ * Emkays' (device:<id>, from the group) or one of emkay.ai's (emkay:<id>) –
+ * lay it into this Emkay, and start again set up.
+ */
+async function setUpLike(ref) {
+  let setup = null;
+  try {
+    const [kind, id] = [ref.split(":")[0], ref.slice(ref.indexOf(":") + 1)];
+    if (kind === "emkay" && readySetup.NAME.test(id)) {
+      const r = await fetch(`setups/${id}.json`, { cache: "no-cache" });
+      if (r.ok) setup = readySetup.check(await r.json(), true);
+    } else if (kind === "device" && id) {
+      // the group was just read when joining; ask a few times, in case it is still on its way
+      for (let i = 0; i < 4 && !setup; i++) {
+        const got = await busAsk("ovos.sync.get", { ns: "emkay.devices", key: id });
+        setup = got?.value?.profile ? readySetup.check(got.value.profile, false) : null;
+        if (!setup) { brain.emit("ovos.sync.now", {}); await new Promise((r) => setTimeout(r, 4000)); }
+      }
+    }
+  } catch (e) { console.warn("[emkay] set up like", ref, e); }
+  if (!setup) {
+    caption(t("my.like_missing"), null, 12000);
+    openPanel("sync");
+    return;
+  }
+  // its persist is "once" here, and a kiosk from the group never: this is the person's own Emkay
+  setup.persist = "once";
+  caption(t("my.setting_up", { name: setup.name || "" }), null, 60000);
+  const out = await call("apply_setup_here", { setup }).catch((e) => ({ ok: false, error: String(e) }));
+  console.log(`[emkay] set up like ${ref}: ${JSON.stringify(out)}`);
+  if (!out?.ok) { caption(t("my.like_missing"), null, 12000); return; }
+  setTimeout(() => location.reload(), 1500);
+}
+
 /** "Share my setup" (#325): this Emkay as a link – language, profile and skills, never a code. */
 async function shareSetup() {
   const setup = await call("share_setup");
@@ -721,6 +788,8 @@ async function deviceInfo() {
         if (m.data?.error) {
           console.warn("[emkay] joining My Emkay:", m.data.error, m.data.detail || "");
           caption(t("my.join_failed"), null, 12000);
+        } else if (myJoin.profile) {
+          setUpLike(myJoin.profile);   // then it starts again, set up
         } else {
           caption(t("my.joined"), null, 9000);
           openPanel("sync");   // where this Emkay gets its name
@@ -729,6 +798,7 @@ async function deviceInfo() {
       brain.onMessage(answered);
       brain.emit("ovos.sync.join", myJoin);
     }
+    if (brain.kind === "local" && !theSetup) publishMySetup();
     startDevice(call);   // the phone's sensors and connectivity, for PHAL
     // Emkay with its own OVOS, connected to Home Assistant (ha-device.js)
     if (brain.kind === "local" && haLinkWanted()) {
@@ -2602,5 +2672,5 @@ $("activity-xray").onclick = () => {
   xray.show();
 };
 
-window.emkay = { whole: wholeEmkay, lock, call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
+window.emkay = { whole: wholeEmkay, lock, setUpLike, call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
   stt: () => sttModule };

@@ -331,6 +331,16 @@ PROBES = [
         r"ok   the code came back",
         r"ok   the skill's settings came back",
     ]),
+    # a new Emkay that joined My Emkay "like …" (#333): like another of my
+    # Emkays (its setup from the group's values) and like emkay.ai's demo
+    ("like_browser.mjs", {}, [], [
+        r'applied: \[emkay\] set up like device:probe-kitchen: \{"ok":true',
+        r"ok   the kitchen's setting is here",
+        r"ok   Emkay Light, like the kitchen",
+        r"ok   karaoke left out, like the kitchen",
+        r"home: /home/pyodide/\.config",
+        r"ok   set up like emkay.ai's demo for kids",
+    ]),
 ]
 
 

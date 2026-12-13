@@ -513,6 +513,11 @@ const commands = {
   share_setup: () => JSON.parse(main.share_setup()),
   whole_pack: () => main.whole_pack(),
   whole_summary: ({ raw }) => JSON.parse(main.whole_summary(String(raw))),
+  apply_setup_here: async ({ setup }) => {
+    const out = JSON.parse(await promising(main.apply_setup_here, JSON.stringify(setup)));
+    await syncfs(false);   // kept for the start that follows
+    return out;
+  },
   lock_state: () => main.lock_state(),
   unlock: ({ code }) => main.unlock(String(code ?? "")),
   /** OpenVoiceOS' servers until the device's speech is ready – chosen, this start only (speech.py). */
