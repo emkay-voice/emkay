@@ -269,7 +269,7 @@ function removeTree(path) {
  * m2v models of the languages OVOS boots in are fetched (bootLanguages);
  * downloads already on this device (same hash) are skipped.
  */
-async function boot({ userConfig, crashed = false, dev = false, safe = false, device = {}, setup = null }) {
+async function boot({ userConfig, crashed = false, dev = false, safe = false, device = {}, setup = null, restore = null }) {
   const b = await build;
   status("boot.python");
   const index = new URL(b.pyodide_index, self.location).href;  // served with the site
@@ -410,6 +410,9 @@ importlib.invalidate_caches()
   // the ready-made setup (setup.py reads it, #325)
   py.globals.set("EMKAY_SETUP", setup ? JSON.stringify(setup) : "");
   py.runPython(`import os; os.environ["EMKAY_SETUP"] = EMKAY_SETUP`);
+  // a whole Emkay from a file, decrypted by the page (whole.js, #332): boot.py lays it in first
+  py.globals.set("EMKAY_RESTORE", restore || "");
+  py.runPython(`import os; os.environ["EMKAY_RESTORE"] = EMKAY_RESTORE`);
   // OVOS' default language is the phone's when the site has intents for it
   // (boot._phone_language); these are the phone's languages and the site's
   py.globals.set("PHONE_LANGS", (self.navigator.languages || [self.navigator.language]).join(","));
@@ -508,6 +511,8 @@ const commands = {
   },
   /** The control panel's code locks Emkay's own settings too (#151). */
   share_setup: () => JSON.parse(main.share_setup()),
+  whole_pack: () => main.whole_pack(),
+  whole_summary: ({ raw }) => JSON.parse(main.whole_summary(String(raw))),
   lock_state: () => main.lock_state(),
   unlock: ({ code }) => main.unlock(String(code ?? "")),
   /** OpenVoiceOS' servers until the device's speech is ready – chosen, this start only (speech.py). */

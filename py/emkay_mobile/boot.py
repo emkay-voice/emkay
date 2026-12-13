@@ -1016,6 +1016,9 @@ def start(on_message=None, user_config=None) -> dict:
     global _bus, _manager
     t0 = time.time()
     _distribution_layer()    # before anything reads the configuration
+    # a whole Emkay from a file (whole.py, #332): laid in before anything reads it
+    from . import whole
+    restored = whole.from_start()
     if user_config:
         write_user_config(user_config)
     # a ready-made setup (setup.py, #325): its language and settings first
@@ -1037,6 +1040,7 @@ def start(on_message=None, user_config=None) -> dict:
     light_after_crash = _light_after_crash()
     # … and its skills, learner, lock and scripts, before the skills load
     ready_setup.before_skills(the_setup)
+    whole.install_pending()   # … and the skills a restored Emkay had installed
     # the default session keeps its own copy of the configuration from when
     # it was made (location and time zone, but also the intent pipeline and
     # its blacklist), and it was made before the steps above: make it again
@@ -1096,6 +1100,7 @@ def start(on_message=None, user_config=None) -> dict:
             # this start chose it (the first start says which)
             "profile": (read_user_config().get("emkay") or {}).get("profile") or "full",
             "profile_new": profile_new,
+            "restored": restored,   # files laid in from a whole Emkay (whole.py), -1 refused, 0 none
             # the ready-made setup it was started with (setup.py, #325), {} when none
             "setup": {k: the_setup.get(k) for k in ("id", "name", "persist", "age", "terminal", "idle_reset")
                       if the_setup.get(k) is not None},
