@@ -501,3 +501,10 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 body.term-beside { position: fixed; top: 0; bottom: 0; right: 0; left: auto; width: var(--ew-beside); margin: 0;
   overflow: hidden; transform: translateZ(0); --ew: var(--ew-beside); }
 .terminal-side[hidden] { display: none; }
+
+/* a ready-made setup from elsewhere asks first (setup.js, #325) */
+.setup-ask ul { text-align: start; margin: .4em 0 .8em; padding-inline-start: 1.2em; }
+.setup-ask li { margin: .25em 0; }
+.setup-ask li.warn { color: #ff6b6b; font-weight: 600; }
+.setup-ask .own { opacity: .8; }
+.setup-ask button { display: block; width: 100%; margin-top: .5em; }

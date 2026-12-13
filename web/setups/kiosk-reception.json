@@ -1,0 +1,24 @@
+{
+ "id": "kiosk-reception",
+ "group": "kiosk",
+ "icon": "🛎️",
+ "name": "Kiosk – a reception",
+ "description": "For a public place: starts fresh for each new person, settings locked, nothing kept. Answers questions, tells the time and the weather.",
+ "base": "light",
+ "persist": "never",
+ "idle_reset": 180,
+ "skills": {
+  "only": [
+   "ovos-skill-wikidata",
+   "ovos-skill-weather",
+   "ovos-skill-convert",
+   "ovos-skill-calculator"
+  ]
+ },
+ "settings": {
+  "listener": {
+   "save_utterances": false,
+   "record_wake_words": false
+  }
+ }
+}

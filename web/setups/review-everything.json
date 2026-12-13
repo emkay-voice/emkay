@@ -1,0 +1,15 @@
+{
+ "id": "review-everything",
+ "group": "review",
+ "icon": "🔍",
+ "name": "Review – everything",
+ "description": "For grown-up reviewers and testers: Emkay with its default skills, the terminal beside it, and scripts that show what happens with each sentence.",
+ "base": "full",
+ "persist": "once",
+ "terminal": true,
+ "scripts": {
+  "routing.sh": "# routing.sh – does each skill get its own sentences? (emkay-voice/emkay#212)\n# Run it: sh ~/scripts/routing.sh – edit it with: nano ~/scripts/routing.sh\nxray \"what time is it\"\nxray \"roll a dice\"\nxray \"tell me a story\"\nxray \"jdksfjskdfjksfj\"          # nonsense: who grabs it?\necho\necho \"Something wrong? Tell us:  emkay debug --xray --all | issue \\\"What went wrong\\\"\"\n",
+  "golden.sh": "# golden.sh – every skill's own test sentences, only the ones that go wrong\nxray test\n",
+  "how-emkay-understands.sh": "# how-emkay-understands.sh – a little tour: what happens with a sentence\nxray \"hey emkay, what can you do\"\nxray \"what is the capital of France\"\nxray \"teach me something\"\necho \"Each line above: who heard it, which skill understood it, and what it said.\"\n"
+ }
+}

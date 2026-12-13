@@ -1,0 +1,23 @@
+{
+ "id": "demo-kids",
+ "group": "demo",
+ "icon": "🧸",
+ "name": "Demo – for kids",
+ "age": 8,
+ "description": "Games and quizzes for the younger ones: Ludo, snakes and ladders, Pixman, drawing and maths practice.",
+ "base": "full",
+ "persist": "once",
+ "skills": {
+  "only": [
+   "ovos-skill-ludo",
+   "ovos-skill-drawing",
+   "ovos-skill-karaoke",
+   "ovos-skill-andersen-tales"
+  ],
+  "add": [
+   "ovos-skill-snakes-and-ladders",
+   "ovos-skill-pixman",
+   "ovos-skill-math-practice"
+  ]
+ }
+}

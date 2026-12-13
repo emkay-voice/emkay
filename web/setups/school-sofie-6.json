@@ -1,0 +1,22 @@
+{
+ "id": "school-sofie-6",
+ "group": "school",
+ "icon": "🌱",
+ "name": "School – Sofie, 6",
+ "age": 6,
+ "learner": "Sofie",
+ "description": "The teachers at the first level: reading, counting and the tooth teacher – as they meet a six-year-old.",
+ "base": "full",
+ "persist": "once",
+ "skills": {
+  "only": [
+   "ovos-skill-andersen-tales"
+  ],
+  "add": [
+   "ovos-teacher-core",
+   "ovos-skill-reading-teacher",
+   "ovos-skill-math-teacher",
+   "ovos-skill-tooth-teacher"
+  ]
+ }
+}

@@ -296,6 +296,27 @@ PROBES = [
         r"memory budget: peak \d+ MB of 1950 MB: ok",
         r"profile: light",
     ]),
+    # ready-made profiles (#325, #326): the site's own starts without asking,
+    # in its own storage, with only its skills; the Emkay without ?setup= is
+    # untouched; one from elsewhere asks first, then lays in its learner and
+    # scripts, and the terminal names them; a kiosk from elsewhere is refused
+    ("profiles_browser.mjs", {}, [], [
+        r"ok   the site's own setup doesn't ask",
+        r"setup line: \[emkay\] setup: small-device-en-us persist=once",
+        r"profile: light",
+        r"ok   only its skills, and Emkay's own",
+        r"home: /home/pyodide-setup-small-device-en-us/\.config",
+        r"plain setup applied: None",
+        r"plain home: /home/pyodide/\.config",
+        r"ok   a setup from elsewhere asks first",
+        r"card: .*leave out: karaoke",
+        r"ok   karaoke left out",
+        r"scripts: \['\.profile\.json', 'routing\.sh'\]",
+        r"learner: \{'name': 'Mads', 'grade': 'g7'",
+        r"ok   the terminal opens beside Emkay and names the profile's script",
+        r"ok   a kiosk from elsewhere doesn't even ask",
+        r"kiosk setup applied: None",
+    ]),
 ]
 
 

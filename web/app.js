@@ -24,6 +24,7 @@ import { createSound, micAudio } from "./sound.js";
 import { createAttention } from "./attention.js";
 import { createLock } from "./lock.js";
 import { createTerminal } from "./terminal.js";
+import * as readySetup from "./setup.js";
 import { chooseSpeech } from "./speech-choice.js";
 import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
@@ -130,10 +131,37 @@ const devMode = params.has("dev");
 // … in the language the page driving it works in (?dev&lang=da-DK, #135):
 // written into the user configuration of this dev Emkay, whose storage is its own
 const devLang = devMode ? params.get("lang") : null;
+// A ready-made setup, a profile (?setup=…, #setup=…; setup.js, #325): checked,
+// asked about when it isn't one of this site's own, then run by the OVOS in
+// this browser in its own storage. A setup that can't be used, or one the
+// user says no to, leaves the address and Emkay starts as usual.
+let theSetup = null;
+try {
+  const found = await readySetup.fromAddress();
+  if (found && !found.trusted && !readySetup.accepted(found.setup)) {
+    if (await readySetup.confirm(found, t)) readySetup.accept(found.setup);
+    else dropSetup();
+  }
+  if (found && (found.trusted || readySetup.accepted(found.setup))) theSetup = found.setup;
+} catch (e) {
+  console.warn("[emkay] setup", e);
+  dropSetup();
+  queueMicrotask(() => caption(t(String(e.message).startsWith("setup.") ? e.message : "setup.bad.read"), null, 12000));
+}
+function dropSetup() {
+  const url = new URL(location);
+  url.searchParams.delete("setup");
+  const h = new URLSearchParams(url.hash.slice(1));
+  h.delete("setup");
+  url.hash = h.toString();
+  history.replaceState(null, "", url);
+}
+// a kiosk setup (#326) is full screen from the first tap, like ?kiosk
+if (theSetup?.persist === "never") kiosk = true;
 // Safe mode (?safe, from /boot/, #217): the OVOS in this browser without the
 // skills you installed, on default settings, saving nothing (worker.js)
 const safeMode = params.has("safe");
-const brain = createBrain(devMode || safeMode ? "local" : chosenBrain(params));
+const brain = createBrain(devMode || safeMode || theSetup ? "local" : chosenBrain(params));
 // Added to an Emkay Home as one that thinks for itself (the house page's QR
 // code, "where should Emkay think?" -> here): #house=<the house's code>&name=…
 // Emkay keeps its own brain and joins the house to borrow its home
@@ -398,6 +426,36 @@ async function start() {
   for (const what of bootInfo?.speech_blocked || []) speechWait.show({ what, reason: "browser" });
   installFromStore();
   if (pendingInstall) { installFromStore(pendingInstall); pendingInstall = null; }
+  setupStarted();
+}
+
+/**
+ * A ready-made setup (#325) once the face is up: its name for a moment, the
+ * terminal beside Emkay when it asks for it (its scripts are named there,
+ * emkay-voice/terminal#63), and a kiosk (#326) starting over after a while
+ * with nobody there – never in the middle of listening, speaking or music.
+ */
+function setupStarted() {
+  const s = bootInfo?.setup;
+  if (!s?.id) return;
+  console.log(`[emkay] setup started: ${JSON.stringify(s)}`);
+  if (s.name) caption(t("setup.running", { name: s.name }), null, 6000);
+  if (s.terminal && brain.can.install) terminal.start().catch?.((e) => console.warn("[emkay] setup terminal", e));
+  if (s.persist === "never") {
+    const reset = readySetup.idleReset(s.idle_reset || 180, {
+      busy: () => mic.busy || speaker.playing,
+      restart: () => { caption(t("setup.kiosk.reset"), null, 3000); setTimeout(() => location.reload(), 1500); },
+    });
+    brain.on("bus", (d) => { try { if (JSON.parse(d.payload)?.type === "recognizer_loop:utterance") reset.touch(); } catch {} });
+  }
+}
+
+/** "Share my setup" (#325): this Emkay as a link – language, profile and skills, never a code. */
+async function shareSetup() {
+  const setup = await call("share_setup");
+  const link = readySetup.linkFor(setup);
+  try { await navigator.clipboard.writeText(link); caption(t("setup.share.copied"), null, 6000); }
+  catch { prompt(t("setup.share.title"), link); }
 }
 
 const WELCOMED = "emkay-welcomed";
@@ -414,6 +472,7 @@ function offerSetup() {
   let first = false;
   try { first = !localStorage.getItem(WELCOMED); } catch {}
   if (devMode) first = false;   // a dev Emkay starts on the defaults, every time
+  if (theSetup) first = false;  // a ready-made setup is the setup (#325)
   const remember = () => { try { localStorage.setItem(WELCOMED, "1"); } catch {} };
   $("start").onclick = () => { remember(); start(); };
   if (!first || brain.kind !== "local") return;   // elsewhere the brain was chosen already
@@ -589,11 +648,12 @@ async function deviceInfo() {
   try {
     keepStorage();
     const info = await call("boot", { userConfig: devLang ? { lang: devLang } : null, crashed: opening.crashed, dev: devMode,
-      safe: safeMode, device: await deviceInfo() });
+      safe: safeMode, device: await deviceInfo(), setup: theSetup });
     // no ears on the device to wait for (a server, another brain): nothing can close the page there
     opening.ran();
     if (!/whisper-browser/.test(info.stt_module || "")) opening.ok();
     console.log("[emkay] OVOS up", info);
+    if (info.setup?.id) console.log(`[emkay] setup: ${info.setup.id} persist=${info.setup.persist}`);
     setLang(info.lang);   // from here on Emkay's texts follow OVOS' language
     if (info.conf_broken) caption(t("conf.broken", { name: info.conf_broken }), null, 15000);   // #307
     if (info.light_after_crash) caption(t(info.light_after_crash === "profile" ? "light.profile_after_crash" : "light.after_crash"), null, 9000);
@@ -2492,6 +2552,7 @@ $("github-close").onclick = () => { ghOffered = null; closeView("github"); };
 const terminal = createTerminal({ call, on: (k, fn) => brain.on(k, fn), t, lock, can: !!brain.can.install });
 $("menu-about").addEventListener("click", () => terminal.refresh($("menu-terminal")));
 $("menu-terminal").onclick = () => terminal.start(() => { $("about").hidden = true; });
+$("menu-share-setup").onclick = () => { $("about").hidden = true; shareSetup().catch((e) => console.warn("[emkay] share setup", e)); };
 
 // --------------------------------------------------------- what happened
 // What Emkay heard, who answered, what it said and sent, live (activity.js,
