@@ -394,6 +394,10 @@ The texts are laid out like a skill's dialogs so that OVOS' translation
 tooling (ovos-localize) can take them over once Emkay lives under
 OpenVoiceOS.
 
+## Questions and ideas
+
+Ask, share an idea or show what you made in [Emkay Help](https://github.com/orgs/emkay-voice/discussions/categories/emkay-help) in Emkay's discussions – reading needs no account. Something that doesn't work goes in this repo's [issues](https://github.com/emkay-voice/emkay/issues).
+
 ## License
 
 Apache-2.0. Parts that come with their own licence: ovos-gui-visage
