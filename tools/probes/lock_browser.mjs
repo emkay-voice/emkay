@@ -46,10 +46,14 @@ async function boot() {
   await sleep(3000);
 }
 // ⚙, and what its bar says (hidden, or its text and button)
-async function bar() {
+async function bar(wait = true) {
   await js(`document.getElementById("menu").hidden || document.getElementById("menu-close").click();
     document.getElementById("menu-button").click(); true`);
-  await sleep(1500);
+  // the menu asks the worker; right after a reload that can take seconds: the bar comes when it answers
+  for (let i = 0; i < (wait ? 20 : 1); i++) {
+    await sleep(1500);
+    if (!(await js(`document.getElementById("menu-lock").hidden`))) break;
+  }
   return js(`(() => { const b = document.getElementById("menu-lock");
     return b.hidden ? "hidden" : b.querySelector("span").textContent + " · " + b.querySelector("button").textContent; })()`);
 }
@@ -63,7 +67,7 @@ try {
   await send("Runtime.enable");
   await send("Page.navigate", { url });
   await boot();
-  log(`no code: ${await bar()}`);
+  log(`no code: ${await bar(false)}`);
   // the first code, set on the panel's page: unlocked here, and said once
   log(`set code: ${await panel("/api/auth/token", "POST", { new: CODE })}`);
   await until(`!!document.querySelector(".lock-ask")`, 20, "the note");
