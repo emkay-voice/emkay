@@ -8,7 +8,7 @@
  "lm.indexing": "Læser sangenes titler…",
  "lm.permission": "Browseren spørger én gang pr. start: tryk “Giv adgang til musikmappen”.",
  "lm.session": "Sange valgt kun til denne gang: de er væk ved næste start.",
- "lm.no_picker": "Denne browser kan ikke huske en mappe (telefoner): vælg sange i stedet.",
+ "lm.no_picker": "Denne browser kan ikke huske en mappe – Chrome eller Edge på en pc kan: vælg sange i stedet.",
  "lm.choose_folder": "Vælg en musikmappe",
  "lm.allow": "Giv adgang til musikmappen",
  "lm.choose_files": "Vælg sange",

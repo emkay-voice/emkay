@@ -8,7 +8,7 @@
  "lm.indexing": "Izenburuak irakurtzen…",
  "lm.permission": "Nabigatzaileak abiarazte bakoitzean behin galdetzen du: sakatu «Baimendu musika-karpeta».",
  "lm.session": "Saio honetarako bakarrik aukeratutako abestiak: hurrengo abiaraztean desagertzen dira.",
- "lm.no_picker": "Nabigatzaile honek ezin du karpetarik gogoratu (mugikorrak): aukeratu abestiak.",
+ "lm.no_picker": "Nabigatzaile honek ezin du karpetarik gogoratu – ordenagailu bateko Chromek edo Edgek bai: aukeratu abestiak.",
  "lm.choose_folder": "Aukeratu musika-karpeta bat",
  "lm.allow": "Baimendu musika-karpeta",
  "lm.choose_files": "Aukeratu abestiak",

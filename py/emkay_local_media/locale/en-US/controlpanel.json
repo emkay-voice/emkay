@@ -8,7 +8,7 @@
  "lm.indexing": "Reading the songs' titles…",
  "lm.permission": "The browser asks once per start: tap “Allow the music folder”.",
  "lm.session": "Songs chosen for this session only: they are gone at the next start.",
- "lm.no_picker": "This browser can't keep a folder (phones): choose songs instead.",
+ "lm.no_picker": "This browser can't keep a folder – Chrome or Edge on a PC can: choose songs instead.",
  "lm.choose_folder": "Choose a music folder",
  "lm.allow": "Allow the music folder",
  "lm.choose_files": "Choose songs",
