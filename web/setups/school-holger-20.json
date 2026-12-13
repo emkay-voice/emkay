@@ -1,0 +1,23 @@
+{
+ "id": "school-holger-20",
+ "group": "school",
+ "icon": "🎓",
+ "name": "School – Holger, 20",
+ "age": 20,
+ "learner": "Holger",
+ "description": "The grown-up levels: how AI works, copyright and licences, space – and the harder maths.",
+ "base": "full",
+ "persist": "once",
+ "skills": {
+  "only": [
+   "ovos-skill-wikidata"
+  ],
+  "add": [
+   "ovos-teacher-core",
+   "ovos-skill-ai-teacher",
+   "ovos-skill-copyright-teacher",
+   "ovos-skill-space-teacher",
+   "ovos-skill-math-teacher"
+  ]
+ }
+}

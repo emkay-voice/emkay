@@ -1,0 +1,25 @@
+{
+ "id": "demo-grown-ups",
+ "group": "demo",
+ "icon": "♟️",
+ "name": "Demo – for grown-ups",
+ "description": "The bigger games and the everyday helpers: chess, backgammon, the calendar and lists, recipes and the exercise coach.",
+ "base": "full",
+ "persist": "once",
+ "skills": {
+  "only": [
+   "ovos-skill-calendar",
+   "ovos-skill-lists",
+   "ovos-skill-exercise-coach",
+   "ovos-skill-wikidata",
+   "ovos-skill-convert",
+   "ovos-skill-calculator",
+   "ovos-skill-weather"
+  ],
+  "add": [
+   "ovos-skill-chess",
+   "ovos-skill-backgammon",
+   "ovos-skill-recipe-helper"
+  ]
+ }
+}

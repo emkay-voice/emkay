@@ -1,0 +1,25 @@
+{
+ "id": "demo-family",
+ "group": "demo",
+ "icon": "🎉",
+ "name": "Demo – the whole family",
+ "description": "The fun things that work for everyone: karaoke, the jam band, fairy tales, Yatzy, drawing and a space adventure.",
+ "base": "full",
+ "persist": "once",
+ "skills": {
+  "only": [
+   "ovos-skill-karaoke",
+   "ovos-skill-jamband",
+   "ovos-skill-andersen-tales",
+   "ovos-skill-grimm-tales",
+   "ovos-skill-yatzy",
+   "ovos-skill-drawing",
+   "ovos-skill-hygge",
+   "ovos-skill-wikidata"
+  ],
+  "add": [
+   "ovos-skill-adventure",
+   "ovos-adventure-plugin-emkay-in-space"
+  ]
+ }
+}

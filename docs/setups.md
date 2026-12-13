@@ -1,0 +1,34 @@
+# Ready-made setups (profiles)
+
+One link starts an Emkay that is already set up for something: a tester's or a
+reviewer's, a class's, a reception's (#325, #326). The manual's chapter 16 says
+what a profile is and how to write one; this is how it works inside.
+
+```
+app.emkay.ai/?setup=demo-family[&lang=da-DK]   web/setups/demo-family.json (trusted)
+app.emkay.ai/?setup=https://…/my.json          a file elsewhere (asked first)
+app.emkay.ai/#setup=<base64url JSON>           the whole profile in the link (asked first)
+```
+
+| Where | What |
+|---|---|
+| `web/setup.js` | reads the address, checks the file (`check`), asks with a card when it isn't this site's own (remembered per profile), `idleReset` for kiosks, `linkFor` for *Share my setup* |
+| `web/app.js` | the setup before the brain is made (always the local OVOS), passed to `boot`; `setupStarted` after the first tap: the name, the terminal, the kiosk's start-over |
+| `web/worker.js` | its own IndexedDB storage, `/home/pyodide-setup-<id>` (like a dev Emkay's); `persist: "never"` empties `~/.config` and `~/.local/share` except the downloads at every start; `EMKAY_SETUP` for Python |
+| `py/emkay_mobile/setup.py` | `before_settings` (language, settings, Light/full) and `before_skills` (skills `only`/`add`/`remove` with Emkay's own kept, the lock with a code nobody knows, the learner for ovos-teacher-core, the terminal, `~/scripts` with `.profile.json` for the terminal's welcome); `share` for *Share my setup* |
+| `web/setups/` | emkay.ai's own profiles and `index.json`, which emkay.ai/profiles reads |
+| `tools/probes/profiles_browser.mjs` | the browser test |
+
+Rules a profile can't get around:
+
+- From anywhere else than `web/setups/` on this site it asks first, and settings
+  that send speech elsewhere or keep what is said are shown in red.
+- `persist: "never"` (kiosk) only from this site's own.
+- `webui` (the panel's code) and `emkay` (Emkay's bookkeeping) can't be set.
+- An age never turns on a teacher a parent has to turn on.
+- Scripts are put in `~/scripts` and named in the terminal's welcome; they never
+  run by themselves.
+
+A new profile in `web/setups/` needs a line in `index.json`, its name and
+description translated on emkay.ai (`profiles/texts.js`) and a QR code
+(`tools/profile_qr.py` in emkay-voice.github.io).

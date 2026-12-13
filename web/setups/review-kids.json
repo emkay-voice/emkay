@@ -1,0 +1,29 @@
+{
+ "id": "review-kids",
+ "group": "review",
+ "icon": "🧪",
+ "name": "Review – the children's skills",
+ "age": 10,
+ "learner": "Tester",
+ "description": "For testing what children meet: the games and the teachers at age 10, with the terminal and a routing script.",
+ "base": "full",
+ "persist": "once",
+ "terminal": true,
+ "skills": {
+  "only": [
+   "ovos-skill-ludo",
+   "ovos-skill-yatzy",
+   "ovos-skill-drawing",
+   "ovos-skill-andersen-tales"
+  ],
+  "add": [
+   "ovos-teacher-core",
+   "ovos-skill-math-teacher",
+   "ovos-skill-reading-teacher",
+   "ovos-skill-snakes-and-ladders"
+  ]
+ },
+ "scripts": {
+  "routing.sh": "# routing.sh – does each skill get its own sentences? (emkay-voice/emkay#212)\n# Run it: sh ~/scripts/routing.sh – edit it with: nano ~/scripts/routing.sh\nxray \"what time is it\"\nxray \"roll a dice\"\nxray \"tell me a story\"\nxray \"jdksfjskdfjksfj\"          # nonsense: who grabs it?\necho\necho \"Something wrong? Tell us:  emkay debug --xray --all | issue \\\"What went wrong\\\"\"\n"
+ }
+}

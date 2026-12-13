@@ -1,0 +1,222 @@
+{
+ "groups": [
+  "demo",
+  "school",
+  "review",
+  "kiosk",
+  "small"
+ ],
+ "setups": [
+  {
+   "id": "demo-family",
+   "group": "demo",
+   "icon": "🎉",
+   "name": "Demo – the whole family",
+   "description": "The fun things that work for everyone: karaoke, the jam band, fairy tales, Yatzy, drawing and a space adventure.",
+   "base": "full",
+   "persist": "once",
+   "age": null,
+   "terminal": false,
+   "skills": [
+    "ovos-skill-karaoke",
+    "ovos-skill-jamband",
+    "ovos-skill-andersen-tales",
+    "ovos-skill-grimm-tales",
+    "ovos-skill-yatzy",
+    "ovos-skill-drawing",
+    "ovos-skill-hygge",
+    "ovos-skill-wikidata",
+    "ovos-skill-adventure",
+    "ovos-adventure-plugin-emkay-in-space"
+   ]
+  },
+  {
+   "id": "demo-kids",
+   "group": "demo",
+   "icon": "🧸",
+   "name": "Demo – for kids",
+   "description": "Games and quizzes for the younger ones: Ludo, snakes and ladders, Pixman, drawing and maths practice.",
+   "base": "full",
+   "persist": "once",
+   "age": 8,
+   "terminal": false,
+   "skills": [
+    "ovos-skill-ludo",
+    "ovos-skill-drawing",
+    "ovos-skill-karaoke",
+    "ovos-skill-andersen-tales",
+    "ovos-skill-snakes-and-ladders",
+    "ovos-skill-pixman",
+    "ovos-skill-math-practice"
+   ]
+  },
+  {
+   "id": "demo-grown-ups",
+   "group": "demo",
+   "icon": "♟️",
+   "name": "Demo – for grown-ups",
+   "description": "The bigger games and the everyday helpers: chess, backgammon, the calendar and lists, recipes and the exercise coach.",
+   "base": "full",
+   "persist": "once",
+   "age": null,
+   "terminal": false,
+   "skills": [
+    "ovos-skill-calendar",
+    "ovos-skill-lists",
+    "ovos-skill-exercise-coach",
+    "ovos-skill-wikidata",
+    "ovos-skill-convert",
+    "ovos-skill-calculator",
+    "ovos-skill-weather",
+    "ovos-skill-chess",
+    "ovos-skill-backgammon",
+    "ovos-skill-recipe-helper"
+   ]
+  },
+  {
+   "id": "school-sofie-6",
+   "group": "school",
+   "icon": "🌱",
+   "name": "School – Sofie, 6",
+   "description": "The teachers at the first level: reading, counting and the tooth teacher – as they meet a six-year-old.",
+   "base": "full",
+   "persist": "once",
+   "age": 6,
+   "terminal": false,
+   "skills": [
+    "ovos-skill-andersen-tales",
+    "ovos-teacher-core",
+    "ovos-skill-reading-teacher",
+    "ovos-skill-math-teacher",
+    "ovos-skill-tooth-teacher"
+   ]
+  },
+  {
+   "id": "school-mads-12",
+   "group": "school",
+   "icon": "📐",
+   "name": "School – Mads, 12",
+   "description": "The middle levels: maths, languages, science and code – as they meet a twelve-year-old.",
+   "base": "full",
+   "persist": "once",
+   "age": 12,
+   "terminal": false,
+   "skills": [
+    "ovos-skill-geography",
+    "ovos-skill-wikidata",
+    "ovos-teacher-core",
+    "ovos-skill-math-teacher",
+    "ovos-skill-language-teacher",
+    "ovos-skill-science-teacher",
+    "ovos-skill-code-teacher",
+    "ovos-skill-geography-practice"
+   ]
+  },
+  {
+   "id": "school-holger-20",
+   "group": "school",
+   "icon": "🎓",
+   "name": "School – Holger, 20",
+   "description": "The grown-up levels: how AI works, copyright and licences, space – and the harder maths.",
+   "base": "full",
+   "persist": "once",
+   "age": 20,
+   "terminal": false,
+   "skills": [
+    "ovos-skill-wikidata",
+    "ovos-teacher-core",
+    "ovos-skill-ai-teacher",
+    "ovos-skill-copyright-teacher",
+    "ovos-skill-space-teacher",
+    "ovos-skill-math-teacher"
+   ]
+  },
+  {
+   "id": "review-everything",
+   "group": "review",
+   "icon": "🔍",
+   "name": "Review – everything",
+   "description": "For grown-up reviewers and testers: Emkay with its default skills, the terminal beside it, and scripts that show what happens with each sentence.",
+   "base": "full",
+   "persist": "once",
+   "age": null,
+   "terminal": true,
+   "skills": []
+  },
+  {
+   "id": "review-kids",
+   "group": "review",
+   "icon": "🧪",
+   "name": "Review – the children's skills",
+   "description": "For testing what children meet: the games and the teachers at age 10, with the terminal and a routing script.",
+   "base": "full",
+   "persist": "once",
+   "age": 10,
+   "terminal": true,
+   "skills": [
+    "ovos-skill-ludo",
+    "ovos-skill-yatzy",
+    "ovos-skill-drawing",
+    "ovos-skill-andersen-tales",
+    "ovos-teacher-core",
+    "ovos-skill-math-teacher",
+    "ovos-skill-reading-teacher",
+    "ovos-skill-snakes-and-ladders"
+   ]
+  },
+  {
+   "id": "kiosk-reception",
+   "group": "kiosk",
+   "icon": "🛎️",
+   "name": "Kiosk – a reception",
+   "description": "For a public place: starts fresh for each new person, settings locked, nothing kept. Answers questions, tells the time and the weather.",
+   "base": "light",
+   "persist": "never",
+   "age": null,
+   "terminal": false,
+   "skills": [
+    "ovos-skill-wikidata",
+    "ovos-skill-weather",
+    "ovos-skill-convert",
+    "ovos-skill-calculator"
+   ]
+  },
+  {
+   "id": "kiosk-library",
+   "group": "kiosk",
+   "icon": "📚",
+   "name": "Kiosk – a library",
+   "description": "For a library or a school hallway: fairy tales, facts and quizzes – fresh for each new person, settings locked, nothing kept.",
+   "base": "light",
+   "persist": "never",
+   "age": null,
+   "terminal": false,
+   "skills": [
+    "ovos-skill-andersen-tales",
+    "ovos-skill-grimm-tales",
+    "ovos-skill-1001-nights",
+    "ovos-skill-wikidata",
+    "ovos-skill-geography",
+    "ovos-skill-trivia-quiz"
+   ]
+  },
+  {
+   "id": "small-device",
+   "group": "small",
+   "icon": "📱",
+   "name": "An old tablet or phone",
+   "description": "Emkay Light with a handful of everyday skills – for a device with little memory.",
+   "base": "light",
+   "persist": "once",
+   "age": null,
+   "terminal": false,
+   "skills": [
+    "ovos-skill-weather",
+    "ovos-skill-wikidata",
+    "ovos-skill-andersen-tales",
+    "ovos-skill-karaoke",
+    "ovos-skill-alerts"
+   ]
+  }
+ ]
+}

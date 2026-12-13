@@ -1,0 +1,25 @@
+{
+ "id": "school-mads-12",
+ "group": "school",
+ "icon": "📐",
+ "name": "School – Mads, 12",
+ "age": 12,
+ "learner": "Mads",
+ "description": "The middle levels: maths, languages, science and code – as they meet a twelve-year-old.",
+ "base": "full",
+ "persist": "once",
+ "skills": {
+  "only": [
+   "ovos-skill-geography",
+   "ovos-skill-wikidata"
+  ],
+  "add": [
+   "ovos-teacher-core",
+   "ovos-skill-math-teacher",
+   "ovos-skill-language-teacher",
+   "ovos-skill-science-teacher",
+   "ovos-skill-code-teacher",
+   "ovos-skill-geography-practice"
+  ]
+ }
+}

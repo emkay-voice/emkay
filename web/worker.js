@@ -269,7 +269,7 @@ function removeTree(path) {
  * m2v models of the languages OVOS boots in are fetched (bootLanguages);
  * downloads already on this device (same hash) are skipped.
  */
-async function boot({ userConfig, crashed = false, dev = false, safe = false, device = {} }) {
+async function boot({ userConfig, crashed = false, dev = false, safe = false, device = {}, setup = null }) {
   const b = await build;
   status("boot.python");
   const index = new URL(b.pyodide_index, self.location).href;  // served with the site
@@ -281,12 +281,16 @@ async function boot({ userConfig, crashed = false, dev = false, safe = false, de
   // Emkay (Blocks, Code) keeps its own: served from the house it runs on the
   // same address as the Emkay you use there (emkay-voice/blocks#51), and an
   // IndexedDB is named after where it is mounted.
+  // An Emkay started from a ready-made setup (setup.js, #325) keeps its own
+  // too, named after the setup: a tester's link never touches the tester's
+  // own Emkay. The models are in the browser's cache, which all of them share.
   const home = "/home/pyodide";
+  const own = dev ? "/home/pyodide-dev" : setup?.id ? `/home/pyodide-setup-${setup.id}` : "";
   for (const d of [".config", ".local"]) {
-    const disk = dev ? `/home/pyodide-dev/${d}` : `${home}/${d}`;
+    const disk = own ? `${own}/${d}` : `${home}/${d}`;
     py.FS.mkdirTree(disk);
     py.FS.mount(py.FS.filesystems.IDBFS, {}, disk);
-    if (dev) { py.FS.mkdirTree(home); py.FS.symlink(disk, `${home}/${d}`); }
+    if (own) { py.FS.mkdirTree(home); py.FS.symlink(disk, `${home}/${d}`); }
   }
   // OVOS' logs (~/.local/state/mycroft/*.log, written for the terminal, emkay#319/terminal#52)
   // are in ~/.local as on any OVOS, but a log is not kept: left out of what IndexedDB stores.
@@ -299,6 +303,16 @@ async function boot({ userConfig, crashed = false, dev = false, safe = false, de
     callback(err, set);
   });
   await syncfs(true);
+  // A setup that is never kept (kiosk, #326): every start begins from the
+  // setup – the settings, the skills' data and what was said are gone; the
+  // skills it installed and the downloads stay, so a start doesn't fetch them again
+  if (setup?.persist === "never") {
+    for (const name of py.FS.readdir(`${home}/.config`)) if (name !== "." && name !== "..") removeTree(`${home}/.config/${name}`);
+    let shared = [];
+    try { shared = py.FS.readdir(`${home}/.local/share`); } catch {}
+    for (const name of shared) if (!["emkay-mobile", ".", ".."].includes(name)) removeTree(`${home}/.local/share/${name}`);
+    console.info("[emkay] setup never kept: starting from the setup");
+  }
   // Safe mode (?safe, #217): nothing is written back from here on, and the
   // settings (~/.config: mycroft.conf, the skills' settings), the skills
   // installed here (~/.local/lib) and Emkay Dev's skills are left out - in
@@ -393,6 +407,9 @@ importlib.invalidate_caches()
     EMKAY_PROFILE_FORCE: device.profile || "",
   }));
   py.runPython(`import json, os; os.environ.update(json.loads(DEVICE_INFO))`);
+  // the ready-made setup (setup.py reads it, #325)
+  py.globals.set("EMKAY_SETUP", setup ? JSON.stringify(setup) : "");
+  py.runPython(`import os; os.environ["EMKAY_SETUP"] = EMKAY_SETUP`);
   // OVOS' default language is the phone's when the site has intents for it
   // (boot._phone_language); these are the phone's languages and the site's
   py.globals.set("PHONE_LANGS", (self.navigator.languages || [self.navigator.language]).join(","));
@@ -490,6 +507,7 @@ const commands = {
     return ok;
   },
   /** The control panel's code locks Emkay's own settings too (#151). */
+  share_setup: () => JSON.parse(main.share_setup()),
   lock_state: () => main.lock_state(),
   unlock: ({ code }) => main.unlock(String(code ?? "")),
   /** OpenVoiceOS' servers until the device's speech is ready – chosen, this start only (speech.py). */

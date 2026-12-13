@@ -1,0 +1,18 @@
+{
+ "id": "small-device",
+ "group": "small",
+ "icon": "📱",
+ "name": "An old tablet or phone",
+ "description": "Emkay Light with a handful of everyday skills – for a device with little memory.",
+ "base": "light",
+ "persist": "once",
+ "skills": {
+  "only": [
+   "ovos-skill-weather",
+   "ovos-skill-wikidata",
+   "ovos-skill-andersen-tales",
+   "ovos-skill-karaoke",
+   "ovos-skill-alerts"
+  ]
+ }
+}

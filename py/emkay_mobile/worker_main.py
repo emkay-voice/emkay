@@ -380,6 +380,12 @@ def _access_token() -> str:
     return (Configuration().get("webui") or {}).get("access_token") or ""
 
 
+def share_setup() -> str:
+    """This Emkay as a setup to share ("Share my setup", setup.py, #325): JSON."""
+    from . import setup
+    return json.dumps(setup.share())
+
+
 def lock_state() -> str:
     """The settings in Emkay's menus are locked when the control panel has an
     access token (#151): one code for both. Going offline and online never is.

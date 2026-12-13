@@ -1018,6 +1018,10 @@ def start(on_message=None, user_config=None) -> dict:
     _distribution_layer()    # before anything reads the configuration
     if user_config:
         write_user_config(user_config)
+    # a ready-made setup (setup.py, #325): its language and settings first
+    from . import setup as ready_setup
+    the_setup = ready_setup.current()
+    ready_setup.before_settings(the_setup)
     from ovos_config import Configuration
     from ovos_utils.fakebus import FakeBus
     from ovos_bus_client.message import Message
@@ -1031,6 +1035,8 @@ def start(on_message=None, user_config=None) -> dict:
     Configuration.reload()
     profile_new = _profile_step()
     light_after_crash = _light_after_crash()
+    # … and its skills, learner, lock and scripts, before the skills load
+    ready_setup.before_skills(the_setup)
     # the default session keeps its own copy of the configuration from when
     # it was made (location and time zone, but also the intent pipeline and
     # its blacklist), and it was made before the steps above: make it again
@@ -1090,6 +1096,9 @@ def start(on_message=None, user_config=None) -> dict:
             # this start chose it (the first start says which)
             "profile": (read_user_config().get("emkay") or {}).get("profile") or "full",
             "profile_new": profile_new,
+            # the ready-made setup it was started with (setup.py, #325), {} when none
+            "setup": {k: the_setup.get(k) for k in ("id", "name", "persist", "age", "terminal", "idle_reset")
+                      if the_setup.get(k) is not None},
             # where it hears and speaks, for the privacy chip (web/privacy.js)
             "speech_route": privacy.route(),
             # how the page listens, from OVOS' own listener settings
