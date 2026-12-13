@@ -2358,6 +2358,9 @@ $("menu-about").onclick = async () => {
   $("about-version").textContent = b.built
     ? t("about.version", { date: new Date(b.built).toLocaleDateString() }) : "";
 };
+// the discussions (#363): a link for the people who want one – never in a kiosk,
+// which starts fresh for each new person in a public place
+$("about-community").hidden = theSetup?.persist === "never";
 $("about-close").onclick = () => closeView("about");
 
 // ---------------------------------------------------------- kiosk by voice

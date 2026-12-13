@@ -86,6 +86,7 @@ try {
   log(`wake: ${await js("String(window.emkay.wake.state)")}`);
   check(/^off: tap to talk/.test(await js("String(window.emkay.wake.state)")), "no wake word: tap to talk");
   check(!!(await js(`window.emkay.call("lock_state")`)), "the settings are locked");
+  check(await js(`document.getElementById("about-community").hidden`), "no line to the discussions (#363)");
   await py("from emkay_mobile import boot as b; b.write_user_config({'kiosk_probe': 'left-behind'}); 'ok'");
   await js(`window.emkay.call("sync")`);
   // 2. the next person
