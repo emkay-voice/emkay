@@ -111,9 +111,17 @@ try {
   // the dev loop: a skill from GitHub, loaded from its folder without installing it
   await type("clear");
   await type("git clone github.com/emkay-voice/ovos-skill-hello-example ~/hello", 20000);
-  log(`cloned: ${(await screen()).includes("Cloned emkay-voice/ovos-skill-hello-example")}`);
-  await type("emkay skills load ~/hello", 500);
-  await check("loaded", await shows(/loaded in [\d.]+ s/, 60));
+  const cloneScreen = await screen();
+  // the runners share GitHub's limit for calls without a token: that is GitHub's day, not
+  // a fault here – said as skipped rather than failing the deploy
+  if (cloneScreen.includes("limit for calls without a token")) {
+    log("cloned: skipped (GitHub's limit without a token)");
+    log("loaded: skipped");
+  } else {
+    log(`cloned: ${cloneScreen.includes("Cloned emkay-voice/ovos-skill-hello-example")}`);
+    await type("emkay skills load ~/hello", 500);
+    await check("loaded", await shows(/loaded in [\d.]+ s/, 60));
+  }
   // an edit to a skill that came with the site: into the overlay, in emkay diff
   await type("clear");
   await type("echo 'Probe was here' >> /opt/emkay/skills/ovos-skill-hygge.emkay-voice/locale/en-us/probe.dialog", 500);
