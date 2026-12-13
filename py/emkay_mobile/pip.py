@@ -342,16 +342,39 @@ def _install_github(spec, constraints, opts, log, seen):
     from packaging.utils import canonicalize_name
     seen.add(canonicalize_name(name))
     have = _installed(name)
-    if have is not None and have.version == version:
-        log(f"Requirement already satisfied: {name}=={version} (from {spec})")
-        return
     with zipfile.ZipFile(io.BytesIO(blob)) as whl:
+        # the same version is not enough: a commit between two releases has
+        # the version of the last one, so it is the same commit that makes it
+        # the same (PEP 610's direct_url.json, as pip compares it) – else the
+        # one installed before is replaced (emkay#323)
+        if have is not None and have.version == version and \
+                _commit_of(have) and _commit_of(have) == _wheel_commit(whl):
+            log(f"Requirement already satisfied: {name}=={version} (from {spec})")
+            return
         meta = _wheel_metadata(whl)
         for dep in _requirements(meta, ()):
             _install(dep, constraints, opts, log, seen=seen)
         _remove_old(name, log)         # the commit installed before; a shipped one stays
         _unpack(whl, log)
     log(f"Successfully installed {name}-{version}")
+
+
+def _commit_of(dist):
+    """The commit an installed distribution came from (direct_url.json), or None."""
+    from . import github
+    return (github.origin(dist) or {}).get("commit")
+
+
+def _wheel_commit(whl):
+    """The commit a wheel built or fetched for GitHub carries (direct_url.json), or None."""
+    import json
+    name = next((n for n in whl.namelist() if n.endswith(".dist-info/direct_url.json")), None)
+    if name is None:
+        return None
+    try:
+        return ((json.loads(whl.read(name)) or {}).get("vcs_info") or {}).get("commit_id")
+    except ValueError:
+        return None
 
 
 def _install_file(path, constraints, opts, log, seen):
