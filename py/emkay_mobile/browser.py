@@ -491,6 +491,9 @@ def install():
         # and urllib only); applied when httpx is first imported
         from . import httpx_fetch
         httpx_fetch.install()
+        # Pyodide packages fetched the first time they're imported (Pillow)
+        from . import lazy_packages
+        lazy_packages.install()
     os.environ.setdefault("OVOS_DEFAULT_LOG_NAME", "emkay")
     # Emscripten has no users; OVOS checks file ownership with these
     for fn in ("geteuid", "getuid", "getegid", "getgid"):
