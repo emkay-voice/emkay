@@ -75,7 +75,8 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64").replace(/\+
 // without a real group: the part after joining.
 //   1. like another of my Emkays: its setup is read from the group's values
 //      ("emkay.devices"), laid into this Emkay, and it starts again set up
-//   2. like one of emkay.ai's ready-made profiles
+//   2. like a profile kept in My Emkay ("emkay.profiles")
+//   3. like one of emkay.ai's ready-made profiles
 //
 //   CHROME=... node tools/probes/like_browser.mjs [url]
 try {
@@ -98,7 +99,19 @@ try {
   check(await u("(u.get('emkay') or {}).get('profile')") === "light", "Emkay Light, like the kitchen");
   check(/ovos-skill-karaoke/.test(await u("(u.get('skills') or {}).get('blacklisted_skills', [])")), "karaoke left out, like the kitchen");
   log(`home: ${await py("import os; os.path.realpath(os.path.expanduser('~/.config'))")}`);
-  // 2. one of emkay.ai's own
+  // 2. a profile kept in My Emkay ("emkay.profiles", #333)
+  const kept = { name: "Grandma's", from: "kitchen", profile: { id: "shared", name: "Grandma's", lang: "en-US",
+    base: "full", persist: "once", settings: { probe_like: "grandma-0815" } } };
+  await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "ovos.sync.set", data: {ns: "emkay.profiles", key: "grandmas", value: ${JSON.stringify(kept)}}})}); true`);
+  await sleep(1500);
+  consoleLines.length = 0;
+  await js(`window.emkay.setUpLike("saved:grandmas"); true`);
+  for (let i = 0; i < 90 && !consoleLines.some((l) => /set up like saved:grandmas/.test(l)); i++) await sleep(1000);
+  log(`applied: ${consoleLines.find((l) => /set up like/.test(l)) || "(none)"}`);
+  await sleep(4000);
+  await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 400, "the start after");
+  check(await u("u.get('probe_like')") === "grandma-0815", "set up like a profile kept in My Emkay");
+  // 3. one of emkay.ai's own
   consoleLines.length = 0;
   await js(`window.emkay.setUpLike("emkay:demo-kids"); true`);
   for (let i = 0; i < 180 && !consoleLines.some((l) => /set up like emkay:demo-kids/.test(l)); i++) await sleep(1000);
