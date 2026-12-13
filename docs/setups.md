@@ -18,6 +18,7 @@ app.emkay.ai/#setup=<base64url JSON>           the whole profile in the link (as
 | `py/emkay_mobile/setup.py` | `before_settings` (language, settings, Light/full) and `before_skills` (skills `only`/`add`/`remove` with Emkay's own kept, the lock with a code nobody knows, the learner for ovos-teacher-core, the terminal, `~/scripts` with `.profile.json` for the terminal's welcome); `share` for *Share my setup* |
 | `web/setups/` | emkay.ai's own profiles and `index.json`, which emkay.ai/profiles reads |
 | `tools/probes/profiles_browser.mjs` | the browser test |
+| `tools/probes/dev_profile_browser.mjs` | a dev Emkay with a profile (`?dev&setup=…`, `?dev#setup=…`, emkay-voice/code#35): `/home/pyodide-dev-<id>`, no card |
 
 A kiosk (`persist: "never"`) listens when the microphone is tapped – no wake
 word heard in a public room – unless the profile says `"tap_to_talk": false`.

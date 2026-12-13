@@ -285,7 +285,11 @@ async function boot({ userConfig, crashed = false, dev = false, safe = false, de
   // too, named after the setup: a tester's link never touches the tester's
   // own Emkay. The models are in the browser's cache, which all of them share.
   const home = "/home/pyodide";
-  const own = dev ? "/home/pyodide-dev" : setup?.id ? `/home/pyodide-setup-${setup.id}` : "";
+  // A dev Emkay started with a profile (?dev&setup=…, emkay-voice/code#35)
+  // keeps one per profile: a test in Danish at age 8 never mixes with one in
+  // English as a grown-up, nor with the dev Emkay without a profile.
+  const own = dev ? (setup?.id ? `/home/pyodide-dev-${setup.id}` : "/home/pyodide-dev")
+    : setup?.id ? `/home/pyodide-setup-${setup.id}` : "";
   for (const d of [".config", ".local"]) {
     const disk = own ? `${own}/${d}` : `${home}/${d}`;
     py.FS.mkdirTree(disk);
