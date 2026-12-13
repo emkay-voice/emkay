@@ -19,10 +19,16 @@
 // in red. Kiosk mode (persist "never") only comes from this site's own setups.
 
 export const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
-const PACKAGE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+/** a package, maybe with a version (ovos-skill-yatzy==0.4.2, …>=0.4), or a
+ * skill straight from GitHub: github:owner/repo[@branch, tag or commit] (#344) */
+const PACKAGE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}((==|>=|<=|~=|!=|<|>)[A-Za-z0-9.*+!-]{1,40})?$/;
+export const GITHUB = /^github:([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})(?:@([A-Za-z0-9._\/-]{1,200}))?$/;
 const LANG = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 const KEYS = new Set(["id", "name", "description", "lang", "base", "age", "learner", "skills", "settings",
-  "lock", "persist", "terminal", "scripts", "idle_reset", "group", "icon", "audience", "tap_to_talk"]);
+  "lock", "persist", "terminal", "scripts", "idle_reset", "group", "icon", "audience", "tap_to_talk", "emkay"]);
+/** the Emkay a profile runs in (#344): "stable", a build "b/412", a test build
+ * "pr/340", or a version "0.1.0" (its newest build) */
+export const EMKAY = /^(stable|b\/\d{1,6}|pr\/\d{1,6}|\d{1,3}\.\d{1,3}\.\d{1,3}[a-z0-9.]{0,12})$/;
 /** never from a setup: the panel's code, Emkay's own bookkeeping */
 const NEVER = ["webui", "emkay"];
 /** settings that send speech elsewhere or keep what is said: told in red */
@@ -93,6 +99,7 @@ export function check(raw, trusted = false) {
   for (const [k, v] of Object.entries(raw)) if (KEYS.has(k)) s[k] = v;
   if (s.id !== undefined && !(typeof s.id === "string" && NAME.test(s.id))) throw new Error("setup.bad.read");
   if (s.lang !== undefined && !(typeof s.lang === "string" && LANG.test(s.lang))) throw new Error("setup.bad.read");
+  if (s.emkay !== undefined && !(typeof s.emkay === "string" && EMKAY.test(s.emkay))) delete s.emkay;
   if (s.base !== undefined && !["light", "full"].includes(s.base)) delete s.base;
   if (s.age !== undefined && !(Number.isInteger(s.age) && s.age >= 3 && s.age <= 120)) delete s.age;
   if (s.learner !== undefined) s.learner = String(s.learner).replace(/[^\p{L} -]/gu, "").slice(0, 30);
@@ -109,7 +116,8 @@ export function check(raw, trusted = false) {
     for (const part of ["only", "add", "remove"]) {
       const list = s.skills?.[part];
       if (list === undefined) continue;
-      if (!Array.isArray(list) || list.length > 80 || !list.every((p) => typeof p === "string" && PACKAGE.test(p))) {
+      if (!Array.isArray(list) || list.length > 80
+          || !list.every((p) => typeof p === "string" && (PACKAGE.test(p) || (part !== "remove" && GITHUB.test(p))))) {
         throw new Error("setup.bad.read");
       }
       sk[part] = list;
@@ -137,10 +145,19 @@ export function summary(s, t) {
   const lines = [];
   const add = (key, vars, warn = false) => lines.push({ text: t(key, vars), warn });
   if (s.lang) add("setup.will.lang", { lang: langName(s.lang) });
+  if (s.emkay) add("setup.will.emkay", { version: s.emkay });
   if (s.base === "light") add("setup.will.light");
-  const list = (a) => a.map((p) => p.replace(/^ovos-skill-/, "").replace(/\..*$/, "")).join(", ");
-  if (s.skills?.only?.length) add("setup.will.only", { skills: list(s.skills.only) });
-  if (s.skills?.add?.length) add("setup.will.add", { skills: list(s.skills.add) });
+  // ovos-skill-yatzy==0.4.2 → "yatzy 0.4.2"; GitHub ones are named on their own line
+  const list = (a) => a.filter((p) => !GITHUB.test(p))
+    .map((p) => p.replace(/^ovos-skill-/, "").replace(/(==|>=|<=|~=|!=|<|>)/, " $1").replace(/ ==/, " ")
+      .replace(/\.[a-z][a-z0-9-]*$/i, "")).join(", ");
+  const fromStore = (a) => (a || []).filter((p) => !GITHUB.test(p)).length;
+  if (fromStore(s.skills?.only)) add("setup.will.only", { skills: list(s.skills.only) });
+  if (fromStore(s.skills?.add)) add("setup.will.add", { skills: list(s.skills.add) });
+  const gh = [...(s.skills?.only || []), ...(s.skills?.add || [])].filter((p) => GITHUB.test(p))
+    .map((p) => p.slice("github:".length));
+  // straight from GitHub: not tested by the store, so said in red (#344)
+  if (gh.length) add("setup.warn.github", { repos: gh.join(", ") }, true);
   if (s.skills?.remove?.length) add("setup.will.remove", { skills: list(s.skills.remove) });
   if (s.age) add("setup.will.age", { age: s.age });
   if (s.lock) add("setup.will.lock");
@@ -214,4 +231,32 @@ export function idleReset(seconds, { busy = () => false, restart = () => locatio
     if (used && Date.now() - last > seconds * 1000 && !busy()) { clearInterval(timer); restart(); }
   }, 5000);
   return { touch, stop: () => clearInterval(timer) };
+}
+
+/**
+ * The address of the Emkay a profile pins (#344), or null when this is it
+ * already, or it can't be found. Builds live beside each other: <root>/ (the
+ * newest), <root>/b/<n>/, <root>/stable/, <root>/pr/<n>/, listed in
+ * <root>/builds.json (what /boot/ shows). A version means its newest build.
+ */
+export async function pinnedAddress(pin, here = location, me = {}) {
+  if (!pin || !EMKAY.test(pin)) return null;
+  const thisBuild = me?.build;
+  // a version: any build of it will do, this one too
+  if (!/^(stable|b\/|pr\/)/.test(pin) && me?.version === pin) return null;
+  const m = here.pathname.match(/^(.*\/)(?:b\/\d+|pr\/\d+|stable)\/$/);
+  const root = m ? m[1] : here.pathname.replace(/[^/]*$/, "");
+  const mine = here.pathname.slice(root.length);   // "", "b/435/", "stable/", "pr/340/"
+  let path = /^(stable|b\/\d+|pr\/\d+)$/.test(pin) ? `${pin}/` : null;
+  if (!path) {
+    const list = await fetch(new URL(`${root}builds.json`, here.href), { cache: "no-cache" })
+      .then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    const hit = (list.builds || []).find((b) => b.version === pin);
+    if (!hit) return null;
+    path = hit.path;
+  }
+  if (path === mine) return null;
+  // the newest build at <root>/ is also b/<its number>/
+  if (thisBuild && path === `b/${thisBuild}/` && mine === "") return null;
+  return new URL(`${root}${path}${here.search}${here.hash}`, here.href).href;
 }

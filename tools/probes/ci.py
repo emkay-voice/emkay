@@ -316,6 +316,9 @@ PROBES = [
         r"ok   the terminal opens beside Emkay and names the profile's script",
         r"ok   a kiosk from elsewhere doesn't even ask",
         r"kiosk setup applied: None",
+        r"ok   a pinned build: over there, or here when it is this one",
+        r"ok   skills by version and from GitHub",
+        r"ok   GitHub skills are said in red",
     ]),
     # my whole Emkay as a file (#332): locked with a passphrase, nothing
     # readable in it, a wrong passphrase refused; restored beside in its own

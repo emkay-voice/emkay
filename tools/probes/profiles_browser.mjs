@@ -118,6 +118,23 @@ try {
   check(!(await js(`!!document.querySelector(".setup-ask")`)), "a kiosk from elsewhere doesn't even ask");
   log(`caption: ${await js(`document.getElementById("caption")?.textContent || ""`)}`);
   log(`kiosk setup applied: ${await conf("c.get('emkay', {}).get('setup_applied')")}`);
+  // 5. pinned versions and GitHub skills (#344), checked in the page itself
+  const pins = await js(`import("./setup.js").then(async (m) => {
+    const here = new URL("https://app.emkay.ai/?setup=x");
+    const ok = (f) => { try { f(); return true; } catch { return false; } };
+    return JSON.stringify({
+      build: await m.pinnedAddress("b/412", here, { build: "435" }),
+      same: await m.pinnedAddress("b/435", here, { build: "435" }),
+      version: ok(() => m.check({ skills: { add: ["ovos-skill-yatzy==0.4.2", "github:emkay-voice/ovos-skill-yatzy@main"] } })),
+      removeGithub: ok(() => m.check({ skills: { remove: ["github:a/b"] } })),
+      warn: m.summary(m.check({ skills: { add: ["github:a/b"] } }), (k) => k).filter((l) => l.warn).map((l) => l.text),
+    });
+  })`);
+  log(`pins: ${pins}`);
+  const pin = JSON.parse(pins || "{}");
+  check(pin.build === "https://app.emkay.ai/b/412/?setup=x" && pin.same === null, "a pinned build: over there, or here when it is this one");
+  check(pin.version && !pin.removeGithub, "skills by version and from GitHub");
+  check((pin.warn || []).includes("setup.warn.github"), "GitHub skills are said in red");
 } catch (e) {
   log(`FAILED: ${e.message}`);
   failed = true;
