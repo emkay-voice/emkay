@@ -45,3 +45,17 @@ a file*, behind the settings lock.
 | `web/whole.js` | gzip → AES-GCM with a key from the passphrase (PBKDF2-SHA-256, 600 000 rounds); the cards; the unlocked JSON waits in the page's IndexedDB for the next start (ten minutes at most, read once) |
 | `web/app.js` | "here" lays it in over this Emkay; "beside" runs it in its own storage (`restored-<date>-<time>`), and the address becomes its `#setup=` link |
 | `tools/probes/whole_browser.mjs` | the browser test |
+
+## A new Emkay from My Emkay, set up (#333)
+
+On my.emkay.ai, *Add an Emkay* asks "Set it up like": Emkay's defaults, one
+of my Emkays as it is now, or one of emkay.ai's profiles. The link holds a
+name only – `#join=<code>&profile=device:<id>` or `…&profile=emkay:<id>`.
+
+- Every Emkay in a group publishes its own setup (`setup.share()`: language,
+  Light or full, skills – never a code) under the values `emkay.devices` at
+  every start (`publishMySetup` in web/app.js).
+- After joining, `setUpLike` reads it – from the group (`ovos.sync.get`) or
+  from `setups/<id>.json` – and `setup.apply_here()` lays it into this Emkay
+  (not its own storage: this is the Emkay); the page starts again.
+- `tools/probes/like_browser.mjs` tests the part after joining.

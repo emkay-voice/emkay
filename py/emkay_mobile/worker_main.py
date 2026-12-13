@@ -397,6 +397,15 @@ def whole_summary(raw: str) -> str:
         return json.dumps({"ok": False, "error": str(e)})
 
 
+def apply_setup_here(raw: str) -> str:
+    """A setup from My Emkay laid into this Emkay (setup.apply_here, #333): JSON."""
+    from . import setup
+    try:
+        return json.dumps(setup.apply_here(json.loads(raw)))
+    except Exception as e:
+        return json.dumps({"ok": False, "error": str(e)})
+
+
 def share_setup() -> str:
     """This Emkay as a setup to share ("Share my setup", setup.py, #325): JSON."""
     from . import setup

@@ -184,6 +184,25 @@ def _scripts(setup: dict):
                    "source": setup.get("_source") or ""}, f)
 
 
+def apply_here(setup: dict) -> dict:
+    """Lay a setup into this Emkay now – a new Emkay that joined My Emkay "like
+    the kitchen" (#333). Not in its own storage: this is the Emkay. Its
+    language, settings, Light or full, skills and learner; the page starts
+    again afterwards so they take effect. {"ok", "name"}."""
+    from . import profile
+    s = dict(setup or {})
+    s["persist"] = "once"
+    s["id"] = s.get("id") or "my-emkay"
+    for k in ("_trusted", "_source", "scripts", "terminal"):
+        s.pop(k, None)
+    from .boot import write_user_config
+    write_user_config(config_part(s))
+    if s.get("base") in (profile.LIGHT, profile.FULL):
+        profile.apply(s["base"])
+    before_skills(s)
+    return {"ok": True, "name": s.get("name") or s["id"]}
+
+
 def share(include_skills=True) -> dict:
     """This Emkay as a setup ("Share my setup"): its language, its profile and
     its skills – never a code, a key or anything said. persist "once"."""
