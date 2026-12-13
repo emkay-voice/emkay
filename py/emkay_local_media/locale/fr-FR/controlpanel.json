@@ -8,7 +8,7 @@
  "lm.indexing": "Lecture des titres…",
  "lm.permission": "Le navigateur demande une fois par démarrage : touchez « Autoriser le dossier de musique ».",
  "lm.session": "Chansons choisies pour cette session seulement : elles disparaissent au prochain démarrage.",
- "lm.no_picker": "Ce navigateur ne peut pas garder un dossier (téléphones) : choisissez des chansons.",
+ "lm.no_picker": "Ce navigateur ne peut pas garder un dossier – Chrome ou Edge sur un PC le peuvent : choisissez des chansons.",
  "lm.choose_folder": "Choisir un dossier de musique",
  "lm.allow": "Autoriser le dossier de musique",
  "lm.choose_files": "Choisir des chansons",

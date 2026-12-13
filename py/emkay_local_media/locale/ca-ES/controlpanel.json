@@ -8,7 +8,7 @@
  "lm.indexing": "Llegint els títols…",
  "lm.permission": "El navegador ho pregunta un cop per inici: toca «Permet la carpeta de música».",
  "lm.session": "Cançons triades només per a aquesta sessió: desapareixen al proper inici.",
- "lm.no_picker": "Aquest navegador no pot recordar una carpeta (mòbils): tria cançons.",
+ "lm.no_picker": "Aquest navegador no pot recordar una carpeta – Chrome o Edge en un PC sí: tria cançons.",
  "lm.choose_folder": "Tria una carpeta de música",
  "lm.allow": "Permet la carpeta de música",
  "lm.choose_files": "Tria cançons",

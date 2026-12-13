@@ -8,7 +8,7 @@
  "lm.indexing": "Lese die Titel der Lieder…",
  "lm.permission": "Der Browser fragt einmal pro Start: tippe auf „Musikordner erlauben“.",
  "lm.session": "Nur für diese Sitzung gewählte Lieder: beim nächsten Start sind sie weg.",
- "lm.no_picker": "Dieser Browser kann sich keinen Ordner merken (Handys): wähle stattdessen Lieder.",
+ "lm.no_picker": "Dieser Browser kann sich keinen Ordner merken – Chrome oder Edge auf einem PC können es: wähle stattdessen Lieder.",
  "lm.choose_folder": "Musikordner wählen",
  "lm.allow": "Musikordner erlauben",
  "lm.choose_files": "Lieder wählen",

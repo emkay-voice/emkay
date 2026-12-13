@@ -8,7 +8,7 @@
  "lm.indexing": "Lendo os títulos…",
  "lm.permission": "O navegador pregunta unha vez por inicio: toca «Permitir o cartafol de música».",
  "lm.session": "Cancións escollidas só para esta sesión: desaparecen no próximo inicio.",
- "lm.no_picker": "Este navegador non pode lembrar un cartafol (móbiles): escolle cancións.",
+ "lm.no_picker": "Este navegador non pode lembrar un cartafol – Chrome ou Edge nun PC si: escolle cancións.",
  "lm.choose_folder": "Escoller un cartafol de música",
  "lm.allow": "Permitir o cartafol de música",
  "lm.choose_files": "Escoller cancións",

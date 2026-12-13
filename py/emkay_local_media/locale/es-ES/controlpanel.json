@@ -8,7 +8,7 @@
  "lm.indexing": "Leyendo los títulos…",
  "lm.permission": "El navegador pregunta una vez por inicio: toca «Permitir la carpeta de música».",
  "lm.session": "Canciones elegidas solo para esta sesión: desaparecen en el próximo inicio.",
- "lm.no_picker": "Este navegador no puede recordar una carpeta (móviles): elige canciones.",
+ "lm.no_picker": "Este navegador no puede recordar una carpeta – Chrome o Edge en un PC sí: elige canciones.",
  "lm.choose_folder": "Elegir una carpeta de música",
  "lm.allow": "Permitir la carpeta de música",
  "lm.choose_files": "Elegir canciones",
