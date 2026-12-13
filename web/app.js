@@ -2705,7 +2705,12 @@ $("menu-share-setup").onclick = () => { $("backup").hidden = true; returnTo.dele
 // What Emkay heard, who answered, what it said and sent, live (activity.js,
 // #50); it follows the bus from the start, so the last questions are there.
 // Opened from the top left corner, or by a tap on the line under the face.
-const activity = createActivity({ on: (k, fn) => brain.on(k, fn), call, t, $, el });
+// With Emkay Dev on, each question can go to GitHub as a discussion or an
+// issue (#362) – never for an ordinary user, a phone or a kiosk.
+let versionText = "";
+release.then((b) => { versionText = releaseLine(b); });
+const activity = createActivity({ on: (k, fn) => brain.on(k, fn), call, t, $, el,
+  dev: () => emkayDevOn(), version: () => versionText });
 function openActivity() {
   if (!brain.can.activity) return;   // the OVOS in this browser, or the house, says what happened
   for (const id of ["menu", "where"]) $(id).hidden = true;

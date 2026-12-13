@@ -77,6 +77,77 @@ export function summarize(list) {
   };
 }
 
+// ------------------------------------------------------------ tell us (#362)
+// With Emkay Dev switched on – the switch that says "I'm testing" – each
+// question gets a quiet line: Ask opens a new discussion in Emkay Help, Report
+// a new issue in the repo of the skill that took it. GitHub's own page opens,
+// filled in, and the person reads it and presses Submit themselves: nothing is
+// sent from Emkay, and no token. What the person said is left out unless they
+// tick the box, and what Emkay said back never goes in – it can be their
+// calendar or their list (the same as the terminal's emkay debug).
+
+const ORG = "emkay-voice";
+const HOME_REPO = `${ORG}/emkay`;
+const ASK = `https://github.com/orgs/${ORG}/discussions/new`;
+/** GitHub turns away longer addresses; the rest goes on the clipboard. */
+export const MAX_URL = 7000;
+const KEYS = /((?:token|password|passwd|secret|api[_-]?key|client[_-]?secret|auth|\bkey)['"]?\s*[:=]\s*)('[^']*'|"[^"]*"|\S+)/gi;
+const MAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
+const IP = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+
+/** Keys, e-mail addresses and IP addresses out (terminal: emkay debug's redact). */
+export function redact(text) {
+  return String(text).replace(KEYS, "$1[…]").replace(MAIL, "[e-mail]").replace(IP, "[ip]");
+}
+
+/** owner/repo for a skill id ("ovos-skill-ludo.emkay-voice"), else Emkay's own. */
+export function repoOf(skillId) {
+  const m = /^([\w.-]+?)\.([\w-]+)$/.exec(String(skillId || ""));
+  return m ? `${m[2]}/${m[1]}` : HOME_REPO;
+}
+
+/**
+ * A question as text for GitHub: one line per step, as What happened? shows it.
+ * `lines` are [lane, icon, text, sub] (line() below); `said` keeps what the
+ * person said. What Emkay said back is never in it.
+ */
+export function report(lines, { said = false, laneName = (l) => l } = {}) {
+  const out = [];
+  for (const [lane, icon, text, sub] of lines) {
+    let tx = text, sb = sub || "";
+    if (lane === "answered") tx = "“[…]”";
+    else if (!said && icon === "💬") tx = "“[…]”";
+    if (!said && icon === "🔍") sb = "“[…]”";
+    if (!said && icon === "🎯") sb = sb.replace(/(^|, | · )(\w+)=([^,·]*)/g, "$1$2=[…]");
+    sb = redact(sb);
+    out.push(`${icon} ${laneName(lane)}: ${redact(tx)}${sb ? `  [${sb}]` : ""}`);
+  }
+  return out.join("\n");
+}
+
+/** base?fields&body=… – too long, the start goes in ({url, long: true}) and the caller copies it all. */
+export function withBody(base, fields, body, note = "") {
+  const q = (b) => new URLSearchParams({ ...fields, body: b }).toString();
+  if ((base + "?" + q(body)).length <= MAX_URL) return { url: base + "?" + q(body), long: false };
+  let short = body;
+  while (short && (base + "?" + q(short)).length > MAX_URL - 300) short = short.slice(0, Math.floor(short.length * 0.8));
+  return { url: base + "?" + q(short.trimEnd() + "\n```\n\n" + note), long: true };
+}
+
+/**
+ * Where Ask and Report go for one question: {ask, report, body} – ask and
+ * report are {url, long}. `intro` is the first line of the body.
+ */
+export function tellUs({ title, intro, text, skill, note = "" }) {
+  const fence = "```";
+  const body = `${intro}\n\n${fence}\n${text}\n${fence}\n`;
+  return {
+    body,
+    ask: withBody(ASK, { category: "emkay-help", title }, body, note),
+    report: withBody(`https://github.com/${repoOf(skill)}/issues/new`, { title }, body, note),
+  };
+}
+
 /**
  * @param {object} o
  * @param {(kind: string, fn: Function) => void} o.on   brain.on
@@ -84,12 +155,15 @@ export function summarize(list) {
  * @param {(key: string, vars?: object) => string} o.t   texts (i18n.js)
  * @param {(id: string) => HTMLElement} o.$
  * @param {Function} o.el   element maker (app.js)
+ * @param {() => boolean} [o.dev]   Emkay Dev is switched on: the Tell us line (#362)
+ * @param {() => string} [o.version]   Emkay's version, for what goes to GitHub
  */
-export function createActivity({ on, call, t, $, el }) {
+export function createActivity({ on, call, t, $, el, dev = () => false, version = () => "" }) {
   const events = [];          // {t, msg}
   let net = [];               // network log entries since the oldest event
   let setup = null;
   let open = false, timer = null, lastRecord = 0;
+  let withSaid = false;      // Tell us: with what the person said (#362)
 
   on("activity", (d) => {
     let msg;
@@ -238,8 +312,33 @@ export function createActivity({ on, call, t, $, el }) {
             el("span", { className: "act-text", textContent: text }),
             sub ? el("span", { className: "act-sub", textContent: sub }) : "")));
       }
+      if (dev() && s.text) box.append(tellLine(turn, s));
       list.append(box);
     }
+  }
+
+  /** Tell us (#362): Ask, Report and the box for what was said, under a question. */
+  function tellLine(turn, s) {
+    const what = s.outcome && s.outcome !== "answered" ? t(`happened.${s.outcome}`) : byLine(s.by);
+    const lines = turn.items.map((i) => i.l);
+    const text = report(lines, { said: withSaid, laneName: (l) => t(`act.lane.${l}`) });
+    const g = tellUs({
+      title: t("act.tell.title", { what: what || t("happened.unmatched") }),
+      intro: t("act.tell.from", { version: version() || "Emkay", lang: document.documentElement.lang || "" }),
+      text, skill: s.by?.skill, note: t("act.tell.paste"),
+    });
+    const link = (key, go) => {
+      const a = el("a", { className: "act-tell-link", href: go.url, target: "_blank", rel: "noopener", textContent: t(key) });
+      // too long for an address: all of it on the clipboard, to paste on GitHub's page
+      if (go.long) a.onclick = () => { navigator.clipboard?.writeText(g.body).catch(() => {}); };
+      return a;
+    };
+    const box = el("input", { type: "checkbox", checked: withSaid });
+    box.onchange = () => { withSaid = box.checked; render(); };
+    return el("div", { className: "act-tell" },
+      el("span", { textContent: t("act.tell") + " " }),
+      link("act.tell.ask", g.ask), " · ", link("act.tell.report", g.report),
+      el("label", { className: "act-tell-said" }, box, " " + t("act.tell.said")));
   }
 
   function renderSetup() {

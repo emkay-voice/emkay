@@ -70,6 +70,24 @@ try {
     [...b.querySelectorAll(".act-line")].map((l) => l.className.replace("act-line act-", "") + ": " +
       l.querySelector(".act-text").textContent + (l.querySelector(".act-sub") ? " [" + l.querySelector(".act-sub").textContent + "]" : "")).join("\\n    "))`);
   log(`heads: ${JSON.stringify(await js(`[...document.querySelectorAll("#activity-list .act-head")].map((h) => h.innerText.replace(/\\n/g, " | "))`))}`);
+  // Tell us (#362): not there with Emkay Dev off (an ordinary user, a phone,
+  // a kiosk); switched on, Ask and Report under each question – with nothing
+  // said in them until the box is ticked, and never what Emkay said back
+  log(`tell off: ${await js(`document.querySelectorAll("#activity-list .act-tell").length`)}`);
+  await js(`localStorage.setItem("emkay.dev", "1"); true`);
+  await sleep(2600);   // the view redraws every two seconds
+  log(`tell on: ${await js(`document.querySelectorAll("#activity-list .act-tell").length`)}`);
+  const tell = (said) => js(`(() => { const l = [...document.querySelectorAll("#activity-list .act-tell")]
+    .find((x) => x.closest(".act-turn").innerText.includes("France")); if (!l) return "none";
+    const [ask, rep] = l.querySelectorAll("a"); const body = (h) => new URL(h).searchParams.get("body") || "";
+    return [new URL(ask.href).origin + new URL(ask.href).pathname, new URL(ask.href).searchParams.get("category"),
+      new URL(rep.href).pathname, /France/.test(body(ask.href)) ? "said" : "not said",
+      /Paris/.test(body(ask.href)) ? "answer" : "no answer"].join(" | "); })()`);
+  log(`tell ask: ${await tell()}`);
+  await js(`[...document.querySelectorAll("#activity-list .act-tell")].find((x) => x.closest(".act-turn").innerText.includes("France")).querySelector("input").click(); true`);
+  await sleep(300);
+  log(`tell ask, ticked: ${await tell()}`);
+  await js(`localStorage.removeItem("emkay.dev"); true`);
   log(`types seen: ${JSON.stringify(await js(`[...new Set(window.emkay.activity.types())]`))}`);
   log(`turns: ${turns.length}`);
   for (const tn of turns) console.log(`  - ${tn}`);

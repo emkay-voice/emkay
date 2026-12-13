@@ -78,6 +78,11 @@ PROBES = [
         r"answered: “[^”]+” \[",
         r"heads: .*Date time answered · \d",
         r"heads: .*Not understood",
+        # Tell us (#362): only with Emkay Dev on; nothing said, no answer, unless ticked
+        r"tell off: 0\b",
+        r"tell on: [1-9]",
+        r"tell ask: https://github\.com/orgs/emkay-voice/discussions/new \| emkay-help \| /\S+/issues/new \| not said \| no answer",
+        r"tell ask, ticked: .* \| said \| no answer",
     ]),
     # the x-ray (AI Teacher, docs/xray.md): each sentence step by step from
     # the worker – the pipeline stages with their best guess, who won, what

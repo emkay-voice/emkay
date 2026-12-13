@@ -303,6 +303,11 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .act-lane { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #789; }
 .act-text { color: #eee; font-size: 15px; word-break: break-word; }
 .act-sub { color: #8a96a8; font-size: 12px; word-break: break-word; }
+/* Tell us (#362): only with Emkay Dev on – quiet, under the question */
+.act-tell { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #1d2430; color: #8a96a8; font-size: 12px;
+  display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.act-tell-link { color: #22a7f0; }
+.act-tell-said { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
 .act-heard { border-color: #22a7f0; }
 .act-understood { border-color: #a78bfa; }
 .act-answered { border-color: #4ade80; }
