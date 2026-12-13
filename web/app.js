@@ -149,6 +149,17 @@ try {
   dropSetup();
   queueMicrotask(() => caption(t(String(e.message).startsWith("setup.") ? e.message : "setup.bad.read"), null, 12000));
 }
+// a profile that pins Emkay's version (#344): over to that version, with the
+// profile, before anything starts. One that is gone says so; this one starts.
+if (theSetup?.emkay) {
+  const me = await fetch("build.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => ({}));
+  const to = await readySetup.pinnedAddress(theSetup.emkay, location, me).catch(() => null);
+  if (to) {
+    const there = await fetch(new URL("build.json", to), { cache: "no-cache" }).then((r) => r.ok, () => false);
+    if (there) { location.replace(to); await new Promise(() => {}); }   // nothing more here
+    queueMicrotask(() => caption(t("setup.emkay_gone", { version: theSetup.emkay }), null, 12000));
+  }
+}
 function dropSetup() {
   const url = new URL(location);
   url.searchParams.delete("setup");

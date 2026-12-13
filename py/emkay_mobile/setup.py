@@ -25,6 +25,7 @@ right level and don't ask who is there. An age never turns on anything a
 parent has to turn on (Body Teacher, the parent's own switch).
 """
 import json
+import re
 import os
 import secrets
 import sys
@@ -48,8 +49,23 @@ def current() -> dict:
 
 
 def _pkg(skill_id: str) -> str:
-    """ovos-skill-yatzy.emkay-voice -> ovos-skill-yatzy (a skill id or a package name)."""
-    return str(skill_id).split(".")[0].split("==")[0].split(">")[0].strip().lower()
+    """The package a skill id, a package with a version or a GitHub spec is:
+    ovos-skill-yatzy.emkay-voice, ovos-skill-yatzy==0.4.2 and
+    github:emkay-voice/ovos-skill-yatzy@main are all ovos-skill-yatzy."""
+    s = str(skill_id).strip()
+    if s.startswith("github:"):
+        s = s.split("/", 1)[-1].split("@")[0]
+    return re.split(r"==|>=|<=|~=|!=|<|>", s)[0].split(".")[0].strip().lower()
+
+
+def _pip_spec(p: str) -> str:
+    """What pip installs for one of a setup's skills (#344): a GitHub spec
+    becomes git+https://github.com/owner/repo[@ref]; a version stays as it is."""
+    p = str(p).strip()
+    if p.startswith("github:"):
+        repo, _, ref = p[len("github:"):].partition("@")
+        return f"git+https://github.com/{repo}" + (f"@{ref}" if ref else "")
+    return p
 
 
 def config_part(setup: dict) -> dict:
@@ -139,7 +155,7 @@ def _install(packages: list):
     from . import pip
     for p in packages:
         try:
-            pip.run(["install", "--pre", p])   # Emkay runs OVOS' alpha channel, as the store's Get does
+            pip.run(["install", "--pre", _pip_spec(p)])   # Emkay runs OVOS' alpha channel, as the store's Get does
         except Exception as e:
             print(f"[emkay] setup: {p} not installed: {str(e).splitlines()[-1:]}", file=sys.stderr)
 
