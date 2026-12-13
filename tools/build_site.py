@@ -60,7 +60,8 @@ def norm(n):
 #: time something asks for them (sentencepiece: Emkay Dev's Add language,
 #: py/emkay_mobile/translate.py)
 PYODIDE_LAZY = ["sentencepiece",
-                "jedi"]   # only for Emkay Code's questions in a dev Emkay (code_help.py)
+                "jedi",   # only for Emkay Code's questions in a dev Emkay (code_help.py)
+                "Pillow"]  # imported by a skill that needs it (lazy_packages.py: the photo frame)
 
 
 def vendor_pyodide(packages, lazy=False):
