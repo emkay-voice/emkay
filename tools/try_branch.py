@@ -38,7 +38,7 @@ TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "applicat
 
 def texts() -> bytes:
     """texts.json as tools/build_site.py makes it: locale/<lang>/<key>.dialog."""
-    out = {d.name: {f.name[:-len(".dialog")]: f.read_text().strip() for f in sorted(d.glob("*.dialog"))}
+    out = {d.name.lower(): {f.name[:-len(".dialog")]: f.read_text().strip() for f in sorted(d.glob("*.dialog"))}
            for d in sorted((REPO / "locale").iterdir()) if d.is_dir()}
     return json.dumps(out, ensure_ascii=False).encode()
 
