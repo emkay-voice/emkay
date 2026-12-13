@@ -23,7 +23,7 @@ on:
 
 permissions:
   contents: read
-  actions: read     # the builds' emkay-site artifacts
+  actions: write    # the builds' emkay-site artifacts; starting again when main deployed meanwhile
   pages: write
   id-token: write
 
@@ -45,6 +45,8 @@ jobs:
         (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure') &&
         github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.main.outputs.build }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,11 +59,14 @@ jobs:
         with:
           node-version: 22
       - name: The newest build of main
+        id: main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python tools/kept_builds.py newest build/site
-          echo "SKIP_BUILD=$(python -c 'import json;print(json.load(open("build/site/build.json"))["build"])')" >> "$GITHUB_ENV"
+          build="$(python -c 'import json;print(json.load(open("build/site/build.json"))["build"])')"
+          echo "SKIP_BUILD=$build" >> "$GITHUB_ENV"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
       - name: The kept builds and the test builds
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,5 +91,27 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # main may have deployed a newer build while this one was put together: then
+      # this would put the build before it back on app.emkay.ai – start again instead
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON }}
+      - name: Still main's newest build?
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ needs.pages.outputs.build }}
+        run: |
+          mkdir -p build/site
+          echo "{\"build\": \"$BUILD\"}" > build/site/build.json
+          if python tools/kept_builds.py still-newest build/site; then
+            echo "deploy=yes" >> "$GITHUB_OUTPUT"
+          else
+            gh workflow run test-builds.yml -R "$GITHUB_REPOSITORY" --ref main
+          fi
       - id: deployment
+        if: steps.newest.outputs.deploy == 'yes'
         uses: actions/deploy-pages@v4

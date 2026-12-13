@@ -34,6 +34,9 @@ service worker that finds their shared files.
   python3 tools/kept_builds.py newest SITE_DIR
       the newest successful build of main, unpacked into SITE_DIR – for
       putting the site together again without building (test-builds.yml)
+  python3 tools/kept_builds.py still-newest SITE_DIR
+      exits 1 if main has deployed a newer build than SITE_DIR's since it
+      was fetched (test-builds.yml then starts again instead of deploying)
   python3 tools/kept_builds.py assemble SITE OUT [KEPT_DIR]
       the Pages site: SITE (the newest build) with the kept builds
 """
@@ -92,6 +95,39 @@ def main_runs() -> list:
     return [r for r in runs if r["event"] != "pull_request"]
 
 
+def deployed_runs() -> list:
+    """Main's Pages runs still going whose deploy is done: their build is on the
+    site already (the browser tests of the kept builds come after it)."""
+    runs = json.loads(gh("api", f"repos/{REPO}/actions/workflows/pages.yml/runs"
+                                "?branch=main&event=push&status=in_progress&per_page=10"))["workflow_runs"]
+    out = []
+    for run in runs:
+        jobs = json.loads(gh("api", f"repos/{REPO}/actions/runs/{run['id']}/jobs"))["jobs"]
+        if any(j["name"] == "deploy" and j.get("conclusion") == "success" for j in jobs):
+            out.append(run)
+    return out
+
+
+def newest_runs() -> list:
+    """Main's builds that have been on the site, newest first: the successful
+    runs, and those deployed whose run is not done yet."""
+    seen, runs = set(), []
+    for run in deployed_runs() + main_runs():
+        if run["id"] not in seen:
+            seen.add(run["id"])
+            runs.append(run)
+    return sorted(runs, key=lambda r: r["run_number"], reverse=True)
+
+
+def still_newest(site: Path) -> bool:
+    """Is the build in site still main's newest? A main run that deployed while
+    the test builds were put together would otherwise be replaced by the one
+    before it (12 December 2026: build 410 by 405)."""
+    have = int(build_info(site).get("build") or 0)
+    newest = next((r["run_number"] for r in newest_runs() if site_artifact(r)), 0)
+    return have >= newest
+
+
 def site_artifact(run: dict) -> dict | None:
     arts = json.loads(gh("api", f"repos/{REPO}/actions/runs/{run['id']}/artifacts"))["artifacts"]
     return next((a for a in arts if a["name"] == "emkay-site" and not a["expired"]), None)
@@ -116,7 +152,7 @@ def fetch_newest(dest: Path):
     all its jobs are done, a while after it has deployed; taking the newest
     successful run then would put the build before it back on the site."""
     live = live_build()
-    runs = main_runs()
+    runs = newest_runs()
     if live and not any(str(r["run_number"]) == live for r in runs):
         # deployed, but its run is not finished: its artifact is already there
         everything = json.loads(gh("api", f"repos/{REPO}/actions/workflows/pages.yml/runs"
@@ -354,6 +390,10 @@ def main():
         fetch_builds(kept, skip=os.environ.get("SKIP_BUILD") or os.environ.get("GITHUB_RUN_NUMBER", ""))
         fetch_stable(kept)
         fetch_previews(kept)
+    elif cmd == "still-newest" and len(args) == 1:
+        if not still_newest(Path(args[0])):
+            print("main has deployed a newer build since: not deploying this one")
+            sys.exit(1)
     elif cmd == "newest" and len(args) == 1:
         fetch_newest(Path(args[0]))
     elif cmd == "assemble" and len(args) in (2, 3):
