@@ -215,11 +215,25 @@ def _pure_wheel(files):
 
 
 def _choose(req, constraints, pre):
-    """(version, wheel file info) of the newest release that fits."""
+    """(version, wheel file info) of the newest release that fits.
+
+    PyPI lets a browser keep a project's page for 15 minutes (max-age=900), so
+    a release made since may not be in what the browser kept: when nothing
+    fits, PyPI is asked once more past the cache before it is given up
+    (emkay#323)."""
+    try:
+        return _choose_from(req, constraints, pre, fresh=False)
+    except PipError:
+        return _choose_from(req, constraints, pre, fresh=True)
+
+
+def _choose_from(req, constraints, pre, fresh):
+    import time
     import requests
     from packaging.utils import canonicalize_name
     from packaging.version import InvalidVersion, Version
-    data = requests.get(PYPI.format(name=req.name), timeout=30)
+    url = PYPI.format(name=req.name) + (f"?fresh={int(time.time())}" if fresh else "")
+    data = requests.get(url, timeout=30)
     if data.status_code == 404:
         raise PipError(f"No matching distribution found for {req}")
     data.raise_for_status()

@@ -360,6 +360,9 @@ def pypi_release(owner, repo, ref=None, log=print):
         if sha not in (_tag_commit(owner, repo, f"v{version}"), _tag_commit(owner, repo, version)):
             return None                                # not the released commit
         r = requests.get(PYPI.format(name=name, version=version), timeout=60)
+        if r.status_code != 200:     # a release this new may be past what the browser kept
+            import time
+            r = requests.get(PYPI.format(name=name, version=version) + f"?fresh={int(time.time())}", timeout=60)
         if r.status_code != 200:
             return None
         wheels = [u for u in r.json().get("urls", []) if u.get("packagetype") == "bdist_wheel"
