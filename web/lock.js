@@ -49,13 +49,15 @@ export function createLock({ call, t, can }) {
   /** Is there a code? Asked again whenever a menu opens: it may have been set in the panel meanwhile. */
   async function refresh() {
     if (!can) return false;
-    const was = locked();
+    const was = locked(), hadMark = mark;
     const now = await call("lock_state").catch(() => null);
     if (now === null) return locked();          // not asked (OVOS not up yet): nothing changes
     mark = String(now || "");
     known = true;
     if (kept() && kept() !== mark) keep("");    // a new code (or none): locked again
-    if (locked() !== was) changed();
+    // also when only the code is new (kept unlocked: not locked before or after) – right
+    // after a reload the answer can come seconds after a menu opened, with its bar hidden
+    if (locked() !== was || mark !== hadMark) changed();
     return locked();
   }
 
