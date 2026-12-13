@@ -22,7 +22,7 @@ export const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const PACKAGE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const LANG = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 const KEYS = new Set(["id", "name", "description", "lang", "base", "age", "learner", "skills", "settings",
-  "lock", "persist", "terminal", "scripts", "idle_reset", "group", "icon", "audience"]);
+  "lock", "persist", "terminal", "scripts", "idle_reset", "group", "icon", "audience", "tap_to_talk"]);
 /** never from a setup: the panel's code, Emkay's own bookkeeping */
 const NEVER = ["webui", "emkay"];
 /** settings that send speech elsewhere or keep what is said: told in red */
@@ -102,6 +102,8 @@ export function check(raw, trusted = false) {
   s.terminal = !!s.terminal;
   if (s.idle_reset !== undefined) s.idle_reset = Math.min(3600, Math.max(30, Number(s.idle_reset) || 180));
   if (s.persist === "never" && s.idle_reset === undefined) s.idle_reset = 180;
+  // a kiosk listens when tapped, not for a wake word, unless the profile says otherwise (#326)
+  s.tap_to_talk = s.tap_to_talk === undefined ? s.persist === "never" : !!s.tap_to_talk;
   if (s.skills !== undefined) {
     const sk = {};
     for (const part of ["only", "add", "remove"]) {
