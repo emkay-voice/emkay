@@ -32,3 +32,16 @@ Rules a profile can't get around:
 A new profile in `web/setups/` needs a line in `index.json`, its name and
 description translated on emkay.ai (`profiles/texts.js`) and a QR code
 (`tools/profile_qr.py` in emkay-voice.github.io).
+
+## My whole Emkay (#332)
+
+The full kind: everything, codes and keys too, so never a link – a file
+locked with a passphrase. *About Emkay → Save my whole Emkay* and *Restore from
+a file*, behind the settings lock.
+
+| Where | What |
+|---|---|
+| `py/emkay_mobile/whole.py` | `pack()`: the text files under `~/.config` and `~/.local/share` (not the downloads, not the intent caches) and the skills installed here; `lay_in()`: back, nothing outside those two folders; `install_pending()`: the skills again, at the start that follows |
+| `web/whole.js` | gzip → AES-GCM with a key from the passphrase (PBKDF2-SHA-256, 600 000 rounds); the cards; the unlocked JSON waits in the page's IndexedDB for the next start (ten minutes at most, read once) |
+| `web/app.js` | "here" lays it in over this Emkay; "beside" runs it in its own storage (`restored-<date>-<time>`), and the address becomes its `#setup=` link |
+| `tools/probes/whole_browser.mjs` | the browser test |

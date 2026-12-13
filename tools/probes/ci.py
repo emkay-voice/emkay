@@ -317,6 +317,20 @@ PROBES = [
         r"ok   a kiosk from elsewhere doesn't even ask",
         r"kiosk setup applied: None",
     ]),
+    # my whole Emkay as a file (#332): locked with a passphrase, nothing
+    # readable in it, a wrong passphrase refused; restored beside in its own
+    # storage with the code, a setting and a skill's settings, at its own link
+    ("whole_browser.mjs", {}, [], [
+        r"ok   nothing readable in the file",
+        r"ok   a wrong passphrase is refused",
+        r"ok   the right one gives it back",
+        r"restored line: \[emkay\] restored: \d+ files laid in",
+        r"address: #setup=",
+        r"home: /home/pyodide-setup-restored-\d{8}-\d{4}/\.config",
+        r"ok   the setting came back",
+        r"ok   the code came back",
+        r"ok   the skill's settings came back",
+    ]),
 ]
 
 

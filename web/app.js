@@ -25,6 +25,7 @@ import { createAttention } from "./attention.js";
 import { createLock } from "./lock.js";
 import { createTerminal } from "./terminal.js";
 import * as readySetup from "./setup.js";
+import * as wholeEmkay from "./whole.js";
 import { chooseSpeech } from "./speech-choice.js";
 import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
@@ -156,12 +157,22 @@ function dropSetup() {
   url.hash = h.toString();
   history.replaceState(null, "", url);
 }
+// My whole Emkay from a file (whole.js, #332), handed over by the start before:
+// "here" lays it in over this Emkay; "beside" runs it in its own storage, as a
+// profile does, and the address becomes that profile's link
+const restoring = await wholeEmkay.pending();
+if (restoring?.mode === "beside") {
+  theSetup = { id: restoring.id, name: restoring.id, persist: "once", _trusted: true, _source: "backup" };
+  const link = { id: restoring.id, name: restoring.id, persist: "once" };
+  readySetup.accept(readySetup.check(link));   // its own link never asks
+  history.replaceState(null, "", readySetup.linkFor(link));
+}
 // a kiosk setup (#326) is full screen from the first tap, like ?kiosk
 if (theSetup?.persist === "never") kiosk = true;
 // Safe mode (?safe, from /boot/, #217): the OVOS in this browser without the
 // skills you installed, on default settings, saving nothing (worker.js)
 const safeMode = params.has("safe");
-const brain = createBrain(devMode || safeMode || theSetup ? "local" : chosenBrain(params));
+const brain = createBrain(devMode || safeMode || theSetup || restoring ? "local" : chosenBrain(params));
 // Added to an Emkay Home as one that thinks for itself (the house page's QR
 // code, "where should Emkay think?" -> here): #house=<the house's code>&name=…
 // Emkay keeps its own brain and joins the house to borrow its home
@@ -648,12 +659,16 @@ async function deviceInfo() {
   try {
     keepStorage();
     const info = await call("boot", { userConfig: devLang ? { lang: devLang } : null, crashed: opening.crashed, dev: devMode,
-      safe: safeMode, device: await deviceInfo(), setup: theSetup });
+      safe: safeMode, device: await deviceInfo(), setup: theSetup, restore: restoring?.raw || null });
     // no ears on the device to wait for (a server, another brain): nothing can close the page there
     opening.ran();
     if (!/whisper-browser/.test(info.stt_module || "")) opening.ok();
     console.log("[emkay] OVOS up", info);
     if (info.setup?.id) console.log(`[emkay] setup: ${info.setup.id} persist=${info.setup.persist}`);
+    if (info.restored) {
+      console.log(`[emkay] restored: ${info.restored}`);
+      caption(t(info.restored > 0 ? "whole.restored" : "whole.refused", { n: info.restored }), null, 12000);
+    }
     setLang(info.lang);   // from here on Emkay's texts follow OVOS' language
     if (info.conf_broken) caption(t("conf.broken", { name: info.conf_broken }), null, 15000);   // #307
     if (info.light_after_crash) caption(t(info.light_after_crash === "profile" ? "light.profile_after_crash" : "light.after_crash"), null, 9000);
@@ -2552,6 +2567,10 @@ $("github-close").onclick = () => { ghOffered = null; closeView("github"); };
 const terminal = createTerminal({ call, on: (k, fn) => brain.on(k, fn), t, lock, can: !!brain.can.install });
 $("menu-about").addEventListener("click", () => terminal.refresh($("menu-terminal")));
 $("menu-terminal").onclick = () => terminal.start(() => { $("about").hidden = true; });
+$("menu-save-whole").onclick = () => { $("about").hidden = true;
+  wholeEmkay.save({ call, t, lock, say: (s) => caption(s, null, 9000) }).catch((e) => console.warn("[emkay] save whole", e)); };
+$("menu-restore-whole").onclick = () => { $("about").hidden = true;
+  wholeEmkay.restore({ call, t, lock, say: (s) => caption(s, null, 9000) }).catch((e) => console.warn("[emkay] restore", e)); };
 $("menu-share-setup").onclick = () => { $("about").hidden = true; shareSetup().catch((e) => console.warn("[emkay] share setup", e)); };
 
 // --------------------------------------------------------- what happened
@@ -2583,5 +2602,5 @@ $("activity-xray").onclick = () => {
   xray.show();
 };
 
-window.emkay = { call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
+window.emkay = { whole: wholeEmkay, lock, call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
   stt: () => sttModule };

@@ -380,6 +380,23 @@ def _access_token() -> str:
     return (Configuration().get("webui") or {}).get("access_token") or ""
 
 
+def whole_pack() -> str:
+    """My whole Emkay as JSON, for the page to encrypt into a file (whole.py, #332)."""
+    from . import whole
+    return json.dumps(whole.pack())
+
+
+def whole_summary(raw: str) -> str:
+    """What a decrypted whole Emkay holds – {"ok", "summary"} or {"ok": false, "error"}."""
+    from . import whole
+    try:
+        data = json.loads(raw)
+        whole.check(data)
+        return json.dumps({"ok": True, "summary": whole.summary(data)})
+    except Exception as e:
+        return json.dumps({"ok": False, "error": str(e)})
+
+
 def share_setup() -> str:
     """This Emkay as a setup to share ("Share my setup", setup.py, #325): JSON."""
     from . import setup
