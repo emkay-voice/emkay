@@ -105,6 +105,9 @@ try {
   await sleep(500);
   check(!(await js(`!!document.querySelector("#about #menu-github, #about #menu-save-whole, #about #menu-terminal")`)), "About is only about");
   check(await js(`!document.getElementById("about-dev").closest(".menu-dev").hidden && !document.getElementById("about-dev").checked`), "the Emkay Dev switch shows, off");
+  // one quiet line to the discussions (#363), and nothing more
+  check(await js(`!document.getElementById("about-community").hidden && document.querySelector("#about-community a").href === "https://github.com/orgs/emkay-voice/discussions"`),
+    "About has the line to the discussions");
   log(`switch: ${await js(`document.getElementById("about-dev").closest(".menu-dev").innerText.replace(/\\s+/g, " ")`)}`);
   // 3. switched on
   await js(`document.getElementById("about-dev").click(); true`);

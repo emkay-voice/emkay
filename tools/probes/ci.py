@@ -350,6 +350,7 @@ PROBES = [
     ("kiosk_browser.mjs", {}, [], [
         r"ok   no wake word: tap to talk",
         r"ok   the settings are locked",
+        r"ok   no line to the discussions \(#363\)",
         r"ok   nothing kept from before",
         r"ok   laid in again from the profile",
         r"ok   the sign, in Danish",
@@ -371,6 +372,7 @@ PROBES = [
         r"ok   it points at emkay.ai/profiles",
         r"ok   About is only about",
         r"ok   the Emkay Dev switch shows, off",
+        r"ok   About has the line to the discussions",
         r"ok   on: Emkay Dev is in ⚙",
         r"ok   Emkay Dev has GitHub and the log",
         r"ok   off: gone from ⚙",
