@@ -383,8 +383,9 @@ it – see [CONTRIBUTING.md](CONTRIBUTING.md).
 1. Add it to `matrix.lang` in [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
    CI pre-trains padatious for it and fetches its m2v model, if OpenVoiceOS
    publishes one (`tools/fetch_m2v_models.py`).
-2. Translate Emkay's own texts: copy [`locale/en-us/`](locale/en-us) to
-   `locale/<lang>/` (lower case, e.g. `pt-br`) and translate each `.dialog`
+2. Translate Emkay's own texts: copy [`locale/en-US/`](locale/en-US) to
+   `locale/<lang>/` (language lower case, region upper case, e.g. `pt-BR`)
+   and translate each `.dialog`
    file, keeping the `{placeholders}`. The build gathers them into
    `texts.json` for [`i18n.js`](web/i18n.js); a language without its own
    folder falls back to one with the same base language, then English.

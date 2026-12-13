@@ -250,7 +250,9 @@ def locale_texts() -> dict:
     out = {}
     for d in sorted((REPO / "locale").iterdir()):
         if d.is_dir():
-            out[d.name] = {f.name[:-len(".dialog")]: f.read_text(encoding="utf-8").splitlines()[0].strip()
+            # the key lower case ("da-dk"), as the page looks a language up;
+            # the folder is spelled da-DK (emkay-voice/design#5)
+            out[d.name.lower()] = {f.name[:-len(".dialog")]: f.read_text(encoding="utf-8").splitlines()[0].strip()
                            for f in sorted(d.glob("*.dialog"))}
     return out
 
