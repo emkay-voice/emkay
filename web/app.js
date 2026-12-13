@@ -214,7 +214,7 @@ const lock = createLock({ call, t, can: !!brain.can.panel });
 brain.on("log", (d) => screen.add(d.line));
 if (params.has("log")) screen.show();
 // … or from the menu, also after the fact: the lines are kept from the start
-$("menu-log").onclick = () => { $("about").hidden = true; returnTo.delete("about"); if (!screen.el) screen.show(); };
+$("menu-log").onclick = () => { $("emkay-dev").hidden = true; returnTo.delete("emkay-dev"); if (!screen.el) screen.show(); };
 
 const guiSockets = new Set();
 brain.on("status", (d) => bootStatus(d.key, d.progress, d.vars));
@@ -1993,6 +1993,7 @@ function installFromStore(pkg = params.get("install")) {
     params.delete("install");
   }
   if (pkg && GITHUB_SPEC.test(pkg)) {     // a skill from GitHub: its own card (below)
+    setEmkayDev(true);                     // the first one turns Emkay Dev on (#339)
     $("store").hidden = true;
     $("gh-install").hidden = false;
     openGithub(ghSpec(pkg));
@@ -2346,6 +2347,7 @@ $("menu-about").onclick = async () => {
   returnTo.set("about", "menu");
   $("menu").hidden = true;
   $("about").hidden = false;
+  showEmkayDev();
   const b = await release;
   const link = $("about-release");
   link.textContent = releaseLine(b);
@@ -2639,28 +2641,65 @@ $("gh-link").onsubmit = (e) => {
   openGithub(spec);
 };
 $("gh-link-text").oninput = () => $("gh-link-text").setCustomValidity("");
-// for developers (Emkay Dev mostly sends skills this way): skills are
-// installed from the store, so this is under About
-$("menu-dev").hidden = !brain.can.install;
+// -------------------------------------------------------------- Emkay Dev
+/**
+ * Emkay Dev (#339): skills from GitHub, the terminal and the log on the
+ * screen, for developers – its own ⚙ entry, off until switched on in About
+ * (a visible switch, no secret taps). It turns on by itself the first time a
+ * skill comes from GitHub, Blocks or Code (a dev Emkay, ?install=github:, or
+ * one already installed from GitHub). Installing that way works either way.
+ */
+// localStorage "emkay.dev": "1" when on, "0" when switched off (a function
+// declaration, so a GitHub link handled early can turn it on too)
+function devKey() { return "emkay.dev"; }
+function emkayDevOn() { try { return localStorage.getItem(devKey()) === "1"; } catch { return false; } }
+function setEmkayDev(on) {
+  try { localStorage.setItem(devKey(), on ? "1" : "0"); } catch {}
+  showEmkayDev();
+}
+function showEmkayDev() {
+  $("about-dev").closest(".menu-dev").hidden = !brain.can.install;
+  $("about-dev").checked = emkayDevOn();
+  $("menu-emkay-dev").hidden = !(brain.can.install && emkayDevOn());
+}
+// turned on by itself only once: switched off afterwards, it stays off
+function emkayDevFirst() {
+  let asked = null;
+  try { asked = localStorage.getItem(devKey()); } catch {}
+  if (asked === null) setEmkayDev(true);
+}
+if (devMode) emkayDevFirst();
+if (brain.can.install) call("gh_installed").then((l) => { if (l?.length) emkayDevFirst(); }).catch(() => {});
+showEmkayDev();
+$("about-dev").onchange = () => setEmkayDev($("about-dev").checked);
+$("menu-emkay-dev").onclick = () => openFromMenu("emkay-dev", () => {
+  $("emkay-dev").hidden = false;
+  terminal.refresh($("menu-terminal"));
+});
+$("emkay-dev-close").onclick = () => closeView("emkay-dev");
+
+// Backup & share (#339): the whole Emkay saved and back, and a setup link
+$("menu-backup").onclick = () => openFromMenu("backup", () => { $("backup").hidden = false; });
+$("backup-close").onclick = () => closeView("backup");
+
 $("menu-github").onclick = () => {
-  $("about").hidden = true;
-  returnTo.set("github", returnTo.get("about") ? "about" : "menu");
-  returnTo.delete("about");
+  $("emkay-dev").hidden = true;
+  returnTo.set("github", returnTo.get("emkay-dev") ? "emkay-dev" : "menu");
+  returnTo.delete("emkay-dev");
   $("gh-install").hidden = false;
   openGithub();
 };
 $("github-close").onclick = () => { ghOffered = null; closeView("github"); };
 
 // Emkay Terminal (terminal.js, #305): a shell into the Emkay that's running,
-// for developers too, so under About; behind the settings lock, turned on once
+// for developers too, so under Emkay Dev; behind the settings lock, turned on once
 const terminal = createTerminal({ call, on: (k, fn) => brain.on(k, fn), t, lock, can: !!brain.can.install });
-$("menu-about").addEventListener("click", () => terminal.refresh($("menu-terminal")));
-$("menu-terminal").onclick = () => terminal.start(() => { $("about").hidden = true; });
-$("menu-save-whole").onclick = () => { $("about").hidden = true;
+$("menu-terminal").onclick = () => terminal.start(() => { $("emkay-dev").hidden = true; returnTo.delete("emkay-dev"); });
+$("menu-save-whole").onclick = () => { $("backup").hidden = true; returnTo.delete("backup");
   wholeEmkay.save({ call, t, lock, say: (s) => caption(s, null, 9000) }).catch((e) => console.warn("[emkay] save whole", e)); };
-$("menu-restore-whole").onclick = () => { $("about").hidden = true;
+$("menu-restore-whole").onclick = () => { $("backup").hidden = true; returnTo.delete("backup");
   wholeEmkay.restore({ call, t, lock, say: (s) => caption(s, null, 9000) }).catch((e) => console.warn("[emkay] restore", e)); };
-$("menu-share-setup").onclick = () => { $("about").hidden = true; shareSetup().catch((e) => console.warn("[emkay] share setup", e)); };
+$("menu-share-setup").onclick = () => { $("backup").hidden = true; returnTo.delete("backup"); shareSetup().catch((e) => console.warn("[emkay] share setup", e)); };
 
 // --------------------------------------------------------- what happened
 // What Emkay heard, who answered, what it said and sent, live (activity.js,

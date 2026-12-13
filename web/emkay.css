@@ -511,3 +511,5 @@ body.term-beside { position: fixed; top: 0; bottom: 0; right: 0; left: auto; wid
 .whole-ask input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #2a3440; background: #0c1118; color: #fff; font: inherit; }
 .whole-ask .warn { color: #ff6b6b; }
 .whole-ask button.danger { background: #c0392b; }
+/* the Emkay Dev switch in About (#339) */
+.menu-dev label.check { display: flex; align-items: center; gap: 8px; font-size: 15px; }

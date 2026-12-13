@@ -70,8 +70,13 @@ try {
   await boot();
   await js(`document.getElementById("menu-button").click(); true`);
   await sleep(800);
+  // Emkay Dev switched on in About (#339), then its ⚙ entry
   await js(`document.getElementById("menu-about").click(); true`);
-  await until(`!document.getElementById("menu-terminal").hidden`, 30, "the offer in About").catch(() => {});
+  await sleep(500);
+  await js(`(() => { const c = document.getElementById("about-dev"); if (!c.checked) c.click(); document.getElementById("about-close").click(); return true; })()`);
+  await sleep(500);
+  await js(`document.getElementById("menu-emkay-dev").click(); true`);
+  await until(`!document.getElementById("menu-terminal").hidden`, 30, "the offer in Emkay Dev").catch(() => {});
   log(`offered: ${await js(`!document.getElementById("menu-terminal").hidden`)}`);
   await js(`document.getElementById("menu-terminal").click(); true`);
   await until(`!!document.querySelector(".menu .card-title img[src='menu/terminal.svg']")`, 20, "the offer");
