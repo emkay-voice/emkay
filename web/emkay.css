@@ -489,8 +489,9 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .terminal { position: fixed; inset: 0; z-index: 70; background: #000; display: flex; flex-direction: column; }
 .terminal[hidden] { display: none; }
 .terminal-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #111; color: #9ab; }
-.terminal-bar img { width: 22px; height: 22px; }
-.terminal-bar b { flex: 1; font-weight: 300; letter-spacing: .2em; font-size: 13px; }
+.terminal-bar img { width: 24px; height: 24px; }
+/* the title as Emkay's menu cards write theirs (.menu-card h2.card-title) */
+.terminal-bar b { flex: 1; font: 300 18px system-ui, sans-serif; letter-spacing: .04em; color: #fff; }
 .terminal-bar button { background: #222; color: #fff; border: 0; border-radius: 10px; padding: 6px 12px; font-size: 14px; }
 .terminal-screen { flex: 1; min-height: 0; padding: 6px 8px; }
 /* beside Emkay (#311): the terminal on the left, Emkay's page – the body – a phone-wide column on the
