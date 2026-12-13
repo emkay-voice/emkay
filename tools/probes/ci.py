@@ -350,6 +350,14 @@ PROBES = [
         r"ok   laid in again from the profile",
         r"ok   the sign, in Danish",
     ]),
+    # a dev Emkay with a profile (emkay-voice/code#35): emkay.ai's or the
+    # project's own, each in a dev storage of its own, and no card asks
+    ("dev_profile_browser.mjs", {}, [], [
+        r"ok   emkay.ai's profile in a dev storage of its own",
+        r"ok   the project's own profile: no card",
+        r"ok   the project's profile in a dev storage of its own",
+        r"ok   without a profile: the dev Emkay's own storage",
+    ]),
 ]
 
 

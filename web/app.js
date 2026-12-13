@@ -139,11 +139,14 @@ const devLang = devMode ? params.get("lang") : null;
 let theSetup = null;
 try {
   const found = await readySetup.fromAddress();
-  if (found && !found.trusted && !readySetup.accepted(found.setup)) {
+  // a dev Emkay is driven by Emkay Code or Blocks with the project's own
+  // profile (emkay-voice/code#35): it runs in the dev Emkay's storage for that
+  // profile, never in yours, so it doesn't ask (and a kiosk is still refused)
+  if (found && !found.trusted && !devMode && !readySetup.accepted(found.setup)) {
     if (await readySetup.confirm(found, t)) readySetup.accept(found.setup);
     else dropSetup();
   }
-  if (found && (found.trusted || readySetup.accepted(found.setup))) theSetup = found.setup;
+  if (found && (found.trusted || devMode || readySetup.accepted(found.setup))) theSetup = found.setup;
 } catch (e) {
   console.warn("[emkay] setup", e);
   dropSetup();
