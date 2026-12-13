@@ -119,6 +119,16 @@
         <img src="menu/panel.svg" alt="">
         <span><b data-i18n="menu.panel"></b><small data-i18n="menu.panel.hint"></small></span>
       </button>
+      <!-- my whole Emkay saved and back, and this Emkay as a link (#339) -->
+      <button id="menu-backup" class="menu-item">
+        <img src="menu/backup.svg" alt="">
+        <span><b data-i18n="menu.backup"></b><small data-i18n="menu.backup.hint"></small></span>
+      </button>
+      <!-- for developers, shown when Emkay Dev is switched on in About (#339) -->
+      <button id="menu-emkay-dev" class="menu-item" hidden>
+        <img src="menu/emkay-dev.svg" alt="">
+        <span><b data-i18n="menu.emkaydev"></b><small data-i18n="menu.emkaydev.hint"></small></span>
+      </button>
       <button id="menu-about" class="menu-item">
         <img src="icon.svg" alt="">
         <span><b data-i18n="menu.about"></b><small data-i18n="menu.about.hint"></small></span>
@@ -196,39 +206,64 @@
           – <span data-i18n="about.pyodide"></span></li>
       </ul>
       <p class="small" data-i18n="about.others"></p>
-      <div id="menu-dev" class="menu-dev">
-        <p class="small" data-i18n="menu.dev"></p>
-        <button id="menu-github" class="menu-item">
-          <img src="menu/github.svg" alt="">
-          <span><b data-i18n="menu.github"></b><small data-i18n="menu.github.hint"></small></span>
-        </button>
-        <!-- Emkay Terminal (terminal.js, #305): a shell into Emkay, for those who love one -->
-        <button id="menu-terminal" class="menu-item" hidden>
-          <img src="menu/terminal.svg" alt="">
-          <span><b data-i18n="menu.terminal"></b><small data-i18n="menu.terminal.hint"></small></span>
-        </button>
-        <!-- my whole Emkay as a file locked with a passphrase, and back (whole.js, #332) -->
-        <button id="menu-save-whole" class="menu-item">
-          <img src="menu/settings.svg" alt="">
-          <span><b data-i18n="whole.save.title"></b><small data-i18n="whole.save.hint"></small></span>
-        </button>
-        <button id="menu-restore-whole" class="menu-item">
-          <img src="menu/settings.svg" alt="">
-          <span><b data-i18n="whole.restore.title"></b><small data-i18n="whole.restore.hint"></small></span>
-        </button>
-        <!-- this Emkay as a link to give a tester or a class (setup.js, #325) -->
-        <button id="menu-share-setup" class="menu-item">
-          <img src="menu/settings.svg" alt="">
-          <span><b data-i18n="setup.share.title"></b><small data-i18n="setup.share.hint"></small></span>
-        </button>
-        <!-- the log on the screen (screenlog.js), for a device without a console -->
-        <button id="menu-log" class="link small" data-i18n="menu.log"></button>
+      <!-- Emkay Dev: a visible switch, no secret taps (#339). It turns on by
+           itself the first time a skill comes from GitHub, Blocks or Code. -->
+      <div class="menu-dev">
+        <label class="check"><input type="checkbox" id="about-dev">
+          <span data-i18n="about.dev"></span></label>
+        <p class="small" data-i18n="about.dev.hint"></p>
       </div>
       <p class="small"><a id="about-release" target="_blank" rel="noopener"></a> ·
         <span id="about-version"></span> ·
         <a href="https://emkay.ai" target="_blank" rel="noopener">emkay.ai</a> ·
         <a href="https://github.com/emkay-voice/emkay" target="_blank" rel="noopener" data-i18n="source"></a></p>
       <button id="about-close" class="secondary" data-i18n="close"></button>
+    </div>
+  </div>
+
+  <!-- Backup & share (#339): my whole Emkay as a file locked with a
+       passphrase and back (whole.js, #332) – behind the settings lock – and
+       this Emkay as a link for a tester or a class (setup.js, #325) -->
+  <div id="backup" class="menu" hidden>
+    <div class="menu-card">
+      <h2 class="card-title" data-i18n="menu.backup"></h2>
+      <button id="menu-save-whole" class="menu-item">
+        <img src="menu/backup.svg" alt="">
+        <span><b data-i18n="whole.save.title"></b><small data-i18n="whole.save.hint"></small></span>
+      </button>
+      <button id="menu-restore-whole" class="menu-item">
+        <img src="menu/settings.svg" alt="">
+        <span><b data-i18n="whole.restore.title"></b><small data-i18n="whole.restore.hint"></small></span>
+      </button>
+      <button id="menu-share-setup" class="menu-item">
+        <img src="menu/my-emkay.svg" alt="">
+        <span><b data-i18n="setup.share.title"></b><small data-i18n="setup.share.hint"></small></span>
+      </button>
+      <p class="small"><span data-i18n="backup.profiles"></span>
+        <a href="https://emkay.ai/profiles/" target="_blank" rel="noopener">emkay.ai/profiles</a></p>
+      <button id="backup-close" class="secondary" data-i18n="close"></button>
+    </div>
+  </div>
+
+  <!-- Emkay Dev (#339): for developers, when switched on in About -->
+  <div id="emkay-dev" class="menu" hidden>
+    <div class="menu-card">
+      <h2 class="card-title" data-i18n="menu.emkaydev"></h2>
+      <button id="menu-github" class="menu-item">
+        <img src="menu/github.svg" alt="">
+        <span><b data-i18n="menu.github"></b><small data-i18n="menu.github.hint"></small></span>
+      </button>
+      <!-- Emkay Terminal (terminal.js, #305): a shell into Emkay, for those who love one -->
+      <button id="menu-terminal" class="menu-item" hidden>
+        <img src="menu/terminal.svg" alt="">
+        <span><b data-i18n="menu.terminal"></b><small data-i18n="menu.terminal.hint"></small></span>
+      </button>
+      <!-- the log on the screen (screenlog.js), for a device without a console -->
+      <button id="menu-log" class="menu-item">
+        <img src="menu/activity.svg" alt="">
+        <span><b data-i18n="menu.log"></b><small data-i18n="menu.log.hint"></small></span>
+      </button>
+      <button id="emkay-dev-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 

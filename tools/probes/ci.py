@@ -359,6 +359,21 @@ PROBES = [
         r"ok   the project's profile in a dev storage of its own",
         r"ok   without a profile: the dev Emkay's own storage",
     ]),
+    # the menus (#339): Backup & share in ⚙, About only about with a visible
+    # Emkay Dev switch, Emkay Dev in ⚙ only when on (a dev Emkay turns it on)
+    ("menus_browser.mjs", {}, [], [
+        r"ok   ⚙ has Backup & share",
+        r"ok   no Emkay Dev in ⚙ at first",
+        r"ok   save, restore and share are there",
+        r"ok   it points at emkay.ai/profiles",
+        r"ok   About is only about",
+        r"ok   the Emkay Dev switch shows, off",
+        r"ok   on: Emkay Dev is in ⚙",
+        r"ok   Emkay Dev has GitHub and the log",
+        r"ok   off: gone from ⚙",
+        r"ok   still off after a reload",
+        r"ok   a dev Emkay turns it on by itself",
+    ]),
 ]
 
 
