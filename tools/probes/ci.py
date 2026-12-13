@@ -341,6 +341,15 @@ PROBES = [
         r"home: /home/pyodide/\.config",
         r"ok   set up like emkay.ai's demo for kids",
     ]),
+    # a kiosk (#326): emkay.ai's reception profile starts locked and listens
+    # only when tapped, keeps nothing to the next start; the sign to print
+    ("kiosk_browser.mjs", {}, [], [
+        r"ok   no wake word: tap to talk",
+        r"ok   the settings are locked",
+        r"ok   nothing kept from before",
+        r"ok   laid in again from the profile",
+        r"ok   the sign, in Danish",
+    ]),
 ]
 
 

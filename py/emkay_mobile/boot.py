@@ -1102,7 +1102,7 @@ def start(on_message=None, user_config=None) -> dict:
             "profile_new": profile_new,
             "restored": restored,   # files laid in from a whole Emkay (whole.py), -1 refused, 0 none
             # the ready-made setup it was started with (setup.py, #325), {} when none
-            "setup": {k: the_setup.get(k) for k in ("id", "name", "persist", "age", "terminal", "idle_reset")
+            "setup": {k: the_setup.get(k) for k in ("id", "name", "persist", "age", "terminal", "idle_reset", "tap_to_talk")
                       if the_setup.get(k) is not None},
             # where it hears and speaks, for the privacy chip (web/privacy.js)
             "speech_route": privacy.route(),

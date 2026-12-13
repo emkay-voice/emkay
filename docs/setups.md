@@ -19,6 +19,11 @@ app.emkay.ai/#setup=<base64url JSON>           the whole profile in the link (as
 | `web/setups/` | emkay.ai's own profiles and `index.json`, which emkay.ai/profiles reads |
 | `tools/probes/profiles_browser.mjs` | the browser test |
 
+A kiosk (`persist: "never"`) listens when the microphone is tapped – no wake
+word heard in a public room – unless the profile says `"tap_to_talk": false`.
+`sign.html?lang=<code>` is a sign to print and put next to it: what it is, how
+to talk to it, and that nothing said is kept.
+
 Rules a profile can't get around:
 
 - From anywhere else than `web/setups/` on this site it asks first, and settings

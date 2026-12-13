@@ -419,7 +419,9 @@ async function start() {
   // nor an Emkay in someone else's page
   if (kiosk || (phoneScreen.matches && !devMode && window === window.top)) enterKiosk();
   keepAwake();
-  wake.start(bootInfo?.wake_word).catch((e) => { wake.state = `error: ${e.message || e}`; });
+  // a kiosk (#326) listens when the microphone is tapped – no wake word heard in a public room
+  if (!bootInfo?.setup?.tap_to_talk) wake.start(bootInfo?.wake_word).catch((e) => { wake.state = `error: ${e.message || e}`; });
+  else wake.state = "off: tap to talk (kiosk)";
   warmingWatch();
   if (bootInfo?.confirm_listening && bootInfo.start_listening_sound) {
     call("sound_bytes", { uri: bootInfo.start_listening_sound })

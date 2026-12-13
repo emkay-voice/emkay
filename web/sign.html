@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emkay – a sign for the screen</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!--
+  A sign to print and put next to an Emkay in a public place (#326): what it
+  is, how to talk to it, and what happens with what is said – in plain words,
+  in Emkay's languages. sign.html?lang=da-DK picks the language; the browser's
+  is used otherwise. Printed on one A4/Letter page, in black on white.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 20px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #000; background: #fff; }
+  .page { max-width: 760px; margin: 0 auto; padding: 48px 40px; }
+  .top { display: flex; align-items: center; gap: 22px; margin-bottom: 26px; }
+  .top img { width: 96px; height: 96px; }
+  h1 { font-size: 38px; margin: 0; line-height: 1.15; }
+  .big { font-size: 26px; font-weight: 600; margin: 26px 0 10px; }
+  ul { padding-left: 1.1em; }
+  li { margin: 10px 0; }
+  .foot { margin-top: 34px; font-size: 16px; color: #333; border-top: 2px solid #000; padding-top: 12px; }
+  .tools { text-align: center; margin: 16px; font-size: 15px; }
+  @media print { .tools { display: none; } .page { padding: 18mm 16mm; } }
+</style>
+</head>
+<body>
+<div class="tools"><button onclick="print()" data-i18n="sign.print"></button></div>
+<div class="page">
+  <div class="top"><img src="icon.svg" alt=""><h1 data-i18n="sign.title"></h1></div>
+  <p class="big" data-i18n="sign.how"></p>
+  <ul>
+    <li data-i18n="sign.here"></li>
+    <li data-i18n="sign.kept"></li>
+    <li data-i18n="sign.fresh"></li>
+  </ul>
+  <p class="foot" data-i18n="sign.more"></p>
+</div>
+<script type="module">
+  import { setLang, apply } from "./i18n.js";
+  const want = new URLSearchParams(location.search).get("lang");
+  if (want) setLang(want);
+  apply();
+</script>
+</body>
+</html>
