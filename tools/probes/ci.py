@@ -339,6 +339,7 @@ PROBES = [
         r"ok   Emkay Light, like the kitchen",
         r"ok   karaoke left out, like the kitchen",
         r"home: /home/pyodide/\.config",
+        r"ok   set up like a profile kept in My Emkay",
         r"ok   set up like emkay.ai's demo for kids",
     ]),
     # a kiosk (#326): emkay.ai's reception profile starts locked and listens

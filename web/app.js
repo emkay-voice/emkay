@@ -510,10 +510,13 @@ async function setUpLike(ref) {
     if (kind === "emkay" && readySetup.NAME.test(id)) {
       const r = await fetch(`setups/${id}.json`, { cache: "no-cache" });
       if (r.ok) setup = readySetup.check(await r.json(), true);
-    } else if (kind === "device" && id) {
-      // the group was just read when joining; ask a few times, in case it is still on its way
+    } else if ((kind === "device" || kind === "saved") && id) {
+      // one of my Emkays as it is now ("emkay.devices"), or a profile kept in
+      // My Emkay ("emkay.profiles", #333). The group was just read when
+      // joining; ask a few times, in case it is still on its way
+      const ns = kind === "saved" ? "emkay.profiles" : "emkay.devices";
       for (let i = 0; i < 4 && !setup; i++) {
-        const got = await busAsk("ovos.sync.get", { ns: "emkay.devices", key: id });
+        const got = await busAsk("ovos.sync.get", { ns, key: id });
         setup = got?.value?.profile ? readySetup.check(got.value.profile, false) : null;
         if (!setup) { brain.emit("ovos.sync.now", {}); await new Promise((r) => setTimeout(r, 4000)); }
       }
