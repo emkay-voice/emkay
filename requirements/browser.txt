@@ -103,8 +103,11 @@ ovos-skill-geometry
 # offline or "go offline" is on, and competes with Wikipedia in common query
 ovos-skill-wiki-offline>=0.2.2   # its summaries load one language at a time, not at import (#210)
 # "tell me a joke" is among the first things people try (the default skills
-# have no jokes); works in a browser (the store's test)
-ovos-skill-icanhazdadjokes
+# have no jokes): knock knock and other jokes, and riddles, told as a game, in
+# every Emkay language and offline (no joke site to ask) - and the family can
+# teach it their own, shared with My Emkay. In place of ovos-skill-icanhazdadjokes,
+# which asks icanhazdadjoke.com and has English jokes only
+ovos-skill-knockknock
 # reading aloud (ovos-common-reading-pipeline-plugin); the providers are the
 # stories and your own documents below (ovos-skill-ovosblog is in the store)
 ovos-common-reading-pipeline-plugin
@@ -139,6 +142,9 @@ ovos-skill-andersen-tales
 ovos-skill-grimm-tales
 ovos-skill-1001-nights
 ovos-skill-documents
+# the Danish Molbo stories, retold from 1862 and in every Emkay language - a
+# reading provider too, and small: ten stories, bundled, nothing fetched
+ovos-skill-molbo
 
 # music made on the device: sing along or let Emkay sing (karaoke), a band
 # led by voice (jamband), and the MIDI instrument both play on
