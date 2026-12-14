@@ -190,7 +190,12 @@ ovos-PHAL-plugin-peers>=0.3.0  # the house's music and speakers, who is home and
 # the home by voice: lights, heat, blinds. On its own an Emkay has no home -
 # the sentence then goes straight to Home Assistant's Assist when linked; with
 # a home borrowed from the house (peers) it controls the house's lights
-ovos-skill-home>=0.1.0
+ovos-skill-home>=0.1.3
+# said for later: "turn on the heat in the car in an hour", "tell me the weather
+# every weekday at 7" - anything Emkay can do, at a time you choose; matched
+# when it is said, kept with the event scheduler (boot.py drives it on the
+# event loop). Being tried in this PR, not decided as a default yet
+ovos-skill-when>=0.1.0a3
 # "who is home?", "is the internet down?" by voice. A browser can't look at
 # the network: the house does (ovos-PHAL-plugin-network-scanner) and lends it
 # with peers - ovos.netscan, and someone coming home or leaving
