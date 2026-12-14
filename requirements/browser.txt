@@ -195,7 +195,7 @@ ovos-skill-home>=0.1.3
 # every weekday at 7" - anything Emkay can do, at a time you choose; matched
 # when it is said, kept with the event scheduler (boot.py drives it on the
 # event loop). Being tried in this PR, not decided as a default yet
-ovos-skill-when>=0.1.0a3
+ovos-skill-when>=0.1.0a4
 # "who is home?", "is the internet down?" by voice. A browser can't look at
 # the network: the house does (ovos-PHAL-plugin-network-scanner) and lends it
 # with peers - ovos.netscan, and someone coming home or leaving
