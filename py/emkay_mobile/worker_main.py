@@ -75,6 +75,11 @@ def start(js_post, user_config=None) -> str:
     boot.report("boot.services", 0)
     t = time.time()
     gui.start(bus, lambda raw: _post("gui", raw))
+    try:   # buttons for a question asked out loud (asking.py)
+        from . import asking
+        asking.start(bus, gui.client().ns_manager)
+    except Exception as e:   # noqa: BLE001 – a nicety; the question is still asked
+        print(f"[emkay] asking buttons not started: {e!r}")
     print(f"[emkay] gui up in {time.time() - t:.1f}s")
     boot.report("boot.services", 0.3)
     speech.start(bus, lambda wav, meta: _post("audio", json.dumps(meta), wav))

@@ -181,6 +181,28 @@ await sleep(800);
 await shot("5-mark1");
 await js(`(() => { const s = document.getElementById("screen-face"); s.value = "emkay"; s.dispatchEvent(new Event("change")); return true; })()`);
 
+// a question asked out loud gets buttons when nothing else shows (asking.py): Yes is tapped,
+// and it goes to ovos-core as if it was said
+const py = (code) => js(`window.emkay.call("python", {code: ${JSON.stringify(code)}}).then(String)`);
+await js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "mycroft.stop", data: {}, context: {} }))} }).then(() => true)`);
+await sleep(1500);
+const asks = await py(`from emkay_mobile import asking
+import emkay_mobile.browser as b
+heard = []
+asking._bus.on("recognizer_loop:utterance", lambda m: heard.append(m.data["utterances"][0]))
+asking._lang = "en-US"
+b.can_wait = lambda: True
+asking._show("SYSTEM_confirm", {"question": "Shall I keep it?", "yes_label": "Yes", "no_label": "No"}, "en-US")
+asking._heard = heard
+str(asking._shown)`);
+const askPage = await until(`[...document.querySelectorAll("#gui-web .page-area button")].some((b) => b.innerText === "Yes")`, 15, "the Yes button").catch(() => false);
+check("a yes/no question shows Yes and No when nothing else is on the screen", asks === "True" && askPage, asks);
+await js(`[...document.querySelectorAll("#gui-web .page-area button")].find((b) => b.innerText === "Yes").click(); true`);
+await sleep(1500);
+const said = await py(`from emkay_mobile import asking
+",".join(asking._heard) + "|" + str(asking._shown)`);
+check("tapping Yes answers as if it was said, and the buttons go", said === "Yes|False", said);
+
 check("no ovos-gui-web faults or exceptions in the console", warnings.length === 0, warnings.slice(0, 3).join(" | "));
 log(failed ? `${failed} failed` : "all passed");
 chrome.kill();
