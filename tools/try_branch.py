@@ -64,6 +64,8 @@ def main():
         print(f"  note: this checkout is not built on {info.get('commit')} – web/ and the bundle may not fit together")
     if not (WEB / "visage2/index.html").is_file():
         print("  note: web/visage2/ is missing – run python3 tools/fetch_visage2.py first")
+    if not (WEB / "gui-web/ovos-gui-web.js").is_file():
+        print("  note: web/gui-web/ is missing – run python3 tools/fetch_gui_web.py first")
     body_texts = texts()
 
     class Handler(http.server.BaseHTTPRequestHandler):
