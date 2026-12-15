@@ -1,6 +1,6 @@
 // Emkay – ovos-gui-web instead of visage: an experiment, switched on in Emkay Dev.
 //
-// ovos-gui-web (andlo/ovos-gui-web, fetched by tools/fetch_gui_web.py) is a
+// ovos-gui-web (emkay-voice/ovos-gui-web, fetched by tools/fetch_gui_web.py) is a
 // web-native OVOS GUI-1 client: the face is a pack drawn on a canvas, the
 // GUI-1 templates are HTML. It runs in Emkay's own page, with no frame. The
 // OVOS in the worker speaks ovos-gui's legacy GUI protocol, so the client's

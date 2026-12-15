@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch ovos-gui-web's library build into web/gui-web/.
 
-ovos-gui-web (andlo/ovos-gui-web, Apache-2.0) is a web-native OVOS GUI-1
+ovos-gui-web (emkay-voice/ovos-gui-web, Apache-2.0) is a web-native OVOS GUI-1
 client: the faces as packs on a canvas, the GUI-1 templates as HTML. Emkay can
 show it instead of visage, as an experiment switched on in Emkay Dev
 (web/gui-web.js). It reaches the OVOS in the worker through its legacy bridge,
@@ -20,7 +20,7 @@ import urllib.request
 
 RELEASE = "v0.1.3"
 SHA256 = "4a5147f2c712ac25789a222c5a2e97164bc4ef6b593b6568266ff60f4598d6e3"
-URL = f"https://github.com/andlo/ovos-gui-web/releases/download/{RELEASE}/ovos-gui-web.tar.gz"
+URL = f"https://github.com/emkay-voice/ovos-gui-web/releases/download/{RELEASE}/ovos-gui-web.tar.gz"
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
 
