@@ -224,9 +224,10 @@ ovos-skill-yatzy
 ovos-skill-drawing
 ovos-adventure-plugin-emkay-in-space
 
-# hygge on the screen when nothing else is going on (fish, candles, snow);
-# not on Emkay Light (profile.py)
-ovos-skill-hygge
+# hygge on the screen when nothing else is going on: Emkay's clock (the
+# default, and the only one on Emkay Light, drawn once a second), fish,
+# candles, snow
+ovos-skill-hygge>=0.2.0
 
 # who the assistant is, as Emkay: takes the place of ovos-skill-personal,
 # which boot.py blacklists (REPLACED_SKILLS)
