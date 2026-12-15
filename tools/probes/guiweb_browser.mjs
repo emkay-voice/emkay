@@ -121,6 +121,19 @@ await js(`const v = window.emkayVisage2; v.tap = v.__tap; v.back = v.__back; tru
 await bus("gui.clear.namespace", { __from: SKILL });
 await sleep(500);
 
+// A real timer (ovos-skill-alerts): its page counts down, and its button cancels it as the skill's own page does
+await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["set a timer for 5 minutes"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
+const timer = await until(`!!document.querySelector("#gui-web .page.timer button")`, 60, "the timer's page").catch(() => false);
+check("a real timer shows, counting down", timer, await js(`document.querySelector("#gui-web .page-area")?.innerText.slice(0, 30)`));
+if (timer) {
+  await js(`window.__cancelled = []; window.emkayVisage2.subscribe("core", (raw) => { const m = JSON.parse(raw); if (m.type === "ovos.alerts.cancel_timer" || m.type.endsWith(".cancel_timer")) window.__cancelled.push(m.type); }); true`);
+  await js(`document.querySelector("#gui-web .page.timer button").click(); true`);
+  const cancelled = await until(`window.__cancelled.length > 0 || !document.querySelector("#gui-web .page.timer")`, 30, "the timer cancelled").catch(() => false);
+  check("its button cancels it (ovos.alerts.cancel_timer)", cancelled, await js(`JSON.stringify(window.__cancelled)`));
+}
+await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "gui.clear.namespace", data: { __from: "ovos-skill-alerts.openvoiceos" }, context: {} }))} }).then(() => true)`);
+await sleep(1500);
+
 // A screensaver (hygge) fills the screen with no face over it; ⚙ → Screen's switch puts the face back as a badge.
 const HYGGE = "ovos-skill-hygge.emkay-voice";
 const hyggeSend = (type, data) => js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type, data: { __from: HYGGE, ...data }, context: { skill_id: HYGGE } }))} }).then(() => true)`);
