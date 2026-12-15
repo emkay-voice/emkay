@@ -115,6 +115,12 @@ await js(`(() => { const c = document.getElementById("screen-savers"); c.checked
 await sleep(300);
 check("⚙ → Screen's switch shows the face over screensavers again", await js(`!document.querySelector("#gui-web .gui1-display").classList.contains("fullscreen") && document.querySelector("#gui-web .gui1-display").classList.contains("content")`));
 await js(`(() => { const c = document.getElementById("screen-savers"); c.checked = true; c.dispatchEvent(new Event("change")); return true; })()`);
+// hygge's scenes are an HTML page in a frame of their own: a tap there asks the screen around it to listen
+// (parent.postMessage), and the face shows for a moment
+await hyggeSend("gui.value.set", { html: "<script>setTimeout(() => parent.postMessage({ type: 'mycroft.mic.listen' }, '*'), 1500)</script>" });
+await hyggeSend("gui.page.show", { page_names: ["SYSTEM_HtmlFrame"], index: 0, __idle: true });
+const peeked = await until(`document.querySelector("#gui-web .gui1-display").classList.contains("peek")`, 20, "the face after a tap in hygge's frame").catch(() => false);
+check("a tap in a screensaver's own frame (hygge) shows the face and asks to listen", peeked);
 await hyggeSend("gui.clear.namespace", {});
 await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 20, "the resting face").catch(() => false);
 
