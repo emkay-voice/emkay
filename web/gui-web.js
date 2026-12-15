@@ -10,6 +10,7 @@
 
 const KEY = "emkay.gui";
 const FACE_KEY = "emkay.gui.face";
+const SAVERS_KEY = "emkay.gui.savers";
 
 /** The faces ovos-gui-web brings, for ⚙ → Screen. */
 export const GUI_WEB_FACES = [["emkay", "Emkay"], ["visage", "Visage"], ["mark1", "Mark 1"]];
@@ -28,6 +29,11 @@ export function setGuiWeb(on) {
 
 export function guiWebFace() {
   try { return localStorage.getItem(FACE_KEY) || "emkay"; } catch { return "emkay"; }
+}
+
+/** Screensavers (hygge, the photo frame) in full screen with no face over them; on unless switched off in ⚙ → Screen. */
+export function guiWebSaversFull() {
+  try { return localStorage.getItem(SAVERS_KEY) !== "off"; } catch { return true; }
 }
 
 /** `host` is window.emkayVisage2. Resolves to the display (its setFace switches the face). */
@@ -66,6 +72,7 @@ export async function showGuiWeb(host) {
     transport: () => bridge,
     face: guiWebFace(),
     captions: false,   // Emkay shows its own captions
+    fullscreen: guiWebSaversFull(),
     onTalk: () => host.tap?.(),
     onFault: (m) => console.warn("[gui-web]", m),
   });
@@ -74,6 +81,10 @@ export async function showGuiWeb(host) {
     setFace(name) {
       try { localStorage.setItem(FACE_KEY, name); } catch {}
       return display.setFace(name);
+    },
+    setSaversFull(on) {
+      try { on ? localStorage.removeItem(SAVERS_KEY) : localStorage.setItem(SAVERS_KEY, "off"); } catch {}
+      display.setFullscreen(on);
     },
   };
 }

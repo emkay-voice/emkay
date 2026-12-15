@@ -95,6 +95,20 @@ await bus("gui.clear.namespace", { __from: SKILL });
 const rested = await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 20, "the resting face").catch(() => false);
 check("back to the full face when the skill lets go", rested);
 
+// A screensaver (hygge) fills the screen with no face over it; ⚙ → Screen's switch puts the face back as a badge.
+const HYGGE = "ovos-skill-hygge.emkay-voice";
+const hyggeSend = (type, data) => js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type, data: { __from: HYGGE, ...data }, context: { skill_id: HYGGE } }))} }).then(() => true)`);
+await hyggeSend("gui.value.set", { title: "", text: "a candle" });
+await hyggeSend("gui.page.show", { page_names: ["SYSTEM_TextFrame"], index: 0, __idle: true });
+const full = await until(`document.querySelector("#gui-web .gui1-display").classList.contains("fullscreen")`, 20, "the screensaver in full screen").catch(() => false);
+check("a screensaver (hygge) fills the screen with no face over it", full);
+await js(`(() => { const c = document.getElementById("screen-savers"); c.checked = false; c.dispatchEvent(new Event("change")); return true; })()`);
+await sleep(300);
+check("⚙ → Screen's switch shows the face over screensavers again", await js(`!document.querySelector("#gui-web .gui1-display").classList.contains("fullscreen") && document.querySelector("#gui-web .gui1-display").classList.contains("content")`));
+await js(`(() => { const c = document.getElementById("screen-savers"); c.checked = true; c.dispatchEvent(new Event("change")); return true; })()`);
+await hyggeSend("gui.clear.namespace", {});
+await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 20, "the resting face").catch(() => false);
+
 // A real skill's own page (ovos-skill-date-time's time.qml), drawn by ovos-gui-web from its session data.
 await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["what time is it"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
 const clock = await until(`!!document.querySelector("#gui-web .page.clock .big")`, 60, "the date-time skill's clock").catch(() => false);
