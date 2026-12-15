@@ -84,6 +84,12 @@ export async function showGuiWeb(host) {
     face: guiWebFace(),
     captions: false,   // Emkay shows its own captions
     fullscreen: guiWebSaversFull(),
+    // a skill's own web page (ovos-gui-web docs/PAGES.md): gui/web/<Page>.json in the skill, which ovos-gui
+    // copies to its cache with the skill's other GUI folders; read from the worker as visage's res/ is
+    pageSource: async (skill, page) => {
+      const bytes = await host.call("res_file", { path: `res/${skill}/web/${page}.json` }).catch(() => null);
+      return bytes ? JSON.parse(new TextDecoder().decode(bytes)) : null;
+    },
     speech: guiWebSpeech(),
     onTalk: () => host.tap?.(),
     onFault: (m) => console.warn("[gui-web]", m),

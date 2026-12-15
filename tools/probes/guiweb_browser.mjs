@@ -95,6 +95,15 @@ await bus("gui.clear.namespace", { __from: SKILL });
 const rested = await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 20, "the resting face").catch(() => false);
 check("back to the full face when the skill lets go", rested);
 
+// A page as data (ovos-gui-web docs/PAGES.md): SYSTEM_page carries an ovos-page/1 tree bound to the skill's values.
+await bus("gui.value.set", { __from: SKILL, place: "Kvistgård", temp: 4, page: { format: "ovos-page/1", children: [
+  { type: "heading", text: "{{place}}" }, { type: "big", text: "{{temp}}°" }] } });
+await bus("gui.page.show", { __from: SKILL, page_names: ["SYSTEM_page"], index: 0, __idle: true });
+const asData = await until(`document.querySelector("#gui-web .page-area .big")?.innerText === "4°"`, 20, "the page as data").catch(() => false);
+check("a page as data (SYSTEM_page, ovos-page/1) shows the skill's values", asData, await js(`document.querySelector("#gui-web .page-area")?.innerText.slice(0, 40)`));
+await bus("gui.clear.namespace", { __from: SKILL });
+await sleep(500);
+
 // A screensaver (hygge) fills the screen with no face over it; ⚙ → Screen's switch puts the face back as a badge.
 const HYGGE = "ovos-skill-hygge.emkay-voice";
 const hyggeSend = (type, data) => js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type, data: { __from: HYGGE, ...data }, context: { skill_id: HYGGE } }))} }).then(() => true)`);
