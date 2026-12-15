@@ -517,8 +517,9 @@ body.term-beside { position: fixed; top: 0; bottom: 0; right: 0; left: auto; wid
 /* ovos-gui-web instead of visage (web/gui-web.js, Emkay Dev): under Emkay's own layer, as the visage frame is */
 .gui-web { position: fixed; inset: 0; }
 .gui-web .gui1-display { --bg: #05070a; }
-/* Emkay's own buttons sit over the screen: the top corners (chat, menu) and the keyboard at the bottom */
-.gui-web .gui1-display { --gui1-inset-top: 72px; --gui1-inset-bottom: 44px; }
+/* Emkay's buttons sit in ovos-gui-web's shell places (gui-web.js): the places lay them out and the page keeps
+   clear of them, so they drop their own fixed positions there. */
+.gui-web .in-shell { position: static; inset: auto; transform: none; margin: 0; }
 
 /* ovos-gui-web shows what is said as a page: Emkay's own caption would say it twice */
 body:has(#gui-web .speaking-page) #caption { display: none; }

@@ -19,6 +19,10 @@ export function guiWebSpeech() {
   try { const v = localStorage.getItem(SPEECH_KEY); return GUI_WEB_SPEECH.includes(v) ? v : "long"; } catch { return "long"; }
 }
 
+/** Where Emkay's own buttons go in ovos-gui-web's shell, in order. */
+const SHELL_PLACES = [["happened", "top-left"], ["privacy-chip", "top-right"], ["menu-button", "top-right"],
+  ["mic", "bottom"], ["keyboard", "bottom-right"]];
+
 /** The faces ovos-gui-web brings, for ⚙ → Screen. */
 export const GUI_WEB_FACES = [["emkay", "Emkay"], ["visage", "Visage"], ["mark1", "Mark 1"]];
 
@@ -84,6 +88,14 @@ export async function showGuiWeb(host) {
     onTalk: () => host.tap?.(),
     onFault: (m) => console.warn("[gui-web]", m),
   });
+  // Emkay's corners and buttons go into ovos-gui-web's shell places (#1): the page then measures the room they
+  // take, instead of the fixed edges Emkay used to give it.
+  for (const [id, slot] of SHELL_PLACES) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.classList.add("in-shell");
+    display.shell.place(slot, el);
+  }
   return {
     display,
     setFace(name) {
