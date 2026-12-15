@@ -1,0 +1,79 @@
+// Emkay – ovos-gui-web instead of visage: an experiment, switched on in Emkay Dev.
+//
+// ovos-gui-web (andlo/ovos-gui-web, fetched by tools/fetch_gui_web.py) is a
+// web-native OVOS GUI-1 client: the face is a pack drawn on a canvas, the
+// GUI-1 templates are HTML. It runs in Emkay's own page, with no frame. The
+// OVOS in the worker speaks ovos-gui's legacy GUI protocol, so the client's
+// legacy bridge reads it, through the same doors visage's shim uses
+// (window.emkayVisage2 in app.js): `gui` is ovos-gui's GUI stream and `core`
+// the whole bus.
+
+const KEY = "emkay.gui";
+const FACE_KEY = "emkay.gui.face";
+
+/** The faces ovos-gui-web brings, for ⚙ → Screen. */
+export const GUI_WEB_FACES = [["emkay", "Emkay"], ["visage", "Visage"], ["mark1", "Mark 1"]];
+
+/** True when the screen is ovos-gui-web: `?gui=web` for this start, or the switch in Emkay Dev. */
+export function guiWebOn() {
+  const asked = new URLSearchParams(location.search).get("gui");
+  if (asked) return asked === "web";
+  try { return localStorage.getItem(KEY) === "web"; } catch { return false; }
+}
+
+/** The switch in Emkay Dev; Emkay starts again with the other screen. */
+export function setGuiWeb(on) {
+  try { on ? localStorage.setItem(KEY, "web") : localStorage.removeItem(KEY); } catch {}
+}
+
+export function guiWebFace() {
+  try { return localStorage.getItem(FACE_KEY) || "emkay"; } catch { return "emkay"; }
+}
+
+/** `host` is window.emkayVisage2. Resolves to the display (its setFace switches the face). */
+export async function showGuiWeb(host) {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "gui-web/ovos-gui-web.css";
+  document.head.append(link);
+  const lib = await import("./gui-web/ovos-gui-web.js");
+
+  const root = document.createElement("div");
+  root.id = "gui-web";
+  root.className = "gui-web";
+  document.body.prepend(root);
+
+  const gui = {
+    onMessage: () => {}, onClose: () => {},
+    deliver: (raw) => gui.onMessage(raw),
+    async open() { await host.ready; host.subscribe("gui", gui.deliver); },
+    send(raw) {
+      host.call("gui_message", { raw });
+      // the hello: ovos-gui replays its whole state to a new client (worker_main.gui_sync)
+      if (JSON.parse(raw).type === "mycroft.gui.connected") host.call("gui_sync");
+    },
+    close() { host.unsubscribe("gui", gui.deliver); },
+  };
+  const core = {
+    onMessage: () => {}, onClose: () => {},
+    deliver: (raw) => core.onMessage(raw),
+    async open() { await host.ready; await host.call("core_open", { open: true }); host.subscribe("core", core.deliver); },
+    send(raw) { host.call("core_send", { raw }); },
+    close() { host.unsubscribe("core", core.deliver); host.call("core_open", { open: false }); },
+  };
+  const bridge = new lib.LegacyBridge(gui, core, { hello: { type: "mycroft.gui.connected", gui_id: "ovos-gui-web", framework: "qt5" } });
+  const display = lib.mount(root, {
+    transport: () => bridge,
+    face: guiWebFace(),
+    captions: false,   // Emkay shows its own captions
+    onTalk: () => host.tap?.(),
+    onFault: (m) => console.warn("[gui-web]", m),
+  });
+  return {
+    display,
+    setFace(name) {
+      try { localStorage.setItem(FACE_KEY, name); } catch {}
+      return display.setFace(name);
+    },
+  };
+}

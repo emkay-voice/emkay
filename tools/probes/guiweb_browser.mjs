@@ -1,0 +1,108 @@
+// ovos-gui-web instead of visage (web/gui-web.js): start Emkay with ?gui=web,
+// see the face drawn in the page itself (no visage frame) and the legacy
+// bridge welcomed, show a page the way a skill does (gui.value.set and
+// gui.page.show on the bus), answer a SYSTEM_confirm from the screen, switch the
+// face in ⚙ → Screen, and see the page go again when the skill lets go.
+//
+//   CHROME=... node tools/probes/guiweb_browser.mjs [url] [screenshot dir]
+import { spawn } from "child_process";
+import { writeFileSync, mkdirSync } from "fs";
+
+const url = process.argv[2] || "http://127.0.0.1:8080/";
+const shots = process.argv[3];
+if (shots) mkdirSync(shots, { recursive: true });
+const port = 9377;
+const chrome = spawn(process.env.CHROME, [
+  "--headless=new", `--remote-debugging-port=${port}`, "--user-data-dir=/tmp/emkay-chrome-guiweb",
+  "--window-size=390,844", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream",
+  "--use-fake-ui-for-media-stream", "--no-first-run", "--enable-unsafe-swiftshader", "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const t0 = Date.now();
+const log = (m) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}`);
+
+let target;
+for (let i = 0; i < 150 && !target; i++) {
+  await sleep(200);
+  try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"); } catch {}
+}
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let id = 0;
+const pending = new Map();
+const warnings = [];
+ws.onmessage = (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
+  if (m.method === "Runtime.consoleAPICalled") {
+    const text = m.params.args.map((a) => a.value ?? a.description ?? "").join(" ");
+    if (/gui-web|ovos-gui-web/.test(text)) warnings.push(text.slice(0, 200));
+  }
+  if (m.method === "Runtime.exceptionThrown") warnings.push(`exception: ${m.params.exceptionDetails.exception?.description?.slice(0, 200)}`);
+};
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const js = async (expression) => {
+  const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  return r.result?.result?.value ?? r.result?.exceptionDetails?.exception?.description;
+};
+async function until(expression, seconds, what) {
+  for (let i = 0; i < seconds * 2; i++) { if (await js(expression)) return true; await sleep(500); }
+  throw new Error(`timed out waiting for ${what}`);
+}
+async function shot(name) {
+  if (!shots) return;
+  const r = await send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(`${shots}/${name}.png`, Buffer.from(r.result.data, "base64"));
+}
+let failed = 0;
+const check = (name, ok, detail = "") => { if (!ok) failed++; log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`); };
+/** A bus message as a skill sends it, through the page's own door to the OVOS in the worker. */
+const bus = (type, data) => js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type, data, context: { skill_id: "probe.guiweb", source: "probe.guiweb" } }))} }).then(() => true)`);
+const SKILL = "probe.guiweb";
+
+await send("Runtime.enable");
+await send("Page.enable");
+await send("Page.navigate", { url: url + (url.includes("?") ? "&" : "?") + "gui=web" });
+await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 900, "OVOS boot");
+await js(`document.getElementById("start").click(); true`);
+await until(`!!document.querySelector("#gui-web .gui1-display")`, 60, "the ovos-gui-web display");
+await until(`document.querySelector("#gui-web .link")?.classList.contains("up")`, 60, "the legacy bridge's welcome");
+await sleep(1500);
+check("ovos-gui-web is the screen, with no visage frame", await js(`!document.getElementById("visage2") && !!document.querySelector("#gui-web canvas")`));
+check("the face is emkay", (await js(`document.querySelector("#gui-web .gui1-display").dataset.face`)) === "emkay");
+await shot("1-rest");
+
+await bus("gui.value.set", { __from: SKILL, title: "ovos-gui-web", text: "Hello from Emkay's own OVOS" });
+await bus("gui.page.show", { __from: SKILL, page_names: ["SYSTEM_TextFrame"], index: 0, __idle: true });
+const text = await until(`document.querySelector("#gui-web .page-area")?.innerText.includes("Hello from Emkay")`, 20, "the text page").catch(() => false);
+check("a skill's SYSTEM_TextFrame shows as a page, with the face as a badge", text && (await js(`document.querySelector("#gui-web .gui1-display").classList.contains("content")`)));
+await shot("2-text");
+
+await js(`window.__answers = []; window.emkayVisage2.subscribe("core", (raw) => { const m = JSON.parse(raw); if (m.type === "${SKILL}.confirm") window.__answers.push(m.data); }); true`);
+await bus("gui.clear.namespace", { __from: SKILL });
+await sleep(500);
+await bus("gui.value.set", { __from: SKILL, question: "Does the new screen work?" });
+await bus("gui.page.show", { __from: SKILL, page_names: ["SYSTEM_confirm"], index: 0, __idle: true });
+const asked = await until(`document.querySelector("#gui-web .confirm button")`, 20, "the confirm page").catch(() => false);
+check("SYSTEM_confirm shows its question", asked);
+await shot("3-confirm");
+if (asked) {
+  await js(`document.querySelector("#gui-web .confirm button").click(); true`);
+  const answered = await until(`window.__answers.length > 0`, 10, "the answer").catch(() => false);
+  check("the answer reaches the skill as probe.guiweb.confirm", answered, await js(`JSON.stringify(window.__answers)`));
+}
+
+await bus("gui.clear.namespace", { __from: SKILL });
+const rested = await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 20, "the resting face").catch(() => false);
+check("back to the full face when the skill lets go", rested);
+
+await js(`(() => { const s = document.getElementById("screen-face"); s.value = "mark1"; s.dispatchEvent(new Event("change")); return true; })()`);
+const mark1 = await until(`document.querySelector("#gui-web .gui1-display").dataset.face === "mark1"`, 10, "the Mark 1 face").catch(() => false);
+check("⚙ → Screen switches the face (Mark 1)", mark1, await js(`[...document.getElementById("screen-face").options].map((o) => o.value).join(",")`));
+await sleep(800);
+await shot("4-mark1");
+await js(`(() => { const s = document.getElementById("screen-face"); s.value = "emkay"; s.dispatchEvent(new Event("change")); return true; })()`);
+
+check("no ovos-gui-web faults or exceptions in the console", warnings.length === 0, warnings.slice(0, 3).join(" | "));
+log(failed ? `${failed} failed` : "all passed");
+chrome.kill();
+process.exit(failed ? 1 : 0);

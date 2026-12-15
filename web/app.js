@@ -32,6 +32,7 @@ import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
 import { createFace, PRESETS } from "./face.js";
+import { GUI_WEB_FACES, guiWebFace, guiWebOn, setGuiWeb, showGuiWeb } from "./gui-web.js";
 
 // a kept build waits for its own service worker, and a device staying on
 // another version is on its way there (kept.js, #216)
@@ -296,6 +297,20 @@ window.emkayVisage2 = {
  * every move a cut, for a slow device.
  */
 function showVisage() {
+  // ovos-gui-web instead of the visage frame: an experiment, switched on in Emkay Dev (gui-web.js)
+  if (guiWebOn()) {
+    showGuiWeb(window.emkayVisage2)
+      .then((g) => { guiWeb = g; faceMenu(); })
+      .catch((err) => { console.warn("[emkay] ovos-gui-web failed, showing visage", err); setGuiWeb(false); showVisageFrame(); });
+    return;
+  }
+  showVisageFrame();
+}
+
+/** The screen when ovos-gui-web shows it (gui-web.js), else null. */
+let guiWeb = null;
+
+function showVisageFrame() {
   const frame = document.createElement("iframe");
   frame.id = "visage2";
   frame.className = "visage2";
@@ -2197,6 +2212,13 @@ const attention = createAttention({ t, send: (type, data) => busSend(type, data)
  * things; colours and the single parts belong in the control panel (#282). */
 const face = createFace({ send: (type, data) => busSend(type, data), changed: () => faceMenu() });
 function faceMenu() {
+  if (guiWeb) {
+    // ovos-gui-web's own faces (its packs); it keeps the choice itself
+    const now = guiWebFace();
+    $("screen-face").replaceChildren(...GUI_WEB_FACES.map(([v, label]) => new Option(label, v, false, v === now)));
+    $("screen-face-row").hidden = false;
+    return screenButtons();
+  }
   const now = face.current;
   const select = $("screen-face");
   select.replaceChildren(...PRESETS.map(([v, label]) => new Option(label, v, false, v === now?.preset)));
@@ -2206,7 +2228,8 @@ function faceMenu() {
 }
 $("screen-face").onchange = async (e) => {
   const value = e.target.value;
-  if (value) face.preset(value);
+  if (value && guiWeb) await guiWeb.setFace(value).catch((err) => console.warn("[emkay] face", err));
+  else if (value) face.preset(value);
   faceMenu();
 };
 
@@ -2680,6 +2703,13 @@ $("menu-emkay-dev").onclick = () => openFromMenu("emkay-dev", () => {
   terminal.refresh($("menu-terminal"));
 });
 $("emkay-dev-close").onclick = () => closeView("emkay-dev");
+// ovos-gui-web instead of visage (gui-web.js): Emkay starts again with the other screen
+$("dev-gui-web").checked = guiWebOn();
+$("dev-gui-web").onchange = async (e) => {
+  setGuiWeb(e.target.checked);
+  await call("sync").catch(() => {});
+  location.reload();
+};
 
 // Backup & share (#339): the whole Emkay saved and back, and a setup link
 $("menu-backup").onclick = () => openFromMenu("backup", () => { $("backup").hidden = false; });

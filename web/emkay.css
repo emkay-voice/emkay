@@ -513,3 +513,9 @@ body.term-beside { position: fixed; top: 0; bottom: 0; right: 0; left: auto; wid
 .whole-ask button.danger { background: #c0392b; }
 /* the Emkay Dev switch in About (#339) */
 .menu-dev label.check { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+
+/* ovos-gui-web instead of visage (web/gui-web.js, Emkay Dev): under Emkay's own layer, as the visage frame is */
+.gui-web { position: fixed; inset: 0; }
+.gui-web .gui1-display { --bg: #05070a; }
+/* Emkay's own buttons sit over the screen: the top corners (chat, menu) and the keyboard at the bottom */
+.gui-web .gui1-display { --gui1-inset-top: 72px; --gui1-inset-bottom: 44px; }

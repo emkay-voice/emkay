@@ -185,6 +185,17 @@ PROBES = [
         r'kept: .*"colours":"mint"',
         r"early bus errors: 0",   # nothing lost before OVOS is up (#293)
     ]),
+    # ovos-gui-web instead of visage (web/gui-web.js, Emkay Dev): the face in
+    # the page, a skill's pages over the legacy bridge, an answer, the face menu
+    ("guiweb_browser.mjs", {}, [], [
+        r"PASS  ovos-gui-web is the screen, with no visage frame",
+        r"PASS  a skill's SYSTEM_TextFrame shows as a page",
+        r"PASS  the answer reaches the skill",
+        r"PASS  back to the full face when the skill lets go",
+        r"PASS  ⚙ → Screen switches the face \(Mark 1\)",
+        r"PASS  no ovos-gui-web faults or exceptions",
+        r"all passed",
+    ]),
     # Emkay Terminal (#305): turned on once, the welcome, commands in the
     # worker, an edit to a read-only skill in the overlay, exit
     ("terminal_browser.mjs", {}, [], [
