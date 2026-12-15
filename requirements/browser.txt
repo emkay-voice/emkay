@@ -150,7 +150,7 @@ ovos-skill-molbo
 # led by voice (jamband), and the MIDI instrument both play on
 ovos-phal-plugin-midi
 ovos-skill-karaoke
-ovos-skill-jamband
+ovos-skill-jamband>=0.3.6
 
 # the teachers' shared library, and with it the teacher pipeline (boot.py,
 # TEACHER_PIPELINE, defaults v21): which teacher gets "teach me …", and from
