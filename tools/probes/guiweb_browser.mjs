@@ -2,7 +2,7 @@
 // see the face drawn in the page itself (no visage frame) and the legacy
 // bridge welcomed, show a page the way a skill does (gui.value.set and
 // gui.page.show on the bus), answer a SYSTEM_confirm from the screen, switch the
-// face in ⚙ → Screen, and see the page go again when the skill lets go.
+// skill's own page (the clock), switch the face in ⚙ → Screen, and see the page go again when the skill lets go.
 //
 //   CHROME=... node tools/probes/guiweb_browser.mjs [url] [screenshot dir]
 import { spawn } from "child_process";
@@ -95,11 +95,18 @@ await bus("gui.clear.namespace", { __from: SKILL });
 const rested = await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 20, "the resting face").catch(() => false);
 check("back to the full face when the skill lets go", rested);
 
+// A real skill's own page (ovos-skill-date-time's time.qml), drawn by ovos-gui-web from its session data.
+await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["what time is it"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
+const clock = await until(`!!document.querySelector("#gui-web .page.clock .big")`, 60, "the date-time skill's clock").catch(() => false);
+check("a skill's own page (the date-time skill's clock) shows", clock, await js(`document.querySelector("#gui-web .page-area")?.innerText.slice(0, 60)`));
+await shot("4-clock");
+await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "gui.clear.namespace", data: { __from: "ovos-skill-date-time.openvoiceos" }, context: {} }))} }).then(() => true)`);
+
 await js(`(() => { const s = document.getElementById("screen-face"); s.value = "mark1"; s.dispatchEvent(new Event("change")); return true; })()`);
 const mark1 = await until(`document.querySelector("#gui-web .gui1-display").dataset.face === "mark1"`, 10, "the Mark 1 face").catch(() => false);
 check("⚙ → Screen switches the face (Mark 1)", mark1, await js(`[...document.getElementById("screen-face").options].map((o) => o.value).join(",")`));
 await sleep(800);
-await shot("4-mark1");
+await shot("5-mark1");
 await js(`(() => { const s = document.getElementById("screen-face"); s.value = "emkay"; s.dispatchEvent(new Event("change")); return true; })()`);
 
 check("no ovos-gui-web faults or exceptions in the console", warnings.length === 0, warnings.slice(0, 3).join(" | "));
