@@ -109,6 +109,19 @@ await js(`(() => { const c = document.getElementById("screen-savers"); c.checked
 await hyggeSend("gui.clear.namespace", {});
 await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 20, "the resting face").catch(() => false);
 
+// Show what is said: a long answer with no page of its own becomes a page, revealed as it is spoken.
+await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "speak", data: { utterance: "Once upon a time there was a little tin soldier who stood on one leg, as steady as the others on two, and he loved a paper dancer.", lang: "en-US" }, context: { skill_id: "probe.guiweb" } }))} }).then(() => true)`);
+const told = await until(`!!document.querySelector("#gui-web .speaking-page .speech .line")`, 40, "what is said, as a page").catch(() => false);
+check("a long answer with no page of its own shows as a page while it is said", told, await js(`document.querySelector("#gui-web .speech")?.innerText.slice(0, 40)`));
+await until(`document.querySelector("#gui-web .speech")?.innerText.includes("paper dancer")`, 40, "the whole line").catch(() => false);
+check("the line is whole once it has been said", await js(`!!document.querySelector("#gui-web .speech")?.innerText.includes("paper dancer")`));
+await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["what's the date"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
+await until(`!document.querySelector("#gui-web .speaking-page")`, 20, "the speech page gone on a new question").catch(() => false);
+check("a new question takes the speech page away", await js(`!document.querySelector("#gui-web .speaking-page")`));
+await sleep(6000);
+await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "gui.clear.namespace", data: { __from: "ovos-skill-date-time.openvoiceos" }, context: {} }))} }).then(() => true)`);
+await sleep(1000);
+
 // A real skill's own page (ovos-skill-date-time's time.qml), drawn by ovos-gui-web from its session data.
 await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["what time is it"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
 const clock = await until(`!!document.querySelector("#gui-web .page.clock .big")`, 60, "the date-time skill's clock").catch(() => false);

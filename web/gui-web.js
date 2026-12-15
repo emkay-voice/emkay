@@ -11,6 +11,13 @@
 const KEY = "emkay.gui";
 const FACE_KEY = "emkay.gui.face";
 const SAVERS_KEY = "emkay.gui.savers";
+const SPEECH_KEY = "emkay.gui.speech";
+
+/** Show what is said (ovos-gui-web #5): off, long answers (default) or always. */
+export const GUI_WEB_SPEECH = ["off", "long", "always"];
+export function guiWebSpeech() {
+  try { const v = localStorage.getItem(SPEECH_KEY); return GUI_WEB_SPEECH.includes(v) ? v : "long"; } catch { return "long"; }
+}
 
 /** The faces ovos-gui-web brings, for ⚙ → Screen. */
 export const GUI_WEB_FACES = [["emkay", "Emkay"], ["visage", "Visage"], ["mark1", "Mark 1"]];
@@ -73,6 +80,7 @@ export async function showGuiWeb(host) {
     face: guiWebFace(),
     captions: false,   // Emkay shows its own captions
     fullscreen: guiWebSaversFull(),
+    speech: guiWebSpeech(),
     onTalk: () => host.tap?.(),
     onFault: (m) => console.warn("[gui-web]", m),
   });
@@ -81,6 +89,10 @@ export async function showGuiWeb(host) {
     setFace(name) {
       try { localStorage.setItem(FACE_KEY, name); } catch {}
       return display.setFace(name);
+    },
+    setSpeech(mode) {
+      try { localStorage.setItem(SPEECH_KEY, mode); } catch {}
+      display.setSpeech(mode);
     },
     setSaversFull(on) {
       try { on ? localStorage.removeItem(SAVERS_KEY) : localStorage.setItem(SAVERS_KEY, "off"); } catch {}

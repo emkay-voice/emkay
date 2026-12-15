@@ -32,7 +32,7 @@ import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
 import { createFace, PRESETS } from "./face.js";
-import { GUI_WEB_FACES, guiWebFace, guiWebOn, guiWebSaversFull, setGuiWeb, showGuiWeb } from "./gui-web.js";
+import { GUI_WEB_FACES, guiWebFace, guiWebOn, guiWebSaversFull, guiWebSpeech, GUI_WEB_SPEECH, setGuiWeb, showGuiWeb } from "./gui-web.js";
 
 // a kept build waits for its own service worker, and a device staying on
 // another version is on its way there (kept.js, #216)
@@ -2219,6 +2219,9 @@ function faceMenu() {
     $("screen-face-row").hidden = false;
     $("screen-savers").checked = guiWebSaversFull();
     $("screen-savers-row").hidden = false;
+    const speech = guiWebSpeech();
+    $("screen-speech").replaceChildren(...GUI_WEB_SPEECH.map((v) => new Option(t(`screen.speech.${v}`), v, false, v === speech)));
+    $("screen-speech-row").hidden = false;
     return screenButtons();
   }
   const now = face.current;
@@ -2229,6 +2232,7 @@ function faceMenu() {
   screenButtons();
 }
 // ovos-gui-web: screensavers in full screen, or with the face as a badge over them
+$("screen-speech").onchange = (e) => guiWeb?.setSpeech(e.target.value);
 $("screen-savers").onchange = (e) => guiWeb?.setSaversFull(e.target.checked);
 $("screen-face").onchange = async (e) => {
   const value = e.target.value;

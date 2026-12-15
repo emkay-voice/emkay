@@ -519,3 +519,6 @@ body.term-beside { position: fixed; top: 0; bottom: 0; right: 0; left: auto; wid
 .gui-web .gui1-display { --bg: #05070a; }
 /* Emkay's own buttons sit over the screen: the top corners (chat, menu) and the keyboard at the bottom */
 .gui-web .gui1-display { --gui1-inset-top: 72px; --gui1-inset-bottom: 44px; }
+
+/* ovos-gui-web shows what is said as a page: Emkay's own caption would say it twice */
+body:has(#gui-web .speaking-page) #caption { display: none; }
