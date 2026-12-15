@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 21
+DEFAULTS_VERSION = 22
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -663,6 +663,15 @@ def _browser_defaults(done: int) -> dict:
             user["Audio"].get("default-backend") == "browser":
         del user["Audio"]
         _write_whole_user_config(user)
+    # defaults v22: hygge on Emkay Light too (profile.py): it shows only
+    # Emkay's clock there, drawn once a second. Emkay Light put it on the
+    # blacklist; this takes it off again
+    if done < 22 and (user.get("emkay") or {}).get("profile") == "light":
+        from .profile import HYGGE
+        bl = (user.get("skills") or {}).get("blacklisted_skills")
+        if isinstance(bl, list) and HYGGE in bl:
+            bl.remove(HYGGE)
+            _write_whole_user_config(user)
     loc = user.get("location")
     if isinstance(loc, dict) and list(loc) == ["timezone"] and \
             loc["timezone"].get("code") == loc["timezone"].get("name"):

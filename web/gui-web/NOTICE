@@ -1,0 +1,12 @@
+ovos-gui-web
+
+Parts of this software are ported from ovos-gui-visage (https://github.com/OscillateLabsLLC/ovos-gui-visage),
+Copyright Oscillate Labs LLC, licensed under the Apache License, Version 2.0:
+
+- src/face/visemes.ts, src/face/pack.ts, src/face/face.ts, packs/visage and packs/emkay: the viseme shapes, the lens
+  eyes, the outline mouth, the visage and emkay face layouts and the face animation timing.
+- packs/mark1: the Mark 1 faceplate, ring eyes, matrix mouth and the firmware mouth bitmaps (visage ported the
+  faceplate from ovos-virtual-mark1).
+- src/attention.ts and src/status.ts: the attention state machine and the GUI-1 status topics.
+- src/gui1/frames.ts and src/state.ts: the GUI-1 wire frames and how they build the display state.
+- public/demo/*.jsonl: recordings and fixtures of GUI-1 frames from visage's test suite.
