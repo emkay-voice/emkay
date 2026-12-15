@@ -9,5 +9,6 @@ plan.json
 *.log
 package-lock.json
 web/visage2/
+web/gui-web/
 wheelhouse.new/
 wheelhouse.old/
