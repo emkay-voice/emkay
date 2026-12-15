@@ -18,8 +18,8 @@ import sys
 import tarfile
 import urllib.request
 
-RELEASE = "v0.1.2"
-SHA256 = "2de3a768b8f6fd48522f2403ca0235f62a4337db4dd6caa690bf17a1ef6f80d2"
+RELEASE = "v0.1.3"
+SHA256 = "4a5147f2c712ac25789a222c5a2e97164bc4ef6b593b6568266ff60f4598d6e3"
 URL = f"https://github.com/andlo/ovos-gui-web/releases/download/{RELEASE}/ovos-gui-web.tar.gz"
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
