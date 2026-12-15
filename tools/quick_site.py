@@ -5,7 +5,7 @@
 
 SITE is a built Emkay (`python tools/kept_builds.py newest SITE` fetches main's
 newest). This puts the checkout's web/ over it – the page, the menus, the
-shims, web/gui-web/ and web/visage2/ as their fetch scripts left them – and
+shims, web/gui-web/ as its fetch script left it – and
 writes texts.json from locale/, as tools/build_site.py does. Everything else
 (Pyodide, the bundle, the intent caches, the models) stays the built site's.
 
@@ -26,7 +26,7 @@ sys.path.insert(0, str(REPO / "tools"))
 from build_site import locale_texts  # noqa: E402
 
 #: what a quick test build may change; anything else needs a whole build
-QUICK = ("web/", "locale/", "tools/fetch_gui_web.py", "tools/fetch_visage2.py", "tools/probes/", "docs/",
+QUICK = ("web/", "locale/", "tools/fetch_gui_web.py", "tools/probes/", "docs/",
          "README.md", ".gitignore")
 
 

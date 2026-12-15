@@ -336,7 +336,6 @@ jobs:
           node-version: 22
       - name: What web/ fetches
         run: |
-          python tools/fetch_visage2.py
           python tools/fetch_gui_web.py
       - name: Main's newest site, with this web/ on it
         env:
