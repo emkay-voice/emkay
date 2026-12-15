@@ -79,16 +79,16 @@ try {
     localStorage.setItem("emkay-ha", JSON.stringify({ url: ${JSON.stringify(ha)}, name: "Emkay probe", link: ${LINK}, device_id: ${JSON.stringify(process.env.DEVICE_ID || "emkay-probe-device")}${process.env.SPEECH_WAV ? ', wakeWord: "hey_mycroft"' : ""} }));
     sessionStorage.setItem("emkay-ha-login", "${state}"); true`);
   await send("Page.navigate", { url });
-  // boot is done when the visage's frame is on the page (app.js showVisage)
-  await until(`!!document.getElementById("visage2") && !document.getElementById("start").hidden`, LINK ? 300 : 60, "the start button");
+  // boot is done when the screen is on the page (app.js showScreen)
+  await until(`!!document.getElementById("gui-web") && !document.getElementById("start").hidden`, LINK ? 300 : 60, "the start button");
   log(`boot: ${await js(`document.getElementById("boot-text").textContent`)}`);
   log(`code gone: ${await js(`!location.search`)}, refresh token kept: ${await js(`!!JSON.parse(localStorage.getItem("emkay-ha")).refresh`)}`);
   log(`menu: panel ${await js(`!document.getElementById("menu-panel").hidden`)}, store ${await js(`!document.getElementById("menu-store").hidden`)}, network ${await js(`!document.getElementById("menu-network").hidden`)}`);
   await tap("start");
   await until(`document.getElementById("boot").hidden`, 10, "the boot screen to go");
   log(`started; wake word: ${await js(`window.emkay.wake.state`)}`);
-  // the mouth: enclosure.mouth.viseme_list on the visage's bus while speaking
-  await js(`window.__mouth = []; window.emkayVisage2.subscribe("core", (raw) => { try { const m = JSON.parse(raw);
+  // the mouth: enclosure.mouth.viseme_list on the screen's bus while speaking
+  await js(`window.__mouth = []; window.emkayScreen.subscribe("core", (raw) => { try { const m = JSON.parse(raw);
     if (m.type === "enclosure.mouth.viseme_list") window.__mouth.push(m.data.visemes.length); } catch {} }); true`);
   await js(`window.__captions = []; window.__said = [];
     new MutationObserver(() => { const t = document.getElementById("caption-text").textContent;

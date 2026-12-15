@@ -1,9 +1,9 @@
 // Emkay – the page side: screen, microphone and speaker.
 //
 // OVOS itself runs in worker.js, behind the brain (brains/brain.js, #28),
-// so another OVOS can later stand in for it. ovos-gui-visage (Mike's Flutter GUI) draws
-// the screen, in a frame (visage2/); its websockets are web/visage2-shim.js,
-// which talks to OVOS through window.emkayVisage2 below.
+// so another OVOS can later stand in for it. ovos-gui-web (emkay-voice/ovos-gui-web)
+// draws the screen, in the page itself (gui-web.js); it talks to OVOS through
+// window.emkayScreen below.
 //
 // URL options: ?kiosk  full screen + portrait lock on start (the installed
 // app opens with it, see manifest.webmanifest).
@@ -31,9 +31,8 @@ import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
-import { createFace, PRESETS } from "./face.js";
-import { GUI_WEB_FACES, guiWebFace, guiWebOn, guiWebSaversFull, guiWebSpeech, GUI_WEB_SPEECH, setGuiWeb, showGuiWeb, bootFace } from "./gui-web.js";
-// with ovos-gui-web the start screen shows Emkay's own face from the first second
+import { GUI_WEB_FACES, guiWebFace, guiWebSaversFull, guiWebSpeech, GUI_WEB_SPEECH, showGuiWeb, bootFace } from "./gui-web.js";
+// the start screen shows Emkay's own face from the first second
 bootFace();
 
 // a kept build waits for its own service worker, and a device staying on
@@ -224,7 +223,6 @@ brain.on("status", (d) => bootStatus(d.key, d.progress, d.vars));
 brain.on("gui", (d) => { for (const s of guiSockets) s.deliver(d.payload); });
 brain.onMessage((raw) => {
   for (const f of coreListeners) f(raw);
-  if (raw.includes('"visage.face.state"')) face.heard(JSON.parse(raw).data || {});
 });
 brain.on("audio", (d) => d.payload.sound ? speaker.playSound(d.data) : speaker.enqueue(d.data, d.payload));
 brain.on("phal", (d) => onPhal(JSON.parse(d.payload)));
@@ -262,19 +260,18 @@ if (devMode) {
 
 // ---------------------------------------------------------------- the screen
 /**
- * ovos-gui-visage, the Flutter GUI (issue #22), runs in a frame
- * (visage2/index.html). Its websockets are web/visage2-shim.js in that
- * frame, which talks to OVOS through this: `core` gets every bus message
- * (worker_main.core_open), `gui` ovos-gui's GUI stream (gui.py).
+ * The screen is ovos-gui-web (gui-web.js), drawn in this page. It talks to
+ * OVOS through this: `core` gets every bus message (worker_main.core_open),
+ * `gui` ovos-gui's GUI stream (gui.py).
  */
 const coreListeners = new Set();
 const guiListeners = new Map();   // listener -> its guiSockets entry
-window.emkayVisage2 = {
+window.emkayScreen = {
   ready,
   call,
-  /** A tap on the visage (visage2-shim.js): listen; the whole screen is the talk button. */
+  /** A tap on the face, or on a page where nothing is to be pressed: listen; the whole screen is the talk button. */
   tap: () => mic.listen(),
-  /** A swipe sideways (visage2-shim.js, #8): back – the page before, or the homescreen. */
+  /** A swipe sideways over a page (#8): back – the page before, or the face. */
   back: () => brain.emit("mycroft.gui.screen.close", {}),
   subscribe(route, fn) {
     if (route === "core") return void coreListeners.add(fn);
@@ -290,38 +287,17 @@ window.emkayVisage2 = {
 };
 
 /**
- * Put the visage's frame on the page, under Emkay's own layer (boot, menu,
- * mic). It fills the window on any screen: Flutter lays out for the size.
- * `?lang=` is OVOS' language, so the clock and dates the visage draws itself
- * speak it too (ovos-gui-visage date_locale.dart); a new language restarts
- * Emkay (languageChanged), and with it the frame. `?face=` is the face kept
- * from last time (face.js), and Emkay Light (#210) asks for `motion=cut`:
- * every move a cut, for a slow device.
+ * Put the screen on the page, under Emkay's own layer (boot, menu, mic).
+ * Emkay Light (#210) draws the face in still frames, for a slow device.
  */
-function showVisage() {
-  // ovos-gui-web instead of the visage frame: an experiment, switched on in Emkay Dev (gui-web.js)
-  if (guiWebOn()) {
-    showGuiWeb(window.emkayVisage2, { light: bootInfo?.profile === "light" })
-      .then((g) => { guiWeb = g; faceMenu(); })
-      .catch((err) => { console.warn("[emkay] ovos-gui-web failed, showing visage", err); setGuiWeb(false); showVisageFrame(); });
-    return;
-  }
-  showVisageFrame();
+function showScreen() {
+  showGuiWeb(window.emkayScreen, { light: bootInfo?.profile === "light" })
+    .then((g) => { screenView = g; faceMenu(); })
+    .catch((err) => console.error("[emkay] the screen (ovos-gui-web) could not start", err));
 }
 
-/** The screen when ovos-gui-web shows it (gui-web.js), else null. */
-let guiWeb = null;
-
-function showVisageFrame() {
-  const frame = document.createElement("iframe");
-  frame.id = "visage2";
-  frame.className = "visage2";
-  const motion = bootInfo?.profile === "light" ? "&motion=cut" : "";
-  frame.src = `visage2/index.html?lang=${encodeURIComponent(ovosLang)}${face.query()}${motion}`;
-  frame.title = "OVOS Visage";
-  frame.allow = "autoplay";
-  document.body.prepend(frame);
-}
+/** The screen (gui-web.js) once it is up, else null. */
+let screenView = null;
 
 // ------------------------------------------------------------------ boot
 let lastStatus = { key: "boot.loading" };
@@ -664,7 +640,7 @@ setPresenceHooks({
   // looked at: listen, unless Emkay is busy (listening, speaking, muted) or not started
   look: () => { if (started && wake.active()) mic.listen({ quiet: true }); },
 });
-// any tap counts as someone there (the visage's taps come through mic.listen)
+// any tap counts as someone there (the screen's taps come through mic.listen)
 addEventListener("pointerdown", () => presenceActive(), true);
 
 /**
@@ -788,7 +764,7 @@ async function deviceInfo() {
     browserSTTWhere();
     if (brain.kind === "local") localMedia.start().catch((e) => console.warn("[emkay] local media", e));
     ovosReady();
-    showVisage();
+    showScreen();
     if (brain.kind === "local") bootStatus("boot.skills", 1, { n: info.skills.length });
     // a satellite of an Emkay Home: ⚙ → Control panel is the house's control panel,
     // shown the same way as the local OVOS' own – over the face, with × –
@@ -1749,18 +1725,17 @@ function locate() {
 
 // ------------------------------------------------------------- bus events
 /**
- * A status event for the visage alone, not put on OVOS' bus. While Emkay
+ * A status event for the screen alone, not put on OVOS' bus. While Emkay
  * sings (ovos-skill-karaoke) the face is told it speaks, so it shows and
  * moves its mouth with the song's visemes (enclosure.mouth.viseme_list);
  * OVOS itself must not hear that, or the listener would stop listening
- * (mute_during_output) and "stop" could not end the song. The visage takes
- * its status from the GUI socket, as ovos-gui forwards it there: an event
- * in the "system" namespace.
+ * (mute_during_output) and "stop" could not end the song. The screen takes
+ * it as any bus message it follows.
  */
 let singing = false;
-function toVisage(type, data = {}) {
-  const raw = JSON.stringify({ type: "mycroft.events.triggered", namespace: "system", event_name: type, data });
-  for (const s of guiSockets) s.deliver(raw);
+function toScreen(type, data = {}) {
+  const raw = JSON.stringify({ type, data, context: {} });
+  for (const f of coreListeners) f(raw);
 }
 
 /** React to the few bus events the page itself cares about (`data`: bytes
@@ -1775,13 +1750,13 @@ function onBus(msg, data) {
   if (msg.type === "ovos.karaoke.lyrics") {
     if (msg.data.mode === "sing") {
       caption(`♪ ${msg.data.line}`);
-      if (!singing) { singing = true; toVisage("ovos.audio.output.started"); }
+      if (!singing) { singing = true; toScreen("ovos.audio.output.started"); }
     }
     return;
   }
   if (msg.type === "ovos.karaoke.ended") {
     if ($("caption-text").textContent.startsWith("♪")) $("caption").hidden = true;
-    if (singing) { singing = false; toVisage("ovos.audio.output.ended"); }
+    if (singing) { singing = false; toScreen("ovos.audio.output.ended"); }
     return;
   }
   if (msg.type === "emkay.speech.interim") { privacy.interim(msg.data); return modelStatus.interim(msg.data); }
@@ -1913,12 +1888,6 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.onmessage = async (event) => {
     if (event.data?.attentionAction) return attention.onAction(event.data.attentionAction);
     const port = event.ports[0];
-    const resPath = event.data?.resRequest;   // the visage's res/, res-abs/
-    if (resPath && port) {
-      await ready;
-      const bytes = await call("res_file", { path: resPath }).catch(() => null);
-      return port.postMessage(bytes ? { body: bytes } : {}, bytes ? [bytes.buffer] : []);
-    }
     const req = event.data?.panelRequest;
     if (!req || !port) return;
     try {
@@ -2209,37 +2178,26 @@ const sound = createSound({ t, $,
 const attention = createAttention({ t, send: (type, data) => busSend(type, data),
   tapToDo: (label, action) => tapToDo(label, action) });
 
-/** The face (face.js, #281): chosen in ⚙ → Screen, kept for the next start.
- * Only the whole face is chosen here – Emkay's menu keeps to the simple
- * things; colours and the single parts belong in the control panel (#282). */
-const face = createFace({ send: (type, data) => busSend(type, data), changed: () => faceMenu() });
+/** The face, and how the screen shows things (ovos-gui-web, gui-web.js): chosen
+ * in ⚙ → Screen, kept for the next start. */
 function faceMenu() {
-  if (guiWeb) {
-    // ovos-gui-web's own faces (its packs); it keeps the choice itself
-    const now = guiWebFace();
-    $("screen-face").replaceChildren(...GUI_WEB_FACES.map(([v, label]) => new Option(label, v, false, v === now)));
-    $("screen-face-row").hidden = false;
-    $("screen-savers").checked = guiWebSaversFull();
-    $("screen-savers-row").hidden = false;
-    const speech = guiWebSpeech();
-    $("screen-speech").replaceChildren(...GUI_WEB_SPEECH.map((v) => new Option(t(`screen.speech.${v}`), v, false, v === speech)));
-    $("screen-speech-row").hidden = false;
-    return screenButtons();
-  }
-  const now = face.current;
-  const select = $("screen-face");
-  select.replaceChildren(...PRESETS.map(([v, label]) => new Option(label, v, false, v === now?.preset)));
-  if (!PRESETS.some(([v]) => v === now?.preset)) select.prepend(new Option("–", "", true, true));
-  $("screen-face-row").hidden = !now;
+  if (!screenView) return screenButtons();
+  const now = guiWebFace();
+  $("screen-face").replaceChildren(...GUI_WEB_FACES.map(([v, label]) => new Option(label, v, false, v === now)));
+  $("screen-face-row").hidden = false;
+  $("screen-savers").checked = guiWebSaversFull();
+  $("screen-savers-row").hidden = false;
+  const speech = guiWebSpeech();
+  $("screen-speech").replaceChildren(...GUI_WEB_SPEECH.map((v) => new Option(t(`screen.speech.${v}`), v, false, v === speech)));
+  $("screen-speech-row").hidden = false;
   screenButtons();
 }
-// ovos-gui-web: screensavers in full screen, or with the face as a badge over them
-$("screen-speech").onchange = (e) => guiWeb?.setSpeech(e.target.value);
-$("screen-savers").onchange = (e) => guiWeb?.setSaversFull(e.target.checked);
+// screensavers in full screen, or with the face as a badge over them; what is said as a page
+$("screen-speech").onchange = (e) => screenView?.setSpeech(e.target.value);
+$("screen-savers").onchange = (e) => screenView?.setSaversFull(e.target.checked);
 $("screen-face").onchange = async (e) => {
   const value = e.target.value;
-  if (value && guiWeb) await guiWeb.setFace(value).catch((err) => console.warn("[emkay] face", err));
-  else if (value) face.preset(value);
+  if (value && screenView) await screenView.setFace(value).catch((err) => console.warn("[emkay] face", err));
   faceMenu();
 };
 
@@ -2713,13 +2671,6 @@ $("menu-emkay-dev").onclick = () => openFromMenu("emkay-dev", () => {
   terminal.refresh($("menu-terminal"));
 });
 $("emkay-dev-close").onclick = () => closeView("emkay-dev");
-// ovos-gui-web instead of visage (gui-web.js): Emkay starts again with the other screen
-$("dev-gui-web").checked = guiWebOn();
-$("dev-gui-web").onchange = async (e) => {
-  setGuiWeb(e.target.checked);
-  await call("sync").catch(() => {});
-  location.reload();
-};
 
 // Backup & share (#339): the whole Emkay saved and back, and a setup link
 $("menu-backup").onclick = () => openFromMenu("backup", () => { $("backup").hidden = false; });

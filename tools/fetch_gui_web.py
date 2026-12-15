@@ -2,9 +2,8 @@
 """Fetch ovos-gui-web's library build into web/gui-web/.
 
 ovos-gui-web (emkay-voice/ovos-gui-web, Apache-2.0) is a web-native OVOS GUI-1
-client: the faces as packs on a canvas, the GUI-1 templates as HTML. Emkay can
-show it instead of visage, as an experiment switched on in Emkay Dev
-(web/gui-web.js). It reaches the OVOS in the worker through its legacy bridge,
+client: the faces as packs on a canvas, the GUI-1 templates as HTML. It is
+Emkay's screen (web/gui-web.js). It reaches the OVOS in the worker through its legacy bridge,
 since Emkay's ovos-gui speaks the legacy GUI protocol. Emkay takes a pinned
 release, checks its sha256 and serves it itself.
 

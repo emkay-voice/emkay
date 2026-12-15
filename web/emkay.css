@@ -1,4 +1,4 @@
-/* Emkay's layer over the visage: boot screen, mic hint, typing. */
+/* Emkay's layer over the screen: boot screen, mic hint, typing. */
 html, body { background: #000; margin: 0; height: 100%; overflow: hidden; }
 body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-color: transparent; }
 
@@ -152,8 +152,6 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
    bottom with the other .small line, which .boot .small would put it on (#144) */
 .boot .boot-version { position: static; opacity: 0.5; margin-top: 0.75em; font-variant-numeric: tabular-nums; }
 
-/* the screen: ovos-gui-visage in a frame (app.js showVisage) */
-.visage2 { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #05070a; }
 
 /* the network log (app.js, netlog.js): day > service > requests, each folds */
 .network-card { max-width: 520px; max-height: 92vh; }
@@ -517,7 +515,7 @@ body.term-beside { position: fixed; top: 0; bottom: 0; right: 0; left: auto; wid
 /* the Emkay Dev switch in About (#339) */
 .menu-dev label.check { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 
-/* ovos-gui-web instead of visage (web/gui-web.js, Emkay Dev): under Emkay's own layer, as the visage frame is */
+/* the screen: ovos-gui-web (web/gui-web.js), under Emkay's own layer */
 .gui-web { position: fixed; inset: 0; }
 .gui-web .gui1-display { --bg: #05070a; }
 /* Emkay's buttons sit in ovos-gui-web's shell places (gui-web.js): the places lay them out and the page keeps

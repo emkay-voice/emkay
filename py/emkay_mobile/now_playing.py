@@ -4,7 +4,7 @@ ovos-media plays music, radio and podcasts (through ovos-audio-plugin-browser,
 the page's <audio> element) but shows nothing itself: on a device the screen
 came from the classic OCP player (ovos-plugin-common-play, now deprecated),
 whose GUI filled the `ovos.common_play` namespace. The GUI clients still
-have the pages for it: ovos-gui-visage draws `ovos.common_play/OVOSSyncPlayer`
+have the pages for it: ovos-gui-web (and ovos-gui-visage) draw `ovos.common_play/OVOSSyncPlayer`
 (cover, title, artist, a "live" badge, position, and buttons) from the same
 values the classic OCP set.
 
@@ -28,13 +28,13 @@ them shows the page, start() leaves it to them.
 from ovos_bus_client.apis.gui import GUIInterface
 from ovos_utils.ocp import PlaybackType, PlayerState
 
-#: the GUI namespace and page the classic OCP used, and visage draws
+#: the GUI namespace and page the classic OCP used, and the screen draws
 NAMESPACE = "ovos.common_play"
 PAGE = "OVOSSyncPlayer"
 
 
 def _image(entry: dict) -> str:
-    """A picture the page can show: http(s) or data: (visage's rule)."""
+    """A picture the page can show: http(s) or data: (the GUI clients' rule)."""
     for key in ("image", "skill_icon", "bg_image"):
         value = str(entry.get(key) or "")
         if value.startswith(("http://", "https://", "data:")):
@@ -107,7 +107,7 @@ class NowPlaying:
         if data.get("length"):
             self.gui["duration"] = self.gui["length"] = int(data["length"])
         # only with a known length: a live stream's page counts the time
-        # itself, and the visage reads a position as seconds when the
+        # itself, and the GUI clients read a position as seconds when the
         # length is 0
         if self.gui.get("length"):
             self.gui["position"] = int(data.get("position") or 0)

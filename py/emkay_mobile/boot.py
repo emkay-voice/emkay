@@ -122,7 +122,7 @@ AUDIO_TRANSFORMERS = ("ovos-audio-transformer-plugin-overheard-manners",
 #: user chooses (the control panel's own Control panel page) goes in the user
 #: layer and wins, and "Back to the default" brings Emkay's back.
 #: - the control panel wears Emkay's name, eyes and dark palette (the same as
-#:   the boot screen and the visage, and as Emkay Home's panel)
+#:   the boot screen and the face, and as Emkay Home's panel)
 #: - its Setup guide has the steps that make sense in a browser: no wake
 #:   word test (the panel's own test listens for a device's listener);
 #:   where Emkay thinks is asked before it, on the first start (app.js)

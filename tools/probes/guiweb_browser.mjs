@@ -1,8 +1,8 @@
-// ovos-gui-web instead of visage (web/gui-web.js): start Emkay with ?gui=web,
-// see the face drawn in the page itself (no visage frame) and the legacy
-// bridge welcomed, show a page the way a skill does (gui.value.set and
-// gui.page.show on the bus), answer a SYSTEM_confirm from the screen, switch the
-// skill's own page (the clock), switch the face in ⚙ → Screen, and see the page go again when the skill lets go.
+// The screen, ovos-gui-web (web/gui-web.js): start Emkay and see the face drawn
+// in the page itself and the legacy bridge welcomed; a page shown the way a
+// skill shows it (gui.value.set and gui.page.show on the bus), a page as data,
+// an answer from the screen, taps and swipes, screensavers, what is said, a
+// real skill's page and timer, the face switched in ⚙ → Screen.
 //
 //   CHROME=... node tools/probes/guiweb_browser.mjs [url] [screenshot dir]
 import { spawn } from "child_process";
@@ -56,18 +56,18 @@ async function shot(name) {
 let failed = 0;
 const check = (name, ok, detail = "") => { if (!ok) failed++; log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`); };
 /** A bus message as a skill sends it, through the page's own door to the OVOS in the worker. */
-const bus = (type, data) => js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type, data, context: { skill_id: "probe.guiweb", source: "probe.guiweb" } }))} }).then(() => true)`);
+const bus = (type, data) => js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type, data, context: { skill_id: "probe.guiweb", source: "probe.guiweb" } }))} }).then(() => true)`);
 const SKILL = "probe.guiweb";
 
 await send("Runtime.enable");
 await send("Page.enable");
-await send("Page.navigate", { url: url + (url.includes("?") ? "&" : "?") + "gui=web" });
+await send("Page.navigate", { url });
 await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 900, "OVOS boot");
 await js(`document.getElementById("start").click(); true`);
 await until(`!!document.querySelector("#gui-web .gui1-display")`, 60, "the ovos-gui-web display");
 await until(`document.querySelector("#gui-web .link")?.classList.contains("up")`, 60, "the legacy bridge's welcome");
 await sleep(1500);
-check("ovos-gui-web is the screen, with no visage frame", await js(`!document.getElementById("visage2") && !!document.querySelector("#gui-web canvas")`));
+check("ovos-gui-web is the screen", await js(`!!document.querySelector("#gui-web canvas")`));
 check("the face is emkay", (await js(`document.querySelector("#gui-web .gui1-display").dataset.face`)) === "emkay");
 await shot("1-rest");
 
@@ -77,7 +77,7 @@ const text = await until(`document.querySelector("#gui-web .page-area")?.innerTe
 check("a skill's SYSTEM_TextFrame shows as a page, with the face as a badge", text && (await js(`document.querySelector("#gui-web .gui1-display").classList.contains("content")`)));
 await shot("2-text");
 
-await js(`window.__answers = []; window.emkayVisage2.subscribe("core", (raw) => { const m = JSON.parse(raw); if (m.type === "${SKILL}.confirm") window.__answers.push(m.data); }); true`);
+await js(`window.__answers = []; window.emkayScreen.subscribe("core", (raw) => { const m = JSON.parse(raw); if (m.type === "${SKILL}.confirm") window.__answers.push(m.data); }); true`);
 await bus("gui.clear.namespace", { __from: SKILL });
 await sleep(500);
 await bus("gui.value.set", { __from: SKILL, question: "Does the new screen work?" });
@@ -106,7 +106,7 @@ await sleep(500);
 
 // On a page: a tap where nothing is to be pressed listens (the whole screen is the talk button); a swipe sideways
 // goes back. Both counted by stand-ins for the host's tap and back.
-await js(`window.__taps = 0; window.__backs = 0; const v = window.emkayVisage2; v.__tap = v.tap; v.__back = v.back;
+await js(`window.__taps = 0; window.__backs = 0; const v = window.emkayScreen; v.__tap = v.tap; v.__back = v.back;
   v.tap = () => { window.__taps++; }; v.back = () => { window.__backs++; }; true`);
 await bus("gui.value.set", { __from: SKILL, title: "Tap me", text: "Anywhere but a button" });
 await bus("gui.page.show", { __from: SKILL, page_names: ["SYSTEM_TextFrame"], index: 0, __idle: true });
@@ -117,26 +117,26 @@ await sleep(200);
 await pointer("mousePressed", 300, 400); await pointer("mouseMoved", 120, 405); await pointer("mouseReleased", 120, 405);
 await sleep(200);
 check("a tap on a page listens, a swipe sideways goes back", await js(`window.__taps === 1 && window.__backs === 1`), await js(`JSON.stringify([window.__taps, window.__backs])`));
-await js(`const v = window.emkayVisage2; v.tap = v.__tap; v.back = v.__back; true`);
+await js(`const v = window.emkayScreen; v.tap = v.__tap; v.back = v.__back; true`);
 await bus("gui.clear.namespace", { __from: SKILL });
 await sleep(500);
 
 // A real timer (ovos-skill-alerts): its page counts down, and its button cancels it as the skill's own page does
-await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["set a timer for 5 minutes"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
+await js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["set a timer for 5 minutes"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
 const timer = await until(`!!document.querySelector("#gui-web .page.timer button")`, 60, "the timer's page").catch(() => false);
 check("a real timer shows, counting down", timer, await js(`document.querySelector("#gui-web .page-area")?.innerText.slice(0, 30)`));
 if (timer) {
-  await js(`window.__cancelled = []; window.emkayVisage2.subscribe("core", (raw) => { const m = JSON.parse(raw); if (m.type === "ovos.alerts.cancel_timer" || m.type.endsWith(".cancel_timer")) window.__cancelled.push(m.type); }); true`);
+  await js(`window.__cancelled = []; window.emkayScreen.subscribe("core", (raw) => { const m = JSON.parse(raw); if (m.type === "ovos.alerts.cancel_timer" || m.type.endsWith(".cancel_timer")) window.__cancelled.push(m.type); }); true`);
   await js(`document.querySelector("#gui-web .page.timer button").click(); true`);
   const cancelled = await until(`window.__cancelled.length > 0 || !document.querySelector("#gui-web .page.timer")`, 30, "the timer cancelled").catch(() => false);
   check("its button cancels it (ovos.alerts.cancel_timer)", cancelled, await js(`JSON.stringify(window.__cancelled)`));
 }
-await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "gui.clear.namespace", data: { __from: "ovos-skill-alerts.openvoiceos" }, context: {} }))} }).then(() => true)`);
+await js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "gui.clear.namespace", data: { __from: "ovos-skill-alerts.openvoiceos" }, context: {} }))} }).then(() => true)`);
 await sleep(1500);
 
 // A screensaver (hygge) fills the screen with no face over it; ⚙ → Screen's switch puts the face back as a badge.
 const HYGGE = "ovos-skill-hygge.emkay-voice";
-const hyggeSend = (type, data) => js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type, data: { __from: HYGGE, ...data }, context: { skill_id: HYGGE } }))} }).then(() => true)`);
+const hyggeSend = (type, data) => js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type, data: { __from: HYGGE, ...data }, context: { skill_id: HYGGE } }))} }).then(() => true)`);
 await hyggeSend("gui.value.set", { title: "", text: "a candle" });
 await hyggeSend("gui.page.show", { page_names: ["SYSTEM_TextFrame"], index: 0, __idle: true });
 const full = await until(`document.querySelector("#gui-web .gui1-display").classList.contains("fullscreen")`, 20, "the screensaver in full screen").catch(() => false);
@@ -155,24 +155,24 @@ await hyggeSend("gui.clear.namespace", {});
 await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 20, "the resting face").catch(() => false);
 
 // Show what is said: a long answer with no page of its own becomes a page, revealed as it is spoken.
-await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "speak", data: { utterance: "Once upon a time there was a little tin soldier who stood on one leg, as steady as the others on two, and he loved a paper dancer.", lang: "en-US" }, context: { skill_id: "probe.guiweb" } }))} }).then(() => true)`);
+await js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "speak", data: { utterance: "Once upon a time there was a little tin soldier who stood on one leg, as steady as the others on two, and he loved a paper dancer.", lang: "en-US" }, context: { skill_id: "probe.guiweb" } }))} }).then(() => true)`);
 const told = await until(`!!document.querySelector("#gui-web .speaking-page .speech .line")`, 40, "what is said, as a page").catch(() => false);
 check("a long answer with no page of its own shows as a page while it is said", told, await js(`document.querySelector("#gui-web .speech")?.innerText.slice(0, 40)`));
 await until(`document.querySelector("#gui-web .speech")?.innerText.includes("paper dancer")`, 40, "the whole line").catch(() => false);
 check("the line is whole once it has been said", await js(`!!document.querySelector("#gui-web .speech")?.innerText.includes("paper dancer")`));
-await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["what's the date"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
+await js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["what's the date"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
 await until(`!document.querySelector("#gui-web .speaking-page")`, 20, "the speech page gone on a new question").catch(() => false);
 check("a new question takes the speech page away", await js(`!document.querySelector("#gui-web .speaking-page")`));
 await sleep(6000);
-await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "gui.clear.namespace", data: { __from: "ovos-skill-date-time.openvoiceos" }, context: {} }))} }).then(() => true)`);
+await js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "gui.clear.namespace", data: { __from: "ovos-skill-date-time.openvoiceos" }, context: {} }))} }).then(() => true)`);
 await sleep(1000);
 
 // A real skill's own page (ovos-skill-date-time's time.qml), drawn by ovos-gui-web from its session data.
-await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["what time is it"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
+await js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "recognizer_loop:utterance", data: { utterances: ["what time is it"], lang: "en-US" }, context: {} }))} }).then(() => true)`);
 const clock = await until(`!!document.querySelector("#gui-web .page.clock .big")`, 60, "the date-time skill's clock").catch(() => false);
 check("a skill's own page (the date-time skill's clock) shows", clock, await js(`document.querySelector("#gui-web .page-area")?.innerText.slice(0, 60)`));
 await shot("4-clock");
-await js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "gui.clear.namespace", data: { __from: "ovos-skill-date-time.openvoiceos" }, context: {} }))} }).then(() => true)`);
+await js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "gui.clear.namespace", data: { __from: "ovos-skill-date-time.openvoiceos" }, context: {} }))} }).then(() => true)`);
 
 await js(`(() => { const s = document.getElementById("screen-face"); s.value = "mark1"; s.dispatchEvent(new Event("change")); return true; })()`);
 const mark1 = await until(`document.querySelector("#gui-web .gui1-display").dataset.face === "mark1"`, 10, "the Mark 1 face").catch(() => false);

@@ -9,7 +9,7 @@ They talk through postMessage. worker.js calls the functions below; Python
 answers through the `js_post(kind, payload, data=None)` callable given to
 `start()`. The kinds are:
 
-  "gui"    one GUI-protocol message (JSON) for the visage
+  "gui"    one GUI-protocol message (JSON) for the screen
   "audio"  speech to play: payload is JSON metadata, data the WAV bytes
   "bus"    one of the few bus events the page reacts to itself
   "phal"   from the browser PHAL plugin: a volume level, or a request
@@ -475,7 +475,7 @@ def _watch(raw):
     if t == _MIDI_PCM:   # the synth's sound: for the page's player alone (big, many a second)
         _post("bus", json.dumps({"type": t, "data": msg.get("data", {})}))
         return
-    if _core_open or _dev_stream:   # the visage's bus socket (and Emkay Dev) get everything
+    if _core_open or _dev_stream:   # the screen's bus channel (and Emkay Dev) get everything
         _post("core", raw if isinstance(raw, str) else raw.serialize())
     if t in _ACTIVITY or ((t or "").startswith(_FALLBACK_PREFIX) and t.endswith((".start", ".response"))):
         _post("activity", json.dumps({"type": t, "data": _brief(msg.get("data") or {}),
@@ -578,25 +578,25 @@ def gui_message(raw: str):
     gui.client().from_page(raw)
 
 
-# --- the visage (ovos-gui-visage, Flutter web build) ---------------------
+# --- the screen (ovos-gui-web) -------------------------------------------
 #
-# It opens two websockets on a device: the core messagebus and ovos-gui's
-# legacy GUI socket (web/visage2-shim.js stands in for both). The GUI socket
-# is ovos-gui's stream (gui.py's BrowserGuiClient); the bus socket is every
-# bus message, both ways, while it is open.
+# A GUI-1 client talks over two channels: the core messagebus and ovos-gui's
+# legacy GUI socket (web/gui-web.js hands both to ovos-gui-web). The GUI
+# channel is ovos-gui's stream (gui.py's BrowserGuiClient); the bus channel
+# is every bus message, both ways, while it is open.
 
 _core_open = False
 _dev_stream = False   # Emkay Dev follows the bus too (dev_enable)
 
 
 def core_open(is_open: bool = True):
-    """The new visage's bus socket opened (or closed)."""
+    """The screen's bus channel opened (or closed)."""
     global _core_open
     _core_open = bool(is_open)
 
 
 def core_send(raw: str):
-    """A message the new visage put on the bus, emitted as any bus client's is."""
+    """A message the screen put on the bus, emitted as any bus client's is."""
     from ovos_bus_client.message import Message
     from .browser import hand_over
     msg = Message.deserialize(raw)
@@ -611,7 +611,7 @@ def gui_sync():
 
 
 def res_file(path: str):
-    """A file for the new visage's res/ (ovos-gui's cache, `cache=True`) or
+    """A file for the screen's res/ (ovos-gui's cache, `cache=True`) or
     res-abs/ (an absolute path) route; None if there is no such file."""
     import os
     from pyodide.ffi import to_js

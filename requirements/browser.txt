@@ -87,7 +87,7 @@ onnxruntime
 
 # GUI (installer feature "gui"): ovos-gui + homescreen (see browser-nodeps.txt).
 # ovos-gui is held at the last 1.5 alpha: 1.6.0a1 moved clients to adapter
-# plugins and the legacy websocket adapter ovos-visage speaks is not on PyPI yet.
+# plugins and the legacy websocket adapter GUI-1 clients speak is not on PyPI yet.
 ovos-gui==1.5.4a1
 
 # Emkay's own additions to the "ovos" profile. A phone's browser cannot rely

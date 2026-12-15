@@ -65,16 +65,16 @@ async function tap(id) {
 try {
   await send("Runtime.enable");
   await send("Page.navigate", { url });
-  // boot is done when the visage's frame is on the page (app.js showVisage)
-  await until(`!!document.getElementById("visage2") && !document.getElementById("start").hidden`, 60, "the start button");
+  // boot is done when the screen is on the page (app.js showScreen)
+  await until(`!!document.getElementById("gui-web") && !document.getElementById("start").hidden`, 60, "the start button");
   log(`boot: ${await js(`document.getElementById("boot-text").textContent`)}`);
   log(`fragment gone: ${await js(`!location.hash`)}, saved: ${await js(`!!localStorage.getItem("emkay-hivemind")`)}`);
   log(`menu: panel ${await js(`!document.getElementById("menu-panel").hidden`)}, store ${await js(`!document.getElementById("menu-store").hidden`)}, network ${await js(`!document.getElementById("menu-network").hidden`)}`);
   await tap("start");
   await until(`document.getElementById("boot").hidden`, 10, "the boot screen to go");
   log(`started; wake word: ${await js(`window.emkay.wake.state`)}`);
-  // the mouth: enclosure.mouth.viseme_list on the visage's bus while speaking
-  await js(`window.__mouth = []; window.emkayVisage2.subscribe("core", (raw) => { try { const m = JSON.parse(raw);
+  // the mouth: enclosure.mouth.viseme_list on the screen's bus while speaking
+  await js(`window.__mouth = []; window.emkayScreen.subscribe("core", (raw) => { try { const m = JSON.parse(raw);
     if (m.type === "enclosure.mouth.viseme_list") window.__mouth.push(m.data.visemes.length); } catch {} }); true`);
   await js(`window.__captions = []; window.__said = [];
     new MutationObserver(() => { const t = document.getElementById("caption-text").textContent;

@@ -122,7 +122,7 @@ export function createHomeAssistantBrain({ ask = askHaUrl } = {}) {
       .catch(() => {});
   }
 
-  /** A bus message on the page (the visage, app.js' onBus) – and to HA. */
+  /** A bus message on the page (the screen, app.js' onBus) – and to HA. */
   function local(type, data = {}, context = {}) {
     const raw = JSON.stringify({ type, data, context });
     for (const fn of busListeners) fn(raw);
@@ -567,7 +567,7 @@ export function createHomeAssistantBrain({ ask = askHaUrl } = {}) {
       });
       return null;
     },
-    // the visage's bus socket: nothing goes anywhere – HA has no OVOS bus
+    // the screen's bus socket: nothing goes anywhere – HA has no OVOS bus
     core_open: () => null,
     core_send: () => null,
     gui_message: () => null,

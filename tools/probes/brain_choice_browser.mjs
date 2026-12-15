@@ -102,7 +102,7 @@ try {
     port: ${+(process.env.HM_PORT || 5678)}, ssl: false, key: ${JSON.stringify(process.env.HM_KEY)},
     password: ${JSON.stringify(process.env.HM_PASSWORD)} })); localStorage.setItem("emkay-brain", "hivemind"); location.reload(); true`);
   await sleep(1500);
-  await until(`!!document.getElementById("visage2") && !document.getElementById("start").hidden`, 60, "the satellite to start");
+  await until(`!!document.getElementById("gui-web") && !document.getElementById("start").hidden`, 60, "the satellite to start");
   log(`satellite boot: ${await js(`document.getElementById("boot-text").textContent`)}; set up shown: ${await js(visible("#first-setup"))}`);
   await js(`document.getElementById("start").click(); true`);
   await sleep(1500);

@@ -14,7 +14,7 @@ one – fetched once and kept in a cache.
   --port    where to serve it (default 8090)
 
 The probes can run against it:
-  CHROME=... node tools/probes/face_browser.mjs http://127.0.0.1:8090/
+  CHROME=... node tools/probes/guiweb_browser.mjs http://127.0.0.1:8090/
 
 Not for changes in py/, requirements/ or the skills: those are in the built
 bundle, so they need a real build (or a pull request's test build, /pr/<n>/).
@@ -62,8 +62,6 @@ def main():
     print(f"the rest from {source}: build {info.get('build')} ({info.get('commit')})")
     if not base.startswith(info.get("commit", "-")):
         print(f"  note: this checkout is not built on {info.get('commit')} – web/ and the bundle may not fit together")
-    if not (WEB / "visage2/index.html").is_file():
-        print("  note: web/visage2/ is missing – run python3 tools/fetch_visage2.py first")
     if not (WEB / "gui-web/ovos-gui-web.js").is_file():
         print("  note: web/gui-web/ is missing – run python3 tools/fetch_gui_web.py first")
     body_texts = texts()
