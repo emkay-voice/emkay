@@ -104,6 +104,23 @@ check("a page as data (SYSTEM_page, ovos-page/1) shows the skill's values", asDa
 await bus("gui.clear.namespace", { __from: SKILL });
 await sleep(500);
 
+// On a page: a tap where nothing is to be pressed listens (the whole screen is the talk button); a swipe sideways
+// goes back. Both counted by stand-ins for the host's tap and back.
+await js(`window.__taps = 0; window.__backs = 0; const v = window.emkayVisage2; v.__tap = v.tap; v.__back = v.back;
+  v.tap = () => { window.__taps++; }; v.back = () => { window.__backs++; }; true`);
+await bus("gui.value.set", { __from: SKILL, title: "Tap me", text: "Anywhere but a button" });
+await bus("gui.page.show", { __from: SKILL, page_names: ["SYSTEM_TextFrame"], index: 0, __idle: true });
+await until(`document.querySelector("#gui-web .page-area")?.innerText.includes("Tap me")`, 20, "the page to tap").catch(() => false);
+const pointer = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+await pointer("mousePressed", 200, 400); await pointer("mouseReleased", 200, 400);
+await sleep(200);
+await pointer("mousePressed", 300, 400); await pointer("mouseMoved", 120, 405); await pointer("mouseReleased", 120, 405);
+await sleep(200);
+check("a tap on a page listens, a swipe sideways goes back", await js(`window.__taps === 1 && window.__backs === 1`), await js(`JSON.stringify([window.__taps, window.__backs])`));
+await js(`const v = window.emkayVisage2; v.tap = v.__tap; v.back = v.__back; true`);
+await bus("gui.clear.namespace", { __from: SKILL });
+await sleep(500);
+
 // A screensaver (hygge) fills the screen with no face over it; ⚙ → Screen's switch puts the face back as a badge.
 const HYGGE = "ovos-skill-hygge.emkay-voice";
 const hyggeSend = (type, data) => js(`window.emkayVisage2.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type, data: { __from: HYGGE, ...data }, context: { skill_id: HYGGE } }))} }).then(() => true)`);

@@ -301,7 +301,7 @@ window.emkayVisage2 = {
 function showVisage() {
   // ovos-gui-web instead of the visage frame: an experiment, switched on in Emkay Dev (gui-web.js)
   if (guiWebOn()) {
-    showGuiWeb(window.emkayVisage2)
+    showGuiWeb(window.emkayVisage2, { light: bootInfo?.profile === "light" })
       .then((g) => { guiWeb = g; faceMenu(); })
       .catch((err) => { console.warn("[emkay] ovos-gui-web failed, showing visage", err); setGuiWeb(false); showVisageFrame(); });
     return;

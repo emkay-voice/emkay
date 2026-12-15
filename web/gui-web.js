@@ -75,7 +75,7 @@ export async function bootFace() {
 }
 
 /** `host` is window.emkayVisage2. Resolves to the display (its setFace switches the face). */
-export async function showGuiWeb(host) {
+export async function showGuiWeb(host, { light = false } = {}) {
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = "gui-web/ovos-gui-web.css";
@@ -119,6 +119,10 @@ export async function showGuiWeb(host) {
     },
     speech: guiWebSpeech(),
     onTalk: () => host.tap?.(),
+    // a swipe sideways over a page: back – the page before, or the face (as visage's #8)
+    onBack: () => host.back?.(),
+    // Emkay Light (#210): still frames, as visage's motion=cut
+    motion: light ? "cut" : "full",
     onFault: (m) => console.warn("[gui-web]", m),
   });
   // Emkay's corners and buttons go into ovos-gui-web's shell places (#1): the page then measures the room they
