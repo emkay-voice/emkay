@@ -29,6 +29,8 @@ from ovos_bus_client.apis.gui import GUIInterface
 from ovos_utils.ocp import PlaybackType, PlayerState
 
 #: the GUI namespace and page the classic OCP used, and the screen draws
+#: seconds a paused player's page stays before the face comes back
+PAUSED_HIDE = 20
 NAMESPACE = "ovos.common_play"
 PAGE = "OVOSSyncPlayer"
 
@@ -48,9 +50,12 @@ class NowPlaying:
         self.gui = GUIInterface(NAMESPACE, bus=bus)
         self.entry = None      # what plays now (a dict), when it has a page here
         self.showing = False
+        self._timer = None
         bus.on("ovos.common_play.play", self._on_play)
         bus.on("ovos.common_play.player.state", self._on_state)
         bus.on("ovos.common_play.playback_time", self._on_time)
+        # "stop" (a story stopped with its bookmark too): back to the face at once
+        bus.on("mycroft.stop", lambda message: self._hide())
 
     def _on_play(self, message):
         entry = (message.data or {}).get("media") or {}
@@ -90,15 +95,31 @@ class NowPlaying:
         if self.entry is None:
             return
         if state == PlayerState.PLAYING:
+            self._later(None)
             self.gui["status"] = "Playing"
             if not self.showing:
                 self.gui.show_page(PAGE, override_idle=True)
                 self.showing = True
         elif state == PlayerState.PAUSED:
+            # paused: the page stays a while for its play button, then the
+            # screen goes back to the face; "continue" brings the page back
             self.gui["status"] = "Paused"
+            self._later(PAUSED_HIDE)
         elif state == PlayerState.STOPPED:
             self.entry = None
             self._hide()
+
+    def _later(self, seconds):
+        """Hide the page in `seconds` (None: don't); timers run on the
+        browser's event loop here (browser.py)."""
+        import threading
+        if self._timer:
+            self._timer.cancel()
+            self._timer = None
+        if seconds:
+            self._timer = threading.Timer(seconds, self._hide)
+            self._timer.daemon = True
+            self._timer.start()
 
     def _on_time(self, message):
         if not self.showing:
@@ -116,7 +137,8 @@ class NowPlaying:
         if not self.showing:
             return
         self.showing = False
-        self.gui["status"] = "Stopped"
+        if self.gui.get("status") != "Paused":
+            self.gui["status"] = "Stopped"
         self.gui.release()          # the screen goes back to the face
 
 

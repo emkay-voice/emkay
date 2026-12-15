@@ -524,3 +524,36 @@ body.term-beside { position: fixed; top: 0; bottom: 0; right: 0; left: auto; wid
 
 /* ovos-gui-web shows what is said as a page: Emkay's own caption would say it twice */
 body:has(#gui-web .speaking-page) #caption { display: none; }
+
+/* ⚙ as tiles, and × at the top of every card (the menu redesign) */
+.menu-card { position: relative; }
+.menu-card > .card-x, .card-head .card-x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px;
+  padding: 0; border-radius: 50%; background: #1a2028; color: #cfd8e3; font-size: 24px; line-height: 40px; }
+.card-head { display: flex; align-items: center; justify-content: center; min-height: 40px; margin: -10px 0 2px; }
+.card-head .card-back { position: absolute; top: 12px; left: 12px; width: 40px; height: 40px; padding: 0;
+  border-radius: 50%; background: #1a2028; color: #cfd8e3; font-size: 26px; line-height: 38px; }
+.card-head h2.with-icon { font-size: 20px; }
+/* a card's title keeps clear of its × */
+.menu-card > h2, .menu-card > .card-title { padding: 0 40px; }
+.menu-home { max-width: 380px; }
+.menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.menu-card .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 4px 10px;
+  border-radius: 16px; background: #1a2028; color: #fff; text-decoration: none; font-size: 13px;
+  position: relative; min-width: 0; }
+.menu-card .tile:active, .menu-card .tile:hover { background: #232c38; }
+.menu-card .tile[hidden] { display: none; }
+.menu-card .tile img { width: 48px; height: 48px; border-radius: 11px; }
+.menu-card .tile b { font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.menu-card .tile small { display: none; }
+/* My Emkay and the house say how they are now, in one short line */
+.menu-card .tile.state small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; font-size: 10.5px; color: #8a96a8; line-height: 1.25; text-align: center; }
+.menu-card .tile.nudge::after { content: ""; position: absolute; top: 9px; right: 11px; width: 10px; height: 10px;
+  border-radius: 50%; background: #ffb547; }
+@media (max-width: 340px) { .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.menu-card > .card-back { position: absolute; top: 12px; left: 12px; width: 40px; height: 40px; padding: 0;
+  border-radius: 50%; background: #1a2028; color: #cfd8e3; font-size: 26px; line-height: 38px; }
+/* every tile the same size, whatever its name or state line */
+.menu-grid { grid-auto-rows: 1fr; }
+.menu-card .tile { height: 100%; justify-content: flex-start; }
+.menu-card .tile { box-sizing: border-box; }

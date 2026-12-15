@@ -108,7 +108,7 @@ try {
   await sleep(1500);
   await js(`document.getElementById("menu").hidden = false; true`);
   await sleep(500);
-  log(`menu: ${JSON.stringify(await texts("#menu .menu-item:not([hidden])"))}`);
+  log(`menu: ${JSON.stringify(await texts("#menu .tile:not([hidden])"))}`);
   await shot("5-menu-satellite");
   log("ok");
 } catch (e) {

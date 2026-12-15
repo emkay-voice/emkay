@@ -238,14 +238,15 @@ $("menu-panel").hidden = !brain.can.panel;
 const connections = createConnections({ brain, openPanel: (p) => openFromMenu("panel", () => openPanel(p)),
   say: (text) => caption(text, null, 9000), allow: () => lock.allow(), closeMenu: () => { $("menu").hidden = true; },
   localOnly: () => privacy.isLocalOnly });
-$("connections").hidden = brain.kind !== "local" && brain.kind !== "hivemind";
+// My Emkay and the house: only where there is a house to borrow from (connections.js hides each tile too)
+if (brain.kind !== "local" && brain.kind !== "hivemind") $("menu-my").hidden = $("menu-house").hidden = true;
 connections.render();
 // … and as switches under "on this device" in "Where should Emkay think?"
 if (brain.kind === "local") addLocalRows((box) => connections.switches(box));
 $("menu-store").hidden = !brain.can.store;
 $("menu-network").hidden = !brain.can.netlog;
 $("local-only").hidden = !brain.can.netlog;     // the PHAL plugin of the OVOS in this browser
-$("storage-state").hidden = !brain.can.panel;   // "take a backup (Settings → Backup)" is the panel's
+$("storage-state").hidden = true;   // shown as a dot on Backup now (keepStorage)
 
 let ovosReady;
 const ready = new Promise((r) => (ovosReady = r));
@@ -652,6 +653,9 @@ async function keepStorage() {
   try {
     const kept = (await navigator.storage?.persisted?.()) || (await navigator.storage?.persist?.());
     $("storage-state").dataset.i18n = kept ? "storage.kept" : "storage.loose";
+    // the browser may clear Emkay: a dot on Backup instead of a line under the menu
+    $("menu-backup").classList.toggle("nudge", !kept);
+    $("menu-backup").title = kept ? "" : t("storage.loose");
     apply();
   } catch {
     $("storage-state").textContent = "";
@@ -2211,7 +2215,18 @@ function screenButtons() {
   $("screen-install").hidden = installed() || !installPrompt;
   $("screen-settings").hidden = [...$("screen-settings").querySelectorAll("button")].every((b) => b.hidden)
     && $("screen-face-row").hidden;
+  $("menu-screen").hidden = $("screen-settings").hidden;
 }
+
+// ⚙'s sub-pages: a tile opens one over the menu; ‹ goes back to the menu, × closes it all
+$("menu-sound").onclick = () => openFromMenu("sound-page", () => { $("sound-page").hidden = false; });
+$("menu-screen").onclick = () => openFromMenu("screen-page", () => { screenButtons(); $("screen-page").hidden = false; });
+for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => closeView(b.dataset.back);
+for (const b of document.querySelectorAll("[data-x]")) b.onclick = () => { returnTo.delete(b.dataset.x); $(b.dataset.x).hidden = true; };
+// the Sound tile is there when sound.js finds devices to choose between
+new MutationObserver(() => { $("menu-sound").hidden = $("sound").hidden; })
+  .observe($("sound"), { attributes: true, attributeFilter: ["hidden"] });
+$("menu-sound").hidden = $("sound").hidden;
 // the screen is never locked (lock.js): only how it looks and stays on
 $("screen-full").onclick = async () => {
   if (document.fullscreenElement) { kiosk = false; document.exitFullscreen?.().catch(() => {}); }

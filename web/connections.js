@@ -102,7 +102,12 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
       return b;
     };
     const finish = () => {
-      form.append(note, button(t("close"), close, "secondary"));
+      // ‹ back to where it was opened, × closes it all – as every card in ⚙
+      const back = button("‹", close, "card-back"), x = button("×", () => { box.remove(); render(); }, "card-x");
+      back.setAttribute("aria-label", t("back"));
+      x.setAttribute("aria-label", t("close"));
+      form.prepend(back, x);
+      form.append(note);
       apply(box);
     };
     return { box, form, el, fail, button, close, finish };
