@@ -32,7 +32,9 @@ import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
 import { createFace, PRESETS } from "./face.js";
-import { GUI_WEB_FACES, guiWebFace, guiWebOn, guiWebSaversFull, guiWebSpeech, GUI_WEB_SPEECH, setGuiWeb, showGuiWeb } from "./gui-web.js";
+import { GUI_WEB_FACES, guiWebFace, guiWebOn, guiWebSaversFull, guiWebSpeech, GUI_WEB_SPEECH, setGuiWeb, showGuiWeb, bootFace } from "./gui-web.js";
+// with ovos-gui-web the start screen shows Emkay's own face from the first second
+bootFace();
 
 // a kept build waits for its own service worker, and a device staying on
 // another version is on its way there (kept.js, #216)

@@ -47,6 +47,33 @@ export function guiWebSaversFull() {
   try { return localStorage.getItem(SAVERS_KEY) !== "off"; } catch { return true; }
 }
 
+/**
+ * The start screen's face: with ovos-gui-web, Emkay's own face from the first second, waiting – the highlight
+ * spinning round its eyes, as the two rings did – so the screen after it is the same face, not a new one.
+ * Stops drawing once the start screen has gone.
+ */
+export async function bootFace() {
+  const box = document.querySelector("#boot .boot-face");
+  if (!guiWebOn() || !box) return;
+  try {
+    const lib = await import("./gui-web/ovos-gui-web.js");
+    const canvas = document.createElement("canvas");
+    box.classList.add("gui-web-face");
+    box.replaceChildren(canvas);
+    const face = await lib.faceOnly(canvas, guiWebFace());
+    face.express("waiting");
+    const boot = document.getElementById("boot");
+    const gone = new MutationObserver(() => {
+      if (!boot.hidden && boot.isConnected) return;
+      face.controller.setMode("rest");
+      gone.disconnect();
+    });
+    gone.observe(boot, { attributes: true, attributeFilter: ["hidden"] });
+  } catch (e) {
+    console.warn("[gui-web] start screen face", e);
+  }
+}
+
 /** `host` is window.emkayVisage2. Resolves to the display (its setFace switches the face). */
 export async function showGuiWeb(host) {
   const link = document.createElement("link");
