@@ -24,7 +24,16 @@
 # deploy      GitHub Pages
 #
 # A pull request runs wheelhouse, intents and site (with the browser tests)
-# and stops there. As soon as its site is packed – before the browser tests –
+# and stops there. One that only changes web/, locale/ or what web/ fetches
+# (tools/quick_site.py says which) takes the quick way instead:
+#
+#   scope ── quick   main's newest site with the pull request's web/ on it,
+#                    its test build at /pr/<n>/ in minutes, and the
+#                    ovos-gui-web and face probes against it
+#
+# A newer push to a pull request cancels its running build: only the newest
+# one is tried (main still queues, so every push to main deploys).
+# As soon as its site is packed – before the browser tests –
 # test-builds.yml puts it on app.emkay.ai as a test build, /pr/<n>/ (#290),
 # marked "tests running"; when the tests are done it says how they went.
 #
@@ -60,13 +69,35 @@ permissions:
 # deploy) neither waits for main's deploys nor is dropped by them.
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PYTHON: "3.14"   # the CPython version Pyodide 314 is built from
 
 jobs:
+  # A pull request that only changes web/, locale/ or what web/ fetches takes
+  # the quick way (tools/quick_site.py); everything else builds
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      quick: ${{ steps.paths.outputs.quick }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: paths
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt
+            cat changed.txt
+            echo "quick=$(python3 tools/quick_site.py --check changed.txt)" >> "$GITHUB_OUTPUT"
+          else
+            echo "quick=false" >> "$GITHUB_OUTPUT"
+          fi
+
   wheelhouse:
+    needs: scope
+    if: needs.scope.outputs.quick != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -284,6 +315,64 @@ jobs:
           name: probe-logs
           path: build/probe-logs
           retention-days: 7
+
+  # A pull request that only changes web/: main's newest site with its web/
+  # on it (tools/quick_site.py), packed like site's, so test-builds.yml puts
+  # it at /pr/<n>/; then the probes about the screen, not the whole set
+  quick:
+    needs: scope
+    if: needs.scope.outputs.quick == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: What web/ fetches
+        run: |
+          python tools/fetch_visage2.py
+          python tools/fetch_gui_web.py
+      - name: Main's newest site, with this web/ on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUICK_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python tools/kept_builds.py newest build/site
+          python tools/quick_site.py build/site
+      - name: Pack the site
+        run: |
+          tar -czf build/emkay-site.tar.gz -C build/site .
+          cp build/site/build.json build/emkay-site.json
+          (cd build && sha256sum emkay-site.tar.gz > emkay-site.tar.gz.sha256)
+          ls -l build/emkay-site.*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emkay-site
+          path: |
+            build/emkay-site.tar.gz
+            build/emkay-site.tar.gz.sha256
+            build/emkay-site.json
+          retention-days: 90
+          compression-level: 0
+      - name: Test build now
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run test-builds.yml --ref main -R "$GITHUB_REPOSITORY"
+      - name: Browser tests (the screen)
+        run: |
+          EMKAY_SITE=build/site python tools/serve.py &
+          sleep 1
+          export CHROME="$(command -v google-chrome || command -v chromium)"
+          url="http://127.0.0.1:8080/"
+          node tools/probes/face_browser.mjs "$url"
+          if [ -f tools/probes/guiweb_browser.mjs ]; then node tools/probes/guiweb_browser.mjs "$url"; fi
 
   # The Pages site: the newest build with the latest builds before it and
   # the newest release kept next to it (/b/<n>/, /stable/, chosen at
