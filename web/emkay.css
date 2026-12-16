@@ -559,3 +559,8 @@ body:has(#gui-web .speaking-page) #caption { display: none; }
 .menu-grid { grid-auto-rows: 1fr; }
 .menu-card .tile { height: 100%; justify-content: flex-start; }
 .menu-card .tile { box-sizing: border-box; }
+
+/* the text field (#type) at the bottom: the line under the face (karaoke's words, what was heard) and the
+   screen's own bottom edge (its badge, a speech bubble, a page's last line) stay above it */
+body:has(#type:not([hidden])) .caption { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 58px); }
+body:has(#type:not([hidden])) #gui-web .gui1-display { --gui1-inset-bottom: 72px !important; }
