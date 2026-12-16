@@ -231,7 +231,10 @@ const map = await until(`document.querySelectorAll("#gui-web .map-view .tiles im
 check("a place shows on a real map, with its pin", map, await js(`document.querySelector("#gui-web .page.map h1")?.textContent`));
 await sleep(1500);
 await shot("7-map");
-// two pages in one namespace: the pager, and a tap on its second dot turns to the map
+// two pages in one namespace: the pager, and a tap on its second dot turns to the map (the namespace cleared first:
+// ovos-gui keeps the pages a namespace already has, and adds the new ones after them)
+await bus("gui.clear.namespace", { __from: SKILL });
+await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 10, "the map gone").catch(() => false);
 await bus("gui.page.show", { __from: SKILL, page_names: ["SYSTEM_TextFrame", "SYSTEM_map"], index: 0, __idle: true });
 const pager = await until(`document.querySelectorAll("#gui-web .pager .dot").length === 2`, 10, "the pager").catch(() => false);
 check("a skill's two pages get a pager", pager);
