@@ -457,6 +457,9 @@ def heard(pcm16: bytes, sample_rate: int = 16000):
         # understand", and let the page offer the servers or typing
         _waiting("stt", e)
         return ""
+    if text and _phantom(text, pcm16):
+        print(f"[emkay] stt: {text!r} from a quiet recording – heard as nothing")
+        text = ""
     if not text:
         bus.emit(Message("recognizer_loop:speech.recognition.unknown"))
         return ""
@@ -464,6 +467,33 @@ def heard(pcm16: bytes, sample_rate: int = 16000):
     from .browser import hand_over
     hand_over(lambda: boot.utterance(text, lang=lang, context=context))   # as the listener: on the bus, back to listening
     return text
+
+
+#: what Whisper writes for silence, a room's hum or the tail of Emkay's own
+#: voice – learned from subtitles. Said into a quiet recording they answer a
+#: question nobody answered ("you" became the answer to a knock-knock joke)
+PHANTOMS = {"you", "i", "thank you", "thanks", "thank you for watching", "thanks for watching", "bye",
+            "tak", "tak for at se med", "tak fordi du så med", "undertekster af amara.org-fællesskabet",
+            "danke", "vielen dank", "merci", "gracias", "grazie", "obrigado", "dank je"}
+#: below this (RMS of 16-bit samples) nobody was talking to Emkay
+QUIET_RMS = 700
+
+
+def _phantom(text: str, pcm16: bytes) -> bool:
+    """A phantom phrase from a recording without real speech in it."""
+    words = "".join(c for c in text.lower() if c.isalnum() or c in " .-").strip(" .")
+    if words not in PHANTOMS:
+        return False
+    import array
+    import math
+    samples = array.array("h", pcm16[: len(pcm16) // 2 * 2])
+    if not samples:
+        return True
+    # the loudest half-second decides: one word said is loud there, a hum is not
+    step = 8000
+    loudest = max(math.sqrt(sum(s * s for s in samples[i:i + step]) / len(samples[i:i + step]))
+                  for i in range(0, len(samples), step))
+    return loudest < QUIET_RMS
 
 
 def recorded(pcm16: bytes, sample_rate: int, name: str) -> str:

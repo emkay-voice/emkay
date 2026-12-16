@@ -16,6 +16,8 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 /* with ovos-gui-web: Emkay's own face, waiting (gui-web.js bootFace) */
 .boot-face.gui-web-face { gap: 0; margin-bottom: 6px; }
 .boot-face.gui-web-face canvas { width: 112px; height: 110px; display: block; }
+.boot-face svg { display: block; }
+.boot-face .glint { transform-box: fill-box; transform-origin: center; animation: spin 1.4s linear infinite; }
 .bar { width: 220px; height: 4px; background: #222; border-radius: 2px; overflow: hidden; }
 .bar div { height: 100%; width: 0; background: #22a7f0; transition: width .15s linear; }
 #start, #first-setup { margin-top: 18px; font-size: 18px; padding: 16px 32px; border-radius: 40px; border: 0;

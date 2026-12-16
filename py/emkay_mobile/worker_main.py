@@ -615,6 +615,25 @@ def gui_sync():
     GUIWebsocketHandler.synchronize(gui.client())
 
 
+def web_pages():
+    """The pages skills bring for ovos-gui-web: "<skill_id>/<page>" for each
+    gui/web/<page>.json in ovos-gui's cache. The screen asks a skill for its
+    page only when it is listed here, so a page shows without waiting for
+    the worker, which may be busy with the very intent that shows it."""
+    import json
+    import os
+    from ovos_gui.constants import GUI_CACHE_PATH
+    found = []
+    try:
+        for skill in os.listdir(GUI_CACHE_PATH):
+            folder = os.path.join(GUI_CACHE_PATH, skill, "web")
+            if os.path.isdir(folder):
+                found += [f"{skill}/{f[:-5]}" for f in os.listdir(folder) if f.endswith(".json")]
+    except OSError:
+        pass
+    return json.dumps(sorted(found))
+
+
 def res_file(path: str):
     """A file for the screen's res/ (ovos-gui's cache, `cache=True`) or
     res-abs/ (an absolute path) route; None if there is no such file."""

@@ -464,6 +464,7 @@ const commands = {
   core_send: whenUp(({ raw }) => promising(main.core_send, raw)),
   gui_sync: whenUp(() => promising(main.gui_sync)),
   res_file: ({ path }) => main.res_file(path) ?? null,   // a Uint8Array or null
+  web_pages: () => JSON.parse(main.web_pages()),         // ["<skill>/<page>", …]: skills' own ovos-gui-web pages
   say: ({ text }) => promising(main.say, text),
   record_begin: () => promising(main.record_begin),
   wakeword: ({ name }) => promising(main.wakeword, name),

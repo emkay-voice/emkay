@@ -45,9 +45,15 @@ export async function bootFace() {
     const lib = await import("./gui-web/ovos-gui-web.js");
     const canvas = document.createElement("canvas");
     box.classList.add("gui-web-face");
-    box.replaceChildren(canvas);
+    // drawn beside the face in the page (index.html) first, then swapped in, so nothing blinks
+    canvas.style.position = "absolute";
+    canvas.style.visibility = "hidden";
+    box.append(canvas);
     const face = await lib.faceOnly(canvas, guiWebFace());
     face.express("waiting");
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    canvas.style.position = canvas.style.visibility = "";
+    box.replaceChildren(canvas);
     const boot = document.getElementById("boot");
     const gone = new MutationObserver(() => {
       if (!boot.hidden && boot.isConnected) return;
@@ -60,6 +66,17 @@ export async function bootFace() {
   }
 }
 
+/** The pages skills bring (worker_main.web_pages): asked once at the start, then again every two minutes for
+ * skills installed meanwhile. Null until known, and the page is then fetched to be sure. */
+let pagesKnown = null, pagesAsked = 0;
+function webPages(host) {
+  if (Date.now() - pagesAsked > 120000) {
+    pagesAsked = Date.now();
+    host.call("web_pages", {}).then((l) => { pagesKnown = new Set(l || []); }).catch(() => {});
+  }
+  return pagesKnown;
+}
+
 /** `host` is window.emkayScreen. Resolves to the display (its setFace switches the face). */
 export async function showGuiWeb(host, { light = false } = {}) {
   const link = document.createElement("link");
@@ -67,6 +84,14 @@ export async function showGuiWeb(host, { light = false } = {}) {
   link.href = "gui-web/ovos-gui-web.css";
   document.head.append(link);
   const lib = await import("./gui-web/ovos-gui-web.js");
+  // which skills bring pages: asked now, and again once the skills are loaded
+  webPages(host);
+  host.subscribe("core", (raw) => {
+    if (typeof raw === "string" && /"type": ?"(mycroft\.ready|mycroft\.skills\.initialized)"/.test(raw)) {
+      pagesAsked = 0;
+      webPages(host);
+    }
+  });
 
   const root = document.createElement("div");
   root.id = "gui-web";
@@ -100,6 +125,9 @@ export async function showGuiWeb(host, { light = false } = {}) {
     // a skill's own web page (ovos-gui-web docs/PAGES.md): gui/web/<Page>.json in the skill, which ovos-gui
     // copies to its cache with the skill's other GUI folders; read from the worker (worker_main.res_file)
     pageSource: async (skill, page) => {
+      // only a page a skill brings is fetched (the worker may be busy right then); the rest show at once
+      const listed = await webPages(host);
+      if (listed && !listed.has(`${skill}/${page}`)) return null;
       const bytes = await host.call("res_file", { path: `res/${skill}/web/${page}.json` }).catch(() => null);
       return bytes ? JSON.parse(new TextDecoder().decode(bytes)) : null;
     },
