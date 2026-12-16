@@ -148,8 +148,8 @@ ovos-skill-molbo
 
 # music made on the device: sing along or let Emkay sing (karaoke), a band
 # led by voice (jamband), and the MIDI instrument both play on
-ovos-phal-plugin-midi
-ovos-skill-karaoke
+ovos-phal-plugin-midi>=0.3.3
+ovos-skill-karaoke>=0.2.9
 ovos-skill-jamband>=0.3.6
 
 # the teachers' shared library, and with it the teacher pipeline (boot.py,
