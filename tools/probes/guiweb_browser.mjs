@@ -235,6 +235,8 @@ await shot("7-map");
 // ovos-gui keeps the pages a namespace already has, and adds the new ones after them)
 await bus("gui.clear.namespace", { __from: SKILL });
 await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 10, "the map gone").catch(() => false);
+// (clearing the namespace cleared its data too)
+await bus("gui.value.set", { __from: SKILL, latitude: 55.9887, longitude: 12.5137, label: "Kvistgård", zoom: 14, title: "Side 1", text: "Two pages" });
 await bus("gui.page.show", { __from: SKILL, page_names: ["SYSTEM_TextFrame", "SYSTEM_map"], index: 0, __idle: true });
 const pager = await until(`document.querySelectorAll("#gui-web .pager .dot").length === 2`, 10, "the pager").catch(() => false);
 check("a skill's two pages get a pager", pager);
