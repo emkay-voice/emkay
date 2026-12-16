@@ -76,7 +76,7 @@ class NowPlaying:
     def _on_play(self, message):
         entry = (message.data or {}).get("media") or {}
         # a video shows itself: ovos-media's video player is the screen
-        # (ovos-media-plugin-qt5), which puts up OCP's video page
+        # (ovos-audio-plugin-browser's), which puts up OCP's video page
         if int(entry.get("playback", -1)) == int(PlaybackType.VIDEO):
             self.entry = None
             self._later(None)
@@ -239,17 +239,5 @@ def start(bus):
     except ImportError:
         pass
     _now_playing = NowPlaying(bus)
-    _video_meta_without_waiting()
     return _now_playing
 
-
-def _video_meta_without_waiting():
-    """ovos-media-plugin-qt5 (the screen as the video player) answers the
-    screen's "what is playing" by waiting on the bus for OCP's status; in
-    the page that would hold up every bus handler. It already keeps the
-    title from OCP's status answers, so it answers with those at once."""
-    try:
-        from ovos_plugin_qt5 import QT5BaseService
-    except ImportError:
-        return
-    QT5BaseService.track_info = lambda self: {"title": self.title, "artist": self.artist}

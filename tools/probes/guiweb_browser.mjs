@@ -216,6 +216,32 @@ const said = await py(`from emkay_mobile import asking
 ",".join(asking._heard) + "|" + str(asking._shown)`);
 check("tapping Yes answers as if it was said, and the buttons go", said === "Yes|False", said);
 
+// a real map (SYSTEM_map): OpenStreetMap tiles around the place, its pin
+await bus("gui.value.set", { __from: SKILL, latitude: 55.9887, longitude: 12.5137, label: "Kvistgård", zoom: 14, title: "Side 1", text: "Two pages" });
+await bus("gui.page.show", { __from: SKILL, page_names: ["SYSTEM_map"], index: 0, __idle: true });
+const map = await until(`document.querySelectorAll("#gui-web .map-view .tiles img").length > 10 && !!document.querySelector("#gui-web .map-view .pin")`, 15, "the map").catch(() => false);
+check("a place shows on a real map, with its pin", map, await js(`document.querySelector("#gui-web .page.map h1")?.textContent`));
+await sleep(1500);
+await shot("7-map");
+// two pages in one namespace: the pager, and a tap on its second dot turns to the map
+await bus("gui.page.show", { __from: SKILL, page_names: ["SYSTEM_TextFrame", "SYSTEM_map"], index: 0, __idle: true });
+const pager = await until(`document.querySelectorAll("#gui-web .pager .dot").length === 2`, 10, "the pager").catch(() => false);
+check("a skill's two pages get a pager", pager);
+await js(`document.querySelectorAll("#gui-web .pager .dot")[1].click(); true`);
+const turned = await until(`!!document.querySelector("#gui-web .page.map") && document.querySelectorAll("#gui-web .pager .dot")[1]?.classList.contains("on")`, 10, "page 2").catch(() => false);
+check("tapping the second dot shows the second page", turned);
+await shot("8-pager");
+await bus("gui.clear.namespace", { __from: SKILL });
+await until(`!document.querySelector("#gui-web .gui1-display").classList.contains("content")`, 10, "the face back").catch(() => false);
+
+// video: OCP hands a video to ovos-media, whose video player is the screen (ovos-media-plugin-qt5, defaults v22)
+await bus("ovos.common_play.play", { media: { uri: "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4", title: "Big Buck Bunny", artist: "Blender Foundation", playback: 1, media_type: 1, skill_id: SKILL }, playlist: [], skill_id: SKILL });
+const video = await until(`(() => { const v = document.querySelector("#gui-web video.media"); return !!v && v.currentTime > 0.5; })()`, 30, "the video playing").catch(() => false);
+check("a video from ovos-media plays on the screen", video, await js(`(() => { const v = document.querySelector("#gui-web video.media"); return v ? v.currentSrc.split("/").pop() + " @" + v.currentTime.toFixed(1) : "no video page: " + (document.querySelector("#gui-web .page")?.className ?? "none"); })()`));
+await shot("9-video");
+await bus("mycroft.stop", {});
+await sleep(2000);
+
 check("no ovos-gui-web faults or exceptions in the console", warnings.length === 0, warnings.slice(0, 3).join(" | "));
 log(failed ? `${failed} failed` : "all passed");
 chrome.kill();
