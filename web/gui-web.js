@@ -39,8 +39,9 @@ const AWAKE = /"type": ?"(recognizer_loop:|speak"|mycroft\.skill\.handler|ovos\.
 /** Show what is said (ovos-gui-web #5): off, long answers or always (default: in a speech bubble from the face). */
 export const GUI_WEB_SPEECH = ["off", "long", "always"];
 export function guiWebSpeech() {
-  // always, unless changed: what Emkay says comes in a bubble from the face, a short answer written big
-  try { const v = localStorage.getItem(SPEECH_KEY); return GUI_WEB_SPEECH.includes(v) ? v : "always"; } catch { return "always"; }
+  // speech bubbles on or off (⚙ → Screen): on, everything Emkay says comes in a bubble from the face, a short
+  // answer written big. "long" (long answers only), from before, is on now too
+  try { return localStorage.getItem(SPEECH_KEY) === "off" ? "off" : "always"; } catch { return "always"; }
 }
 
 /** Where Emkay's own buttons go in ovos-gui-web's shell, in order. */

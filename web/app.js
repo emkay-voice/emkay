@@ -31,7 +31,7 @@ import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
-import { GUI_WEB_FACES, guiWebFace, guiWebSaversFull, guiWebSleep, guiWebSpeech, GUI_WEB_SPEECH, showGuiWeb, bootFace } from "./gui-web.js";
+import { GUI_WEB_FACES, guiWebFace, guiWebSaversFull, guiWebSleep, guiWebSpeech, showGuiWeb, bootFace } from "./gui-web.js";
 // the start screen shows Emkay's own face from the first second
 bootFace();
 
@@ -2198,13 +2198,13 @@ function faceMenu() {
   $("screen-sleep-to").value = bed.to;
   $("screen-sleep-from").disabled = $("screen-sleep-to").disabled = !bed.on;
   $("screen-sleep-row").hidden = false;
-  const speech = guiWebSpeech();
-  $("screen-speech").replaceChildren(...GUI_WEB_SPEECH.map((v) => new Option(t(`screen.speech.${v}`), v, false, v === speech)));
+  $("screen-speech").checked = guiWebSpeech() !== "off";
   $("screen-speech-row").hidden = false;
   screenButtons();
 }
 // screensavers in full screen, or with the face as a badge over them; what is said as a page
-$("screen-speech").onchange = (e) => screenView?.setSpeech(e.target.value);
+// speech bubbles: on (everything Emkay says, from the face) or off
+$("screen-speech").onchange = (e) => screenView?.setSpeech(e.target.checked ? "always" : "off");
 $("screen-savers").onchange = (e) => screenView?.setSaversFull(e.target.checked);
 // bedtime: the face sleeps between the two times once nothing has happened for ten minutes
 const sleepChanged = () => {
