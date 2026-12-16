@@ -107,7 +107,7 @@ ovos-skill-wiki-offline>=0.2.2   # its summaries load one language at a time, no
 # every Emkay language and offline (no joke site to ask) - and the family can
 # teach it their own, shared with My Emkay. In place of ovos-skill-icanhazdadjokes,
 # which asks icanhazdadjoke.com and has English jokes only
-ovos-skill-knockknock
+ovos-skill-knockknock>=0.1.1a1
 # reading aloud (ovos-common-reading-pipeline-plugin); the providers are the
 # stories and your own documents below (ovos-skill-ovosblog is in the store)
 ovos-common-reading-pipeline-plugin
@@ -144,12 +144,12 @@ ovos-skill-1001-nights
 ovos-skill-documents
 # the Danish Molbo stories, retold from 1862 and in every Emkay language - a
 # reading provider too, and small: ten stories, bundled, nothing fetched
-ovos-skill-molbo
+ovos-skill-molbo>=0.1.1a1
 
 # music made on the device: sing along or let Emkay sing (karaoke), a band
 # led by voice (jamband), and the MIDI instrument both play on
 ovos-phal-plugin-midi
-ovos-skill-karaoke
+ovos-skill-karaoke>=0.2.10a1
 ovos-skill-jamband
 
 # the teachers' shared library, and with it the teacher pipeline (boot.py,
@@ -158,12 +158,12 @@ ovos-skill-jamband
 # fetch it, also after Wikipedia answered a question a teacher can go deeper
 # on. Pure Python and light; the teachers themselves are in the store, and
 # load when first needed (lazy_teachers.py, #275)
-ovos-teacher-core>=0.1.0a45
+ovos-teacher-core>=0.1.0a52
 
 # exercises at home, with moving pictures, counted in time with the jam band
 # playing along (chair, standing, band, light weights, balance, stretching,
 # breathing)
-ovos-skill-exercise-coach
+ovos-skill-exercise-coach>=0.1.5a1
 
 # listening to the room, on the device, nothing kept or sent (boot.py,
 # AUDIO_TRANSFORMERS, on by default): good manners about swearing overheard
