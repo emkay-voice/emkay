@@ -201,6 +201,11 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .menu-section-title img { width: 22px; height: 22px; border-radius: 5px; }
 .sound-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #9ab; }
 .sound-row[hidden] { display: none; }
+.sleep-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.sleep-row[hidden] { display: none; }
+.sleep-times { display: inline-flex; align-items: center; gap: 6px; color: #9ab; }
+.sleep-times input { font: inherit; background: #10171f; color: inherit; border: 1px solid #2a3542; border-radius: 8px; padding: 4px 6px; }
+.sleep-times input:disabled { opacity: .4; }
 .sound-row select { font-size: 15px; padding: 10px; border-radius: 10px; border: 1px solid #2d3a48;
   background: #111; color: #eee; max-width: 100%; }
 #sound-note { text-align: left; color: #f0b429; }

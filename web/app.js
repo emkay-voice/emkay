@@ -31,7 +31,7 @@ import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
-import { GUI_WEB_FACES, guiWebFace, guiWebSaversFull, guiWebSpeech, GUI_WEB_SPEECH, showGuiWeb, bootFace } from "./gui-web.js";
+import { GUI_WEB_FACES, guiWebFace, guiWebSaversFull, guiWebSleep, guiWebSpeech, GUI_WEB_SPEECH, showGuiWeb, bootFace } from "./gui-web.js";
 // the start screen shows Emkay's own face from the first second
 bootFace();
 
@@ -2191,6 +2191,12 @@ function faceMenu() {
   $("screen-face-row").hidden = false;
   $("screen-savers").checked = guiWebSaversFull();
   $("screen-savers-row").hidden = false;
+  const bed = guiWebSleep();
+  $("screen-sleep").checked = bed.on;
+  $("screen-sleep-from").value = bed.from;
+  $("screen-sleep-to").value = bed.to;
+  $("screen-sleep-from").disabled = $("screen-sleep-to").disabled = !bed.on;
+  $("screen-sleep-row").hidden = false;
   const speech = guiWebSpeech();
   $("screen-speech").replaceChildren(...GUI_WEB_SPEECH.map((v) => new Option(t(`screen.speech.${v}`), v, false, v === speech)));
   $("screen-speech-row").hidden = false;
@@ -2199,6 +2205,12 @@ function faceMenu() {
 // screensavers in full screen, or with the face as a badge over them; what is said as a page
 $("screen-speech").onchange = (e) => screenView?.setSpeech(e.target.value);
 $("screen-savers").onchange = (e) => screenView?.setSaversFull(e.target.checked);
+// bedtime: the face sleeps between the two times once nothing has happened for ten minutes
+const sleepChanged = () => {
+  screenView?.setSleep({ on: $("screen-sleep").checked, from: $("screen-sleep-from").value || "22:00", to: $("screen-sleep-to").value || "06:00" });
+  $("screen-sleep-from").disabled = $("screen-sleep-to").disabled = !$("screen-sleep").checked;
+};
+for (const id of ["screen-sleep", "screen-sleep-from", "screen-sleep-to"]) $(id).onchange = sleepChanged;
 $("screen-face").onchange = async (e) => {
   const value = e.target.value;
   if (value && screenView) await screenView.setFace(value).catch((err) => console.warn("[emkay] face", err));

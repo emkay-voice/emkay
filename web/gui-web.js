@@ -10,6 +10,26 @@
 const FACE_KEY = "emkay.gui.face";
 const SAVERS_KEY = "emkay.gui.savers";
 const SPEECH_KEY = "emkay.gui.speech";
+const SLEEP_KEY = "emkay.gui.sleep";
+
+/**
+ * Emkay's bedtime (⚙ → Screen): between `from` and `to` the face falls asleep (eyes shut, Zzz) once nothing has
+ * happened for SLEEP_AFTER and nothing is on the screen – a screensaver such as hygge comes first. Anything heard,
+ * said, played or touched wakes it. On, 22:00 to 06:00, unless changed.
+ */
+const SLEEP_AFTER = 10 * 60e3;
+export function guiWebSleep() {
+  const plain = { on: true, from: "22:00", to: "06:00" };
+  try { return { ...plain, ...JSON.parse(localStorage.getItem(SLEEP_KEY) || "{}") }; } catch { return plain; }
+}
+/** "22:00" to "06:00" holds 23:30 and 05:00; "13:00" to "15:00" holds 14:00. */
+export function inBedtime(now, from, to) {
+  const m = (s) => { const [h, mm] = String(s).split(":").map(Number); return (h || 0) * 60 + (mm || 0); };
+  const t = now.getHours() * 60 + now.getMinutes(), a = m(from), b = m(to);
+  return a <= b ? t >= a && t < b : t >= a || t < b;
+}
+/** What counts as something happening on the bus: listening, speaking, an answer, music playing, a page. */
+const AWAKE = /"type": ?"(recognizer_loop:|speak"|mycroft\.skill\.handler|ovos\.common_play\.playback_time|mycroft\.audio\.|gui\.page\.show|ovos\.utterance)/;
 
 /** Show what is said (ovos-gui-web #5): off, long answers (default) or always. */
 export const GUI_WEB_SPEECH = ["off", "long", "always"];
@@ -116,10 +136,23 @@ export async function showGuiWeb(host, { light = false } = {}) {
     send(raw) { host.call("core_send", { raw }); },
     close() { host.unsubscribe("core", core.deliver); host.call("core_open", { open: false }); },
   };
-  // the room's light (device.js): dark puts the resting face to sleep, light wakes it
-  const dark = (on) => host.call("core_send", { raw: JSON.stringify({ type: "ovos.face.dark", data: { dark: on }, context: { source: "emkay.light" } }) });
-  self.addEventListener("emkay-dark", (e) => dark(e.detail));
-  if (self.emkayDark) host.ready.then(() => dark(true));
+  // the face sleeps when the room is dark (the light sensor, device.js) or it is bedtime and nothing happens
+  let roomDark = self.emkayDark === true, sleptSent = false, lastAwake = Date.now();
+  const sleepNow = () => {
+    const bed = guiWebSleep();
+    const shown = root.querySelector(".gui1-display.content");
+    const bedtime = bed.on && inBedtime(new Date(), bed.from, bed.to) && Date.now() - lastAwake >= SLEEP_AFTER && !shown;
+    const asleep = roomDark || bedtime;
+    if (asleep === sleptSent) return;
+    sleptSent = asleep;
+    host.call("core_send", { raw: JSON.stringify({ type: "ovos.face.dark", data: { dark: asleep }, context: { source: "emkay.sleep" } }) });
+  };
+  const awake = () => { lastAwake = Date.now(); if (sleptSent && !roomDark) sleepNow(); };
+  self.addEventListener("emkay-dark", (e) => { roomDark = e.detail; sleepNow(); });
+  host.subscribe("core", (raw) => { if (typeof raw === "string" && AWAKE.test(raw)) awake(); });
+  for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, awake, { passive: true });
+  setInterval(sleepNow, 30e3);
+  host.ready.then(sleepNow);
   const bridge = new lib.LegacyBridge(gui, core, { hello: { type: "mycroft.gui.connected", gui_id: "ovos-gui-web", framework: "qt5" } });
   const display = lib.mount(root, {
     transport: () => bridge,
@@ -160,6 +193,10 @@ export async function showGuiWeb(host, { light = false } = {}) {
     setSpeech(mode) {
       try { localStorage.setItem(SPEECH_KEY, mode); } catch {}
       display.setSpeech(mode);
+    },
+    setSleep(bed) {
+      try { localStorage.setItem(SLEEP_KEY, JSON.stringify({ ...guiWebSleep(), ...bed })); } catch {}
+      sleepNow();
     },
     setSaversFull(on) {
       try { on ? localStorage.removeItem(SAVERS_KEY) : localStorage.setItem(SAVERS_KEY, "off"); } catch {}
