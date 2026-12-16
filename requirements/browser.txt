@@ -258,6 +258,7 @@ ovos-tts-plugin-piper-browser>=0.1.0
 ovos-tts-plugin-browser>=0.1.0   # the browser's own voices (#152)
 ovos-phal-plugin-browser>=0.1.0   # the sensors that ask (off until turned on), attention (#173), camera presence, MIDI keyboards
 ovos-audio-plugin-browser>=0.2.1   # its ovos-media player, file:// tracks too (your own music, #108)
+ovos-media-plugin-qt5   # ovos-media's video player is the screen (ovos-gui-web plays it, boot.py v22)
 ovos-stt-plugin-whisper-browser>=0.1.0   # "light" (boot.py v17)
 
 # browser glue

@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 21
+DEFAULTS_VERSION = 22
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -507,6 +507,9 @@ def _browser_defaults(done: int) -> dict:
          Padatious and Adapt, -low before common query. With its catalogue
          Emkay knows which teacher knows something even when none is
          installed, and offers to fetch it (emkay#275)
+     22. video plays on the screen: ovos-media's video player is the
+         screen itself (ovos-media-plugin-qt5's, which ovos-gui-web
+         answers with a <video> on OCP's player page, as mycroft-gui does)
     The m2v model folders and the unused pipeline plugins are written on
     every boot, since they follow whatever the site shipped and the
     pipeline the user chose.
@@ -624,6 +627,11 @@ def _browser_defaults(done: int) -> dict:
                               "house-room": {"module": "ovos-media-audio-plugin-house-room"}},
             "preferred_audio_services": ["browser"],
             "enable_mpris": False}
+    if done < 22:
+        media = dict(out.get("media") or read_user_config().get("media") or {})
+        media["video_players"] = {"screen": {"module": "ovos-media-video-plugin-qt5", "active": True}}
+        media["preferred_video_services"] = ["screen"]
+        out["media"] = media
     if done < 21:
         # the teacher pipeline, shipped from now on: a plugin Emkay ships is
         # not placed by the rule on a new device (pipelines_seen starts with
