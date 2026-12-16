@@ -179,7 +179,20 @@ const mark1 = await until(`document.querySelector("#gui-web .gui1-display").data
 check("⚙ → Screen switches the face (Mark 1)", mark1, await js(`[...document.getElementById("screen-face").options].map((o) => o.value).join(",")`));
 await sleep(800);
 await shot("5-mark1");
+// one of visage's other faces (ovos-gui-web's visage-styles pack, loaded when chosen)
+await js(`(() => { const s = document.getElementById("screen-face"); s.value = "robot"; s.dispatchEvent(new Event("change")); return true; })()`);
+const robot = await until(`document.querySelector("#gui-web .gui1-display").dataset.face === "robot"`, 10, "the Robot face").catch(() => false);
+check("⚙ → Screen has visage's other faces (Robot)", robot);
+await sleep(800);
+await shot("5-robot");
 await js(`(() => { const s = document.getElementById("screen-face"); s.value = "emkay"; s.dispatchEvent(new Event("change")); return true; })()`);
+// bedtime (⚙ → Screen): the row is there, 22:00–06:00 from the start
+check("⚙ → Screen has the bedtime row", await js(`!document.getElementById("screen-sleep-row").hidden && document.getElementById("screen-sleep-from").value + "-" + document.getElementById("screen-sleep-to").value`) === "22:00-06:00");
+// the face sleeps when told it is dark (ovos.face.dark), and wakes again
+await js(`window.emkayScreen.call("core_send", { raw: JSON.stringify({ type: "ovos.face.dark", data: { dark: true }, context: {} }) })`);
+await sleep(1500);
+await shot("6-asleep");
+await js(`window.emkayScreen.call("core_send", { raw: JSON.stringify({ type: "ovos.face.dark", data: { dark: false }, context: {} }) })`);
 
 // a question asked out loud gets buttons when nothing else shows (asking.py): Yes is tapped,
 // and it goes to ovos-core as if it was said

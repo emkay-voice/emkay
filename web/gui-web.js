@@ -42,7 +42,10 @@ const SHELL_PLACES = [["happened", "top-left"], ["privacy-chip", "top-right"], [
   ["mic", "bottom"], ["keyboard", "bottom-right"]];
 
 /** The faces ovos-gui-web brings, for ⚙ → Screen. */
-export const GUI_WEB_FACES = [["emkay", "Emkay"], ["visage", "Visage"], ["mark1", "Mark 1"]];
+export const GUI_WEB_FACES = [["emkay", "Emkay"], ["visage", "Visage"], ["mark1", "Mark 1"],
+  // visage's other faces (ovos-gui-web's visage-styles pack)
+  ["robot", "Robot"], ["buddy", "Buddy"], ["pod", "Pod"], ["camera", "Camera"], ["orbit", "Orbit"],
+  ["led", "LED"], ["scanner", "Scanner"], ["retro", "Retro"], ["hybrid", "Hybrid"]];
 
 export function guiWebFace() {
   try { return localStorage.getItem(FACE_KEY) || "emkay"; } catch { return "emkay"; }
