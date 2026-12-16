@@ -186,6 +186,14 @@ check("⚙ → Screen has visage's other faces (Robot)", robot);
 await sleep(800);
 await shot("5-robot");
 await js(`(() => { const s = document.getElementById("screen-face"); s.value = "emkay"; s.dispatchEvent(new Event("change")); return true; })()`);
+// the face over the bus, as visage's (Emkay Blocks' face blocks): other eyes and colours, and the state back
+await js(`window.__faceState = null; window.emkayScreen.subscribe("core", (raw) => { try { const m = JSON.parse(raw); if (m.type === "visage.face.state") window.__faceState = m.data; } catch {} }); true`);
+await bus("visage.face.set", { eyes: "dot", mouth: "bars", colours: "ember" });
+const custom = await until(`document.querySelector("#gui-web .gui1-display").dataset.custom === "true" && window.__faceState?.eyes === "dot"`, 15, "the face from the bus").catch(() => false);
+check("a skill changes the face over the bus (visage.face.set), and hears its state", custom, await js(`JSON.stringify(window.__faceState && { eyes: window.__faceState.eyes, colours: window.__faceState.colours })`));
+await shot("5-bus-face");
+await bus("visage.face.set", { preset: "emkay" });
+await sleep(1000);
 // bedtime (⚙ → Screen): the row is there, 22:00–06:00 from the start
 check("⚙ → Screen has the bedtime row", await js(`!document.getElementById("screen-sleep-row").hidden && document.getElementById("screen-sleep-from").value + "-" + document.getElementById("screen-sleep-to").value`) === "22:00-06:00");
 // the face sleeps when told it is dark (ovos.face.dark), and wakes again

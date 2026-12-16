@@ -11,6 +11,11 @@ const FACE_KEY = "emkay.gui.face";
 const SAVERS_KEY = "emkay.gui.savers";
 const SPEECH_KEY = "emkay.gui.speech";
 const SLEEP_KEY = "emkay.gui.sleep";
+/** A face changed over the bus (ovos.face.set: a skill, Emkay Blocks' face blocks): kept for the next start. */
+const FACE_SPEC_KEY = "emkay.gui.facespec";
+function guiWebFaceSpec() {
+  try { const s = JSON.parse(localStorage.getItem(FACE_SPEC_KEY) || "null"); return s && typeof s.preset === "string" ? s : undefined; } catch { return undefined; }
+}
 
 /**
  * Emkay's bedtime (⚙ → Screen): between `from` and `to` the face falls asleep (eyes shut, Zzz) once nothing has
@@ -101,7 +106,7 @@ function webPages(host) {
 }
 
 /** `host` is window.emkayScreen. Resolves to the display (its setFace switches the face). */
-export async function showGuiWeb(host, { light = false } = {}) {
+export async function showGuiWeb(host, { light = false, onFacePicker } = {}) {
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = "gui-web/ovos-gui-web.css";
@@ -162,6 +167,14 @@ export async function showGuiWeb(host, { light = false } = {}) {
     face: guiWebFace(),
     captions: false,   // Emkay shows its own captions
     fullscreen: guiWebSaversFull(),
+    faceSpec: guiWebFaceSpec(),
+    onFaceChange: (spec) => {
+      try {
+        localStorage.setItem(FACE_SPEC_KEY, JSON.stringify(spec));
+        localStorage.setItem(FACE_KEY, spec.preset);
+      } catch {}
+    },
+    onFacePicker,
     // a skill's own web page (ovos-gui-web docs/PAGES.md): gui/web/<Page>.json in the skill, which ovos-gui
     // copies to its cache with the skill's other GUI folders; read from the worker (worker_main.res_file)
     pageSource: async (skill, page) => {
@@ -190,7 +203,8 @@ export async function showGuiWeb(host, { light = false } = {}) {
   return {
     display,
     setFace(name) {
-      try { localStorage.setItem(FACE_KEY, name); } catch {}
+      // a face chosen in ⚙ → Screen is the whole face: any parts a skill changed go
+      try { localStorage.setItem(FACE_KEY, name); localStorage.removeItem(FACE_SPEC_KEY); } catch {}
       return display.setFace(name);
     },
     setSpeech(mode) {

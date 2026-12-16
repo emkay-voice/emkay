@@ -292,7 +292,7 @@ window.emkayScreen = {
  * Emkay Light (#210) draws the face in still frames, for a slow device.
  */
 function showScreen() {
-  showGuiWeb(window.emkayScreen, { light: bootInfo?.profile === "light" })
+  showGuiWeb(window.emkayScreen, { light: bootInfo?.profile === "light", onFacePicker: () => $("menu-screen").click() })
     .then((g) => { screenView = g; g.mapOnline(!privacy.isLocalOnly); faceMenu(); })
     .catch((err) => console.error("[emkay] the screen (ovos-gui-web) could not start", err));
 }
