@@ -507,8 +507,8 @@ def _browser_defaults(done: int) -> dict:
          Padatious and Adapt, -low before common query. With its catalogue
          Emkay knows which teacher knows something even when none is
          installed, and offers to fetch it (emkay#275)
-     22. (video through ovos-media-plugin-qt5, which ovos-media 4 does not
-         load: a MediaBackend v1 plugin; 23 replaced it)
+     22. hygge on Emkay Light too: it shows only Emkay's clock there,
+         drawn once a second (#371; below, with the user config)
      23. video plays on the screen: ovos-media's video player is the
          screen itself (ovos-audio-plugin-browser's
          ovos-media-video-plugin-screen, which ovos-gui-web answers with a
@@ -674,6 +674,15 @@ def _browser_defaults(done: int) -> dict:
             user["Audio"].get("default-backend") == "browser":
         del user["Audio"]
         _write_whole_user_config(user)
+    # defaults v22: hygge on Emkay Light too (profile.py): it shows only
+    # Emkay's clock there, drawn once a second. Emkay Light put it on the
+    # blacklist; this takes it off again
+    if done < 22 and (user.get("emkay") or {}).get("profile") == "light":
+        from .profile import HYGGE
+        bl = (user.get("skills") or {}).get("blacklisted_skills")
+        if isinstance(bl, list) and HYGGE in bl:
+            bl.remove(HYGGE)
+            _write_whole_user_config(user)
     loc = user.get("location")
     if isinstance(loc, dict) and list(loc) == ["timezone"] and \
             loc["timezone"].get("code") == loc["timezone"].get("name"):
