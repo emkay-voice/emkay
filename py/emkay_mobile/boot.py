@@ -752,12 +752,38 @@ def _phone_language():
             pick = (exact or base or near)[0]
             break
     layer = AssistantConfig()
+    changed = False
     if pick and layer.get("lang") != pick:
         layer["lang"] = pick
-        layer.store()
+        changed = True
     elif not pick and "lang" in layer:
         del layer["lang"]
+        changed = True
+    # the clock and the date as the language writes them (14:29 in Danish, not
+    # 2:29 PM): in the same layer, so time_format/date_format set in the control
+    # panel still win. OVOS' own default is 12-hour, month first.
+    try:
+        from ovos_config.models import MycroftUserConfig
+        lang = MycroftUserConfig().get("lang") or pick or "en-US"
+    except Exception:   # noqa: BLE001
+        lang = pick or "en-US"
+    time_format, date_format = clock_of(lang)
+    for key, value in (("time_format", time_format), ("date_format", date_format)):
+        if layer.get(key) != value:
+            layer[key] = value
+            changed = True
+    if changed:
         layer.store()
+
+
+def clock_of(lang: str):
+    """("half" | "full", "MDY" | "DMY" | "YMD") as `lang` writes time and date."""
+    lang = (lang or "en-US").lower()
+    if lang in ("en-us", "en"):
+        return "half", "MDY"
+    if lang.split("-")[0] in ("zh", "ja", "ko", "hu", "lt"):
+        return "full", "YMD"
+    return "full", "DMY"
 
 
 def _small_device() -> bool:
