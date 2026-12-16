@@ -293,7 +293,7 @@ window.emkayScreen = {
  */
 function showScreen() {
   showGuiWeb(window.emkayScreen, { light: bootInfo?.profile === "light" })
-    .then((g) => { screenView = g; faceMenu(); })
+    .then((g) => { screenView = g; g.mapOnline(!privacy.isLocalOnly); faceMenu(); })
     .catch((err) => console.error("[emkay] the screen (ovos-gui-web) could not start", err));
 }
 
@@ -2138,6 +2138,7 @@ function localOnlySwitch() {
   $("local-only").setAttribute("aria-checked", String(on));
   $("local-only").classList.toggle("on", on);
   $("local-only-hint").textContent = t(on ? "local.hint.on" : "local.hint.off");
+  screenView?.mapOnline(!on);
 }
 $("local-only").onclick = () => busSend("ovos.local_only", { enabled: !privacy.isLocalOnly });
 onLangChange(localOnlySwitch);

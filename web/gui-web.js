@@ -197,6 +197,10 @@ export async function showGuiWeb(host, { light = false } = {}) {
       try { localStorage.setItem(SPEECH_KEY, mode); } catch {}
       display.setSpeech(mode);
     },
+    /** The map's tiles come from OpenStreetMap; kept off the internet ("only on this device"), a map is its place's name. */
+    mapOnline(on) {
+      lib.setMapTiles?.(on ? "https://tile.openstreetmap.org/{z}/{x}/{y}.png" : null);
+    },
     setSleep(bed) {
       try { localStorage.setItem(SLEEP_KEY, JSON.stringify({ ...guiWebSleep(), ...bed })); } catch {}
       sleepNow();
