@@ -253,6 +253,14 @@ await shot("9-video");
 await bus("mycroft.stop", {});
 await sleep(2000);
 
+// a page shown and gone in a moment: the face is full size after, not the badge drawn big
+await bus("gui.value.set", { __from: SKILL, title: "Flash", text: "gone in a moment" });
+await bus("gui.page.show", { __from: SKILL, page_names: ["SYSTEM_TextFrame"], index: 0, __idle: true });
+await sleep(150);
+await bus("gui.clear.namespace", { __from: SKILL });
+await sleep(2500);
+check("a page gone within the glide leaves the full face, not the badge", await js(`(() => { const d = document.querySelector("#gui-web .gui1-display"); return !d.classList.contains("content") && d.dataset.badge !== "true"; })()`));
+
 check("no ovos-gui-web faults or exceptions in the console", warnings.length === 0, warnings.slice(0, 3).join(" | "));
 log(failed ? `${failed} failed` : "all passed");
 chrome.kill();
