@@ -116,6 +116,10 @@ export async function showGuiWeb(host, { light = false } = {}) {
     send(raw) { host.call("core_send", { raw }); },
     close() { host.unsubscribe("core", core.deliver); host.call("core_open", { open: false }); },
   };
+  // the room's light (device.js): dark puts the resting face to sleep, light wakes it
+  const dark = (on) => host.call("core_send", { raw: JSON.stringify({ type: "ovos.face.dark", data: { dark: on }, context: { source: "emkay.light" } }) });
+  self.addEventListener("emkay-dark", (e) => dark(e.detail));
+  if (self.emkayDark) host.ready.then(() => dark(true));
   const bridge = new lib.LegacyBridge(gui, core, { hello: { type: "mycroft.gui.connected", gui_id: "ovos-gui-web", framework: "qt5" } });
   const display = lib.mount(root, {
     transport: () => bridge,

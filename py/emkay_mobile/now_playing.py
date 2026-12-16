@@ -26,6 +26,7 @@ It belongs in ovos-media or OCP itself, and is proposed there; once one of
 them shows the page, start() leaves it to them.
 """
 from ovos_bus_client.apis.gui import GUIInterface
+from ovos_bus_client.message import Message
 from ovos_utils.ocp import PlaybackType, PlayerState
 
 #: the GUI namespace and page the classic OCP used, and the screen draws
@@ -33,6 +34,8 @@ from ovos_utils.ocp import PlaybackType, PlayerState
 PAUSED_HIDE = 20
 NAMESPACE = "ovos.common_play"
 PAGE = "OVOSSyncPlayer"
+#: OCP's LoopState as the GUI pages name it
+LOOP = {0: "None", 1: "Playlist", 2: "Track"}
 
 
 def _image(entry: dict) -> str:
@@ -50,12 +53,25 @@ class NowPlaying:
         self.gui = GUIInterface(NAMESPACE, bus=bus)
         self.entry = None      # what plays now (a dict), when it has a page here
         self.showing = False
+        self.queue = []
         self._timer = None
         bus.on("ovos.common_play.play", self._on_play)
         bus.on("ovos.common_play.player.state", self._on_state)
         bus.on("ovos.common_play.playback_time", self._on_time)
         # "stop" (a story stopped with its bookmark too): back to the face at once
         bus.on("mycroft.stop", lambda message: self._hide())
+        # the player page's own buttons (ovos-gui-web): the queue, shuffle,
+        # repeat and the volume. ovos-media answers the rest itself and says
+        # nothing back about shuffle and repeat, so its status is asked for
+        bus.on("ovos.common_play.status.response", self._on_status)
+        bus.on("ovos.common_play.media.state", self._ask_status)
+        for topic in ("shuffle.toggle", "shuffle.set", "shuffle.unset",
+                      "repeat.toggle", "repeat.set", "repeat.unset",
+                      "next", "previous"):
+            bus.on(f"ovos.common_play.{topic}", self._ask_status)
+        bus.on("ovos.common_play.volume.set", self._on_volume_set)
+        bus.on("mycroft.volume.get.response", self._on_volume)
+        bus.on("mycroft.volume.set", self._on_volume)
 
     def _on_play(self, message):
         entry = (message.data or {}).get("media") or {}
@@ -64,6 +80,8 @@ class NowPlaying:
             self._hide()
             return
         self.entry = entry
+        self.queue = [e for e in (message.data or {}).get("playlist") or []
+                      if isinstance(e, dict)][:50]
         self._fill(entry)
         # ovos-media answers the same message before this handler hears it,
         # so its "playing" has been said already: the page shows now, and a
@@ -87,8 +105,66 @@ class NowPlaying:
         g["position"] = 0
         g["canPrev"] = False
         g["canNext"] = False
-        g["loopStatus"] = "None"
-        g["shuffleStatus"] = False
+        g["playlist"] = [{"title": e.get("title") or "",
+                          "artist": e.get("artist") or "",
+                          "uri": e.get("uri") or "",
+                          "image": _image(e)} for e in self.queue]
+        at = next((i for i, e in enumerate(self.queue)
+                   if e.get("uri") == entry.get("uri")), -1)
+        g["playlistPosition"] = at
+        g["canPrev"] = at > 0
+        g["canNext"] = 0 <= at < len(self.queue) - 1
+        if g.get("loopStatus") is None:
+            g["loopStatus"] = "None"
+        if g.get("shuffleStatus") is None:
+            g["shuffleStatus"] = False
+        self._ask_status()
+        self.bus.emit(Message("mycroft.volume.get"))
+
+    def _ask_status(self, message=None):
+        """Ask a moment later, so ovos-media has handled the same message
+        (a shuffle toggle, say) before it answers."""
+        import threading
+        if self.entry is None:
+            return
+        timer = threading.Timer(0.3, lambda: self.bus.emit(Message("ovos.common_play.status")))
+        timer.daemon = True
+        timer.start()
+
+    def _on_status(self, message):
+        """ovos-media's status: what plays now (after next/previous), the
+        place in the queue, shuffle and repeat."""
+        if self.entry is None:
+            return
+        data = message.data or {}
+        g = self.gui
+        for key in ("title", "artist"):
+            if data.get(key):
+                g[key] = data[key]
+        if str(data.get("image") or "").startswith(("http://", "https://", "data:")):
+            g["image"] = g["bg_image"] = data["image"]
+        if "shuffle" in data:
+            g["shuffleStatus"] = bool(data["shuffle"])
+        if data.get("loop_state") is not None:
+            g["loopStatus"] = LOOP.get(int(data["loop_state"]), "None")
+        at = data.get("playlist_position")
+        size = int(data.get("playlist_size") or len(self.queue))
+        if isinstance(at, int) and at >= 0:
+            g["playlistPosition"] = at
+            g["canPrev"] = at > 0
+            g["canNext"] = at < size - 1 or bool(data.get("shuffle"))
+
+    def _on_volume_set(self, message):
+        """The page's volume slider: OVOS' own volume message."""
+        percent = (message.data or {}).get("percent")
+        if isinstance(percent, (int, float)):
+            self.bus.emit(Message("mycroft.volume.set",
+                                  {"percent": max(0.0, min(1.0, float(percent)))}))
+
+    def _on_volume(self, message):
+        percent = (message.data or {}).get("percent")
+        if isinstance(percent, (int, float)) and self.entry is not None:
+            self.gui["volume"] = round(float(percent), 2)
 
     def _on_state(self, message):
         state = (message.data or {}).get("state")
