@@ -36,10 +36,11 @@ export function inBedtime(now, from, to) {
 /** What counts as something happening on the bus: listening, speaking, an answer, music playing, a page. */
 const AWAKE = /"type": ?"(recognizer_loop:|speak"|mycroft\.skill\.handler|ovos\.common_play\.playback_time|mycroft\.audio\.|gui\.page\.show|ovos\.utterance)/;
 
-/** Show what is said (ovos-gui-web #5): off, long answers (default) or always. */
+/** Show what is said (ovos-gui-web #5): off, long answers or always (default: in a speech bubble from the face). */
 export const GUI_WEB_SPEECH = ["off", "long", "always"];
 export function guiWebSpeech() {
-  try { const v = localStorage.getItem(SPEECH_KEY); return GUI_WEB_SPEECH.includes(v) ? v : "long"; } catch { return "long"; }
+  // always, unless changed: what Emkay says comes in a bubble from the face, a short answer written big
+  try { const v = localStorage.getItem(SPEECH_KEY); return GUI_WEB_SPEECH.includes(v) ? v : "always"; } catch { return "always"; }
 }
 
 /** Where Emkay's own buttons go in ovos-gui-web's shell, in order. */

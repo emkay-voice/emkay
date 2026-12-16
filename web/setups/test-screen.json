@@ -8,6 +8,12 @@
  "base": "full",
  "persist": "once",
  "terminal": true,
+ "skills": {
+  "add": [
+   "ovos-teacher-core",
+   "ovos-skill-math-teacher"
+  ]
+ },
  "scripts": {
   "1-skaerm.sh": "# 1-skaerm.sh – sider på skærmen: uret, vejret, en timer. Ansigtet skal glide ned i hjørnet og tilbage.\n. ~/scripts/lib.sh\ntitel \"1 · Sider på skærmen\"\ntrin \"Klokken\"\nforvent \"uret vises, ansigtet glider blødt ned i hjørnet (ingen hop)\"\nspoerg \"hvad er klokken\" date-time\nvent 6\nja \"Kom uret frem, og gled ansigtet blødt ned i hjørnet?\"\ntrin \"Vejret\"\nforvent \"vejret vises (uden net: ingen fejl, bare intet vejr)\"\nspoerg \"hvordan bliver vejret\" weather\nvent 6\nja \"Kom vejret frem hurtigt (under et par sekunder efter svaret)?\"\ntrin \"En timer\"\nforvent \"timer-siden kommer med det samme og tæller ned\"\nspoerg \"sæt en timer på 2 minutter\" alerts\nvent 3\nja \"Kom timeren frem med det samme?\"\ntrin \"Annuller timeren med knappen på siden\"\nse \"tryk på annuller-knappen på timer-siden\"\nja \"Forsvandt timeren, og gled ansigtet tilbage til midten?\"\nresultat\n",
   "2-ansigter.sh": "# 2-ansigter.sh – alle Emkays ansigter, ét ad gangen, med navn. Se på ansigtet mens de skifter.\n. ~/scripts/lib.sh\ntitel \"2 · Ansigterne\"\nforvent \"hvert ansigt i 2 sekunder, med navnet her – sammenlign med arket på github.com/emkay-voice/design (faces)\"\nfor n in happy laughing proud wink singing loving surprised sad shy skeptical yawning look-left look-right look-up look-down almost pondering working panting eye-roll cross-eyed dizzy confused crazy evil neutral; do\n  echo \"  😀 $n\"\n  udtryk $n 2\n  sleep 3\ndone\nja \"Så alle ansigterne rigtige ud (og ingen var tomme eller mærkelige)?\"\ntrin \"Blink\"\nforvent \"i hvile blinker Emkay roligt, hvert 6.–12. sekund, blødt\"\nvent 15\nja \"Blinkede den roligt og blødt?\"\nresultat\n",
