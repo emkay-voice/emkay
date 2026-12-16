@@ -81,7 +81,27 @@ def start(bus, post):
     from ovos_bus_client.message import Message
     bus.emit(Message("mycroft.gui.connected", {"gui_id": "emkay", "framework": "html"}))
     GUIWebsocketHandler.synchronize(_client)
+    _stop_clears(bus, ns)
     return _client
+
+
+#: namespaces "stop" leaves on the screen: a screensaver, the idle screen
+KEEP_ON_STOP = ("ovos-skill-hygge", "ovos-skill-photo-frame", "ovos-skill-homescreen")
+
+
+def _stop_clears(bus, ns):
+    """"Stop" takes what skills show off the screen, as it takes what they
+    say: a picture or a lesson a skill put up stays until its time runs out
+    otherwise (ovos-gui leaves that to each skill's stop()). A page that asked
+    to stay (persistent), the idle screen and the screensavers stay."""
+    def clear(_message):
+        for n in list(ns.active_namespaces):
+            name = n.skill_id
+            if n.persistent or name == ns.idle_display_skill or name.startswith(KEEP_ON_STOP):
+                continue
+            ns._remove_namespace(name)
+    for topic in ("ovos.stop", "mycroft.stop"):
+        bus.on(topic, clear)
 
 
 def client():
