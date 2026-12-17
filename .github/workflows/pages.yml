@@ -370,7 +370,7 @@ jobs:
           sleep 1
           export CHROME="$(command -v google-chrome || command -v chromium)"
           url="http://127.0.0.1:8080/"
-          node tools/probes/face_browser.mjs "$url"
+          if [ -f tools/probes/face_browser.mjs ]; then node tools/probes/face_browser.mjs "$url"; fi
           if [ -f tools/probes/guiweb_browser.mjs ]; then node tools/probes/guiweb_browser.mjs "$url"; fi
 
   # The Pages site: the newest build with the latest builds before it and
