@@ -1748,6 +1748,7 @@ function onBus(msg, data) {
   if (xray.onBus(msg)) return;
   if (media.onBus(msg, data)) return;
   if (localMedia.onBus(msg)) return;
+  if (msg.type === "emkay.screen") return void onScreenSet(msg.data?.set);   // the control panel's Screen page
   if (msg.type === "ovos.midi.pcm") return midiOut.play(msg.data);
   // ovos-skill-karaoke: while Emkay sings, the words go under the face (in
   // karaoke mode the skill's own screen shows them)
@@ -2201,15 +2202,42 @@ function faceMenu() {
   $("screen-speech").checked = guiWebSpeech() !== "off";
   $("screen-speech-row").hidden = false;
   screenButtons();
+  screenPageState();
+}
+
+/** How the screen looks, told to the worker for the control panel's Screen page (py/emkay_screen,
+ * py/emkay_mobile/screen_page.py); a local brain only (the panel is the worker's). */
+function screenPageState() {
+  if (!screenView || brain.kind !== "local") return;
+  const bed = guiWebSleep();
+  call("screen_page", { state: {
+    face: guiWebFace(), faces: GUI_WEB_FACES.map(([value, label]) => ({ value, label })),
+    speech: guiWebSpeech() !== "off", savers: guiWebSaversFull(),
+    sleep: bed.on, sleep_from: bed.from, sleep_to: bed.to,
+  } }).catch(() => {});
+}
+
+/** A change from the control panel's Screen page ({set: {face?, speech?, savers?, sleep?, sleep_from?, sleep_to?}}). */
+async function onScreenSet(set = {}) {
+  if (!screenView) return;
+  if (set.face) await screenView.setFace(set.face).catch((err) => console.warn("[emkay] face", err));
+  if ("speech" in set) screenView.setSpeech(set.speech ? "always" : "off");
+  if ("savers" in set) screenView.setSaversFull(!!set.savers);
+  if ("sleep" in set || "sleep_from" in set || "sleep_to" in set) {
+    const bed = guiWebSleep();
+    screenView.setSleep({ on: set.sleep ?? bed.on, from: set.sleep_from || bed.from, to: set.sleep_to || bed.to });
+  }
+  faceMenu();
 }
 // screensavers in full screen, or with the face as a badge over them; what is said as a page
 // speech bubbles: on (everything Emkay says, from the face) or off
-$("screen-speech").onchange = (e) => screenView?.setSpeech(e.target.checked ? "always" : "off");
-$("screen-savers").onchange = (e) => screenView?.setSaversFull(e.target.checked);
+$("screen-speech").onchange = (e) => { screenView?.setSpeech(e.target.checked ? "always" : "off"); screenPageState(); };
+$("screen-savers").onchange = (e) => { screenView?.setSaversFull(e.target.checked); screenPageState(); };
 // bedtime: the face sleeps between the two times once nothing has happened for ten minutes
 const sleepChanged = () => {
   screenView?.setSleep({ on: $("screen-sleep").checked, from: $("screen-sleep-from").value || "22:00", to: $("screen-sleep-to").value || "06:00" });
   $("screen-sleep-from").disabled = $("screen-sleep-to").disabled = !$("screen-sleep").checked;
+  screenPageState();
 };
 for (const id of ["screen-sleep", "screen-sleep-from", "screen-sleep-to"]) $(id).onchange = sleepChanged;
 $("screen-face").onchange = async (e) => {
@@ -2391,9 +2419,13 @@ $("about-close").onclick = () => closeView("about");
  * needed, and <type>.done follows once it is done.
  */
 const busSend = (type, data) => brain.emit(type, data);
-const kioskState = () => ({ fullscreen: !!document.fullscreenElement, keep_awake: wakeLockOn,
-  installed: installed(), can_install: !!installPrompt,
-  supported: !!document.documentElement.requestFullscreen, ios: isIOS });
+const kioskState = () => {
+  const fullscreen = !!document.fullscreenElement, supported = !!document.documentElement.requestFullscreen;
+  return { fullscreen, keep_awake: wakeLockOn, installed: installed(), can_install: !!installPrompt && !installed(),
+    supported, ios: isIOS,
+    // which of the browser device page's Screen buttons fit now (ovos-phal-plugin-browser's controlpanel.json)
+    can_fullscreen: supported && !fullscreen, can_keep_awake: "wakeLock" in navigator && !wakeLockOn };
+};
 
 function tapToDo(label, action) {
   const button = $("tap-action");
@@ -2405,8 +2437,10 @@ function tapToDo(label, action) {
 }
 
 function onKiosk(msg) {
-  const reply = (extra = {}) => busSend(`${msg.type}.response`, { ...kioskState(), ...extra });
-  const done = () => setTimeout(() => busSend(`${msg.type}.done`, kioskState()), 600);
+  // the control panel's page asks as ovos.browser-device.kiosk.*: answered as it asked (`reply`)
+  const as = msg.reply || msg.type;
+  const reply = (extra = {}) => busSend(`${as}.response`, { ...kioskState(), ...extra });
+  const done = () => setTimeout(() => busSend(`${as}.done`, kioskState()), 600);
   const on = msg.data?.enabled !== false;
   switch (msg.type) {
     case "ovos.kiosk.fullscreen":

@@ -179,8 +179,8 @@ DISTRIBUTION = {
         # installed in a browser, so none is offered
         "companions": [],
         "pages": {
-            # Emkay's own pages: local media (emkay_local_media)
-            "packages": ["emkay-local-media"],
+            # Emkay's own pages: local media (emkay_local_media), how the screen looks (emkay_screen)
+            "packages": ["emkay-local-media", "emkay-screen"],
             # ovos-media-provider-local's own page (its folders, ~/Music) has
             # no use here: Emkay's Local media page chooses the folder (#108)
             "disabled": ["media-local"],
