@@ -107,6 +107,12 @@ def before_skills(setup: dict, installed=None):
         return
     _scripts(setup)          # every start: they are in ~, which isn't kept
     if not first_time(setup):
+        # a profile that has grown since it was laid in (a test profile with a
+        # new teacher): what it adds and isn't there yet comes in now
+        missing = _missing([str(p) for p in (setup.get("skills") or {}).get("add") or []])
+        if missing:
+            _install(missing)
+        _learner(setup)         # the profile's learner, also when it came after the first start
         return
     from .boot import read_user_config, _write_whole_user_config
     from ovos_config import Configuration
@@ -138,6 +144,22 @@ def before_skills(setup: dict, installed=None):
     _write_whole_user_config(user)
     Configuration.reload()
     _learner(setup)
+
+
+def _missing(packages: list) -> list:
+    """The packages (PyPI names, maybe with a version) not installed here."""
+    from importlib import metadata
+    import re as _re
+    out = []
+    for spec in packages:
+        name = _re.split(r"[<>=!~\[ ]", spec, 1)[0]
+        if "/" in name or ":" in name:     # a GitHub address: left to the first time
+            continue
+        try:
+            metadata.version(name)
+        except metadata.PackageNotFoundError:
+            out.append(spec)
+    return out
 
 
 def _installed_skills() -> list:

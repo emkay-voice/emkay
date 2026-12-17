@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 22
+DEFAULTS_VERSION = 23
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -122,7 +122,7 @@ AUDIO_TRANSFORMERS = ("ovos-audio-transformer-plugin-overheard-manners",
 #: user chooses (the control panel's own Control panel page) goes in the user
 #: layer and wins, and "Back to the default" brings Emkay's back.
 #: - the control panel wears Emkay's name, eyes and dark palette (the same as
-#:   the boot screen and the visage, and as Emkay Home's panel)
+#:   the boot screen and the face, and as Emkay Home's panel)
 #: - its Setup guide has the steps that make sense in a browser: no wake
 #:   word test (the panel's own test listens for a device's listener);
 #:   where Emkay thinks is asked before it, on the first start (app.js)
@@ -507,6 +507,12 @@ def _browser_defaults(done: int) -> dict:
          Padatious and Adapt, -low before common query. With its catalogue
          Emkay knows which teacher knows something even when none is
          installed, and offers to fetch it (emkay#275)
+     22. hygge on Emkay Light too: it shows only Emkay's clock there,
+         drawn once a second (#371; below, with the user config)
+     23. video plays on the screen: ovos-media's video player is the
+         screen itself (ovos-audio-plugin-browser's
+         ovos-media-video-plugin-screen, which ovos-gui-web answers with a
+         <video> on OCP's video page, as mycroft-gui does)
     The m2v model folders and the unused pipeline plugins are written on
     every boot, since they follow whatever the site shipped and the
     pipeline the user chose.
@@ -624,6 +630,11 @@ def _browser_defaults(done: int) -> dict:
                               "house-room": {"module": "ovos-media-audio-plugin-house-room"}},
             "preferred_audio_services": ["browser"],
             "enable_mpris": False}
+    if done < 23:
+        media = dict(out.get("media") or read_user_config().get("media") or {})
+        media["video_players"] = {"screen": {"module": "ovos-media-video-plugin-screen", "active": True}}
+        media["preferred_video_services"] = ["screen"]
+        out["media"] = media
     if done < 21:
         # the teacher pipeline, shipped from now on: a plugin Emkay ships is
         # not placed by the rule on a new device (pipelines_seen starts with
@@ -761,12 +772,38 @@ def _phone_language():
             pick = (exact or base or near)[0]
             break
     layer = AssistantConfig()
+    changed = False
     if pick and layer.get("lang") != pick:
         layer["lang"] = pick
-        layer.store()
+        changed = True
     elif not pick and "lang" in layer:
         del layer["lang"]
+        changed = True
+    # the clock and the date as the language writes them (14:29 in Danish, not
+    # 2:29 PM): in the same layer, so time_format/date_format set in the control
+    # panel still win. OVOS' own default is 12-hour, month first.
+    try:
+        from ovos_config.models import MycroftUserConfig
+        lang = MycroftUserConfig().get("lang") or pick or "en-US"
+    except Exception:   # noqa: BLE001
+        lang = pick or "en-US"
+    time_format, date_format = clock_of(lang)
+    for key, value in (("time_format", time_format), ("date_format", date_format)):
+        if layer.get(key) != value:
+            layer[key] = value
+            changed = True
+    if changed:
         layer.store()
+
+
+def clock_of(lang: str):
+    """("half" | "full", "MDY" | "DMY" | "YMD") as `lang` writes time and date."""
+    lang = (lang or "en-US").lower()
+    if lang in ("en-us", "en"):
+        return "half", "MDY"
+    if lang.split("-")[0] in ("zh", "ja", "ko", "hu", "lt"):
+        return "full", "YMD"
+    return "full", "DMY"
 
 
 def _small_device() -> bool:

@@ -2,9 +2,8 @@
 """Fetch ovos-gui-web's library build into web/gui-web/.
 
 ovos-gui-web (emkay-voice/ovos-gui-web, Apache-2.0) is a web-native OVOS GUI-1
-client: the faces as packs on a canvas, the GUI-1 templates as HTML. Emkay can
-show it instead of visage, as an experiment switched on in Emkay Dev
-(web/gui-web.js). It reaches the OVOS in the worker through its legacy bridge,
+client: the faces as packs on a canvas, the GUI-1 templates as HTML. It is
+Emkay's screen (web/gui-web.js). It reaches the OVOS in the worker through its legacy bridge,
 since Emkay's ovos-gui speaks the legacy GUI protocol. Emkay takes a pinned
 release, checks its sha256 and serves it itself.
 
@@ -18,8 +17,8 @@ import sys
 import tarfile
 import urllib.request
 
-RELEASE = "v0.1.7"
-SHA256 = "bfd95bb85a624d9ef56bdd272bdd0fc3f7eacb3b4f721b64a22f6a8c5b3264aa"
+RELEASE = "v0.2.0a31"
+SHA256 = "1ee2de601fbdabf8878115f1276a515d05cbea024bc59291aeabf1ac62499e6c"
 URL = f"https://github.com/emkay-voice/ovos-gui-web/releases/download/{RELEASE}/ovos-gui-web.tar.gz"
 REPO = pathlib.Path(__file__).resolve().parent.parent
 

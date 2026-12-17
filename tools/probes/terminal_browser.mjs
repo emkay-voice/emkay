@@ -88,7 +88,7 @@ try {
   log(`welcome: face=${welcome.includes("◉   ◉")} title=${welcome.includes("E M K A Y   T E R M I N A L")}`);
   // a wide window (1100 px): the terminal on the left, Emkay's face in a phone-wide column on the right (#311)
   const sides = await js(`(() => { const p = document.getElementById("terminal").getBoundingClientRect();
-    const f = document.querySelector(".visage2, iframe#face, body").getBoundingClientRect();
+    const f = document.querySelector("#gui-web, body").getBoundingClientRect();
     return JSON.stringify({ beside: window.emkay.terminal.beside, term: [Math.round(p.left), Math.round(p.right)],
       face: [Math.round(f.left), Math.round(f.right)] }); })()`);
   log(`beside: ${sides}`);

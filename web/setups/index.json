@@ -165,6 +165,18 @@
    ]
   },
   {
+   "id": "test-screen",
+   "group": "review",
+   "icon": "🧰",
+   "name": "Test – the screen and what's new",
+   "description": "For testing Emkay's screen and the newest things: the terminal beside it, and scripts that say on the screen what is tested and what should happen – pages, faces, buttons, jokes, the jam band, stop, the sad face.",
+   "base": "full",
+   "persist": "once",
+   "age": null,
+   "terminal": true,
+   "skills": []
+  },
+  {
    "id": "kiosk-reception",
    "group": "kiosk",
    "icon": "🛎️",

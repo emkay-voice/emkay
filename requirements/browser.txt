@@ -87,7 +87,7 @@ onnxruntime
 
 # GUI (installer feature "gui"): ovos-gui + homescreen (see browser-nodeps.txt).
 # ovos-gui is held at the last 1.5 alpha: 1.6.0a1 moved clients to adapter
-# plugins and the legacy websocket adapter ovos-visage speaks is not on PyPI yet.
+# plugins and the legacy websocket adapter GUI-1 clients speak is not on PyPI yet.
 ovos-gui==1.5.4a1
 
 # Emkay's own additions to the "ovos" profile. A phone's browser cannot rely
@@ -148,9 +148,9 @@ ovos-skill-molbo
 
 # music made on the device: sing along or let Emkay sing (karaoke), a band
 # led by voice (jamband), and the MIDI instrument both play on
-ovos-phal-plugin-midi
-ovos-skill-karaoke
-ovos-skill-jamband
+ovos-phal-plugin-midi>=0.3.4
+ovos-skill-karaoke>=0.2.9
+ovos-skill-jamband>=0.3.6
 
 # the teachers' shared library, and with it the teacher pipeline (boot.py,
 # TEACHER_PIPELINE, defaults v21): which teacher gets "teach me …", and from
@@ -258,7 +258,7 @@ ovos-stt-plugin-browser
 ovos-tts-plugin-piper-browser>=0.1.0
 ovos-tts-plugin-browser>=0.1.0   # the browser's own voices (#152)
 ovos-phal-plugin-browser>=0.1.0   # the sensors that ask (off until turned on), attention (#173), camera presence, MIDI keyboards
-ovos-audio-plugin-browser>=0.2.1   # its ovos-media player, file:// tracks too (your own music, #108)
+ovos-audio-plugin-browser>=0.3.1   # its ovos-media players: audio in the page (file:// tracks too, #108), and video on the screen (boot.py v23)
 ovos-stt-plugin-whisper-browser>=0.1.0   # "light" (boot.py v17)
 
 # browser glue

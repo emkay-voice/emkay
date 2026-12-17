@@ -14,12 +14,22 @@
   <script src="kept.js"></script>
 </head>
 <body>
-  <!-- the screen: ovos-gui-visage in a frame (app.js showVisage), under
+  <!-- the screen: ovos-gui-web, drawn in this page (app.js showScreen, gui-web.js), under
        Emkay's own layer -->
 
   <!-- Emkay's own layer: boot, start button, mic, typing -->
   <div id="boot" class="boot">
-    <div class="boot-face" aria-hidden="true"><span></span><span></span></div>
+    <!-- Emkay's face, waiting, drawn the same as ovos-gui-web will draw it (gui-web.js bootFace swaps in its
+         canvas without a visible change) -->
+    <div class="boot-face gui-web-face" aria-hidden="true">
+      <svg viewBox="0 0 112 110" width="112" height="110" fill="none" stroke-linecap="round">
+        <circle cx="29.5" cy="28.25" r="15.75" stroke="#6D6D6D" stroke-width="8.5"/>
+        <circle cx="82.5" cy="28.25" r="15.75" stroke="#6D6D6D" stroke-width="8.5"/>
+        <circle class="glint" cx="29.5" cy="28.25" r="15.75" stroke="#F5F5F5" stroke-width="8.5" pathLength="100" stroke-dasharray="25 75"/>
+        <circle class="glint" cx="82.5" cy="28.25" r="15.75" stroke="#F5F5F5" stroke-width="8.5" pathLength="100" stroke-dasharray="25 75"/>
+        <path d="M35.5 70.5Q56 83.5 76.5 70.5" stroke="#FFFFFF" stroke-width="8"/>
+      </svg>
+    </div>
     <h1>Emkay</h1>
     <p id="boot-text">Loading…</p>
     <div class="bar"><div id="boot-bar"></div></div>
@@ -76,72 +86,70 @@
        Each entry: an Emkay-style icon (tools/make_icons.py), a name and a
        line on what it is. -->
   <div id="menu" class="menu" hidden>
-    <div class="menu-card">
-      <h2 class="card-title" data-i18n="menu.title"></h2>
+    <div class="menu-card menu-home">
+      <div class="card-head"><h2 class="card-title" data-i18n="menu.title"></h2>
+        <button id="menu-close" class="card-x" data-i18n-aria="close">×</button></div>
       <!-- locked with the control panel's code, or unlocked with "Lock" (lock.js, #151, #302) -->
       <p id="menu-lock" class="lock-bar" hidden><span></span>
         <button id="menu-lock-open" class="link"></button></p>
-      <!-- connections (connections.js): My Emkays and the house, each saying
-           how it is now; a tap changes it right here -->
-      <section id="connections" class="menu-section">
-        <p class="menu-section-title" data-i18n="conn.title"></p>
-        <button id="menu-my" class="menu-item">
-          <img src="menu/my-emkay.svg" alt="">
-          <span><b data-i18n="menu.my"></b><small data-i18n="menu.my.hint"></small></span>
-        </button>
-        <button id="menu-house" class="menu-item">
-          <img src="menu/emkay-home.svg" alt="">
-          <span><b data-i18n="menu.house"></b><small data-i18n="menu.house.hint"></small></span>
-        </button>
-      </section>
-      <!-- microphone and speaker (sound.js, #128) -->
+      <!-- one screen, no scrolling: a tile each; sound and screen open a page of their own.
+           My Emkay and the house say how they are now (connections.js). -->
+      <div class="menu-grid">
+        <button id="menu-sound" class="tile" hidden><img src="menu/sound.svg" alt=""><b data-i18n="sound.title"></b></button>
+        <button id="menu-screen" class="tile"><img src="menu/kiosk.svg" alt=""><b data-i18n="screen.title"></b></button>
+        <button id="menu-my" class="tile state"><img src="menu/my-emkay.svg" alt=""><b data-i18n="menu.my"></b><small data-i18n="menu.my.hint"></small></button>
+        <button id="menu-house" class="tile state"><img src="menu/emkay-home.svg" alt=""><b data-i18n="menu.house"></b><small data-i18n="menu.house.hint"></small></button>
+        <a id="menu-store" class="tile" href="https://store.emkay.ai/" target="_blank" rel="noopener"><img src="menu/store.svg" alt=""><b data-i18n="menu.store"></b></a>
+        <button id="menu-panel" class="tile"><img src="menu/panel.svg" alt=""><b data-i18n="menu.panel"></b></button>
+        <!-- my whole Emkay saved and back (#339); a dot while the browser may clear it and no backup is kept -->
+        <button id="menu-backup" class="tile"><img src="menu/backup.svg" alt=""><b data-i18n="menu.backup.short"></b></button>
+        <button id="menu-about" class="tile"><img src="icon.svg" alt=""><b data-i18n="menu.about"></b></button>
+        <!-- for developers, shown when Emkay Dev is switched on in About (#339) -->
+        <button id="menu-emkay-dev" class="tile" hidden><img src="menu/emkay-dev.svg" alt=""><b data-i18n="menu.emkaydev"></b></button>
+      </div>
+      <p id="storage-state" class="small" hidden></p>
+    </div>
+  </div>
+  <!-- microphone and speaker (sound.js, #128) -->
+  <div id="sound-page" class="menu" hidden>
+    <div class="menu-card">
+      <div class="card-head"><button class="card-back" data-back="sound-page" data-i18n-aria="back">‹</button>
+        <h2 class="with-icon"><img src="menu/sound.svg" alt=""><span data-i18n="sound.title"></span></h2>
+        <button class="card-x" data-x="sound-page" data-i18n-aria="close">×</button></div>
       <section id="sound" class="menu-section" hidden>
-        <p class="menu-section-title with-icon"><img src="menu/sound.svg" alt=""><span data-i18n="sound.title"></span></p>
         <label class="sound-row"><span data-i18n="sound.mic"></span><select id="sound-mic"></select></label>
         <label id="sound-speaker-row" class="sound-row"><span data-i18n="sound.speaker"></span><select id="sound-speaker"></select></label>
         <p id="sound-note" class="small" hidden></p>
       </section>
-      <!-- the screen: full screen, keep it on, install as an app, the face -->
+    </div>
+  </div>
+  <!-- the screen: full screen, keep it on, install as an app, the face, what is said, the screensavers -->
+  <div id="screen-page" class="menu" hidden>
+    <div class="menu-card">
+      <div class="card-head"><button class="card-back" data-back="screen-page" data-i18n-aria="back">‹</button>
+        <h2 class="with-icon"><img src="menu/kiosk.svg" alt=""><span data-i18n="screen.title"></span></h2>
+        <button class="card-x" data-x="screen-page" data-i18n-aria="close">×</button></div>
       <section id="screen-settings" class="menu-section">
-        <p class="menu-section-title with-icon"><img src="menu/kiosk.svg" alt=""><span data-i18n="screen.title"></span></p>
         <div class="screen-row">
           <button id="screen-full" class="secondary" data-i18n="menu.kiosk"></button>
           <button id="screen-awake" class="secondary"></button>
           <button id="screen-install" class="secondary" data-i18n="menu.install" hidden></button>
         </div>
         <label id="screen-face-row" class="sound-row" hidden><span data-i18n="screen.face"></span><select id="screen-face"></select></label>
+        <label id="screen-speech-row" class="check" hidden><input type="checkbox" id="screen-speech"> <span data-i18n="screen.speech"></span></label>
+        <label id="screen-savers-row" class="check" hidden><input type="checkbox" id="screen-savers"> <span data-i18n="screen.savers"></span></label>
+        <div id="screen-sleep-row" class="sleep-row" hidden>
+          <label class="check"><input type="checkbox" id="screen-sleep"> <span data-i18n="screen.sleep"></span></label>
+          <span class="sleep-times"><input type="time" id="screen-sleep-from" step="900"> – <input type="time" id="screen-sleep-to" step="900"></span>
+        </div>
       </section>
-      <a id="menu-store" class="menu-item" href="https://store.emkay.ai/" target="_blank" rel="noopener">
-        <img src="menu/store.svg" alt="">
-        <span><b data-i18n="menu.store"></b><small data-i18n="menu.store.hint"></small></span>
-      </a>
-      <button id="menu-panel" class="menu-item">
-        <img src="menu/panel.svg" alt="">
-        <span><b data-i18n="menu.panel"></b><small data-i18n="menu.panel.hint"></small></span>
-      </button>
-      <!-- my whole Emkay saved and back, and this Emkay as a link (#339) -->
-      <button id="menu-backup" class="menu-item">
-        <img src="menu/backup.svg" alt="">
-        <span><b data-i18n="menu.backup"></b><small data-i18n="menu.backup.hint"></small></span>
-      </button>
-      <!-- for developers, shown when Emkay Dev is switched on in About (#339) -->
-      <button id="menu-emkay-dev" class="menu-item" hidden>
-        <img src="menu/emkay-dev.svg" alt="">
-        <span><b data-i18n="menu.emkaydev"></b><small data-i18n="menu.emkaydev.hint"></small></span>
-      </button>
-      <button id="menu-about" class="menu-item">
-        <img src="icon.svg" alt="">
-        <span><b data-i18n="menu.about"></b><small data-i18n="menu.about.hint"></small></span>
-      </button>
-      <p id="storage-state" class="small"></p>
-      <button id="menu-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
-
   <!-- the listening icon: where Emkay hears, speaks and thinks, and what
        left this device (privacy.js). Each line opens where it is changed. -->
   <div id="where" class="menu" hidden>
     <div class="menu-card">
+      <button id="where-close" class="card-x" data-i18n-aria="close">×</button>
       <h2 class="card-title" data-i18n="privacy.title"></h2>
       <!-- locked: what is chosen shows; going offline and online never needs the code -->
       <p id="where-lock" class="lock-bar" hidden><span></span>
@@ -164,7 +172,6 @@
         <img src="menu/guardian.svg" alt="">
         <span><b data-i18n="menu.network"></b><small data-i18n="menu.network.hint"></small></span>
       </button>
-      <button id="where-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 
@@ -190,6 +197,7 @@
   <!-- about: who made it, and what it stands on -->
   <div id="about" class="menu" hidden>
     <div class="menu-card about-card">
+      <button id="about-close" class="card-x" data-i18n-aria="close">×</button>
       <img src="icon.svg" class="about-icon" alt="">
       <h2>Emkay</h2>
       <p><span data-i18n="about.by"></span>
@@ -220,7 +228,6 @@
         <span id="about-version"></span> ·
         <a href="https://emkay.ai" target="_blank" rel="noopener">emkay.ai</a> ·
         <a href="https://github.com/emkay-voice/emkay" target="_blank" rel="noopener" data-i18n="source"></a></p>
-      <button id="about-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 
@@ -229,6 +236,7 @@
        this Emkay as a link for a tester or a class (setup.js, #325) -->
   <div id="backup" class="menu" hidden>
     <div class="menu-card">
+      <button id="backup-close" class="card-x" data-i18n-aria="close">×</button>
       <h2 class="card-title" data-i18n="menu.backup"></h2>
       <button id="menu-save-whole" class="menu-item">
         <img src="menu/backup.svg" alt="">
@@ -244,13 +252,13 @@
       </button>
       <p class="small"><span data-i18n="backup.profiles"></span>
         <a href="https://emkay.ai/profiles/" target="_blank" rel="noopener">emkay.ai/profiles</a></p>
-      <button id="backup-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 
   <!-- Emkay Dev (#339): for developers, when switched on in About -->
   <div id="emkay-dev" class="menu" hidden>
     <div class="menu-card">
+      <button id="emkay-dev-close" class="card-x" data-i18n-aria="close">×</button>
       <h2 class="card-title" data-i18n="menu.emkaydev"></h2>
       <button id="menu-github" class="menu-item">
         <img src="menu/github.svg" alt="">
@@ -266,7 +274,6 @@
         <img src="menu/activity.svg" alt="">
         <span><b data-i18n="menu.log"></b><small data-i18n="menu.log.hint"></small></span>
       </button>
-      <button id="emkay-dev-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 
@@ -280,6 +287,7 @@
   <!-- the network log: what Emkay contacted, by day and service (netlog.js) -->
   <div id="network" class="menu" hidden>
     <div class="menu-card network-card">
+      <button id="network-close" class="card-x" data-i18n-aria="close">×</button>
       <h2 class="with-icon"><img src="menu/guardian.svg" alt=""><span data-i18n="menu.network"></span></h2>
       <p class="small" data-i18n="network.intro"></p>
       <p id="network-summary" class="network-summary"></p>
@@ -289,7 +297,6 @@
         <button id="network-csv" class="secondary">CSV</button>
         <button id="network-clear" class="secondary" data-i18n="network.clear"></button>
       </div>
-      <button id="network-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 
@@ -297,12 +304,12 @@
        was heard, who answered, what was said, what left this device – live -->
   <div id="activity" class="menu" hidden>
     <div class="menu-card activity-card">
+      <button id="activity-close" class="card-x" data-i18n-aria="close">×</button>
       <h2 class="with-icon"><img src="menu/activity.svg" alt=""><span data-i18n="act.title"></span></h2>
       <p class="small" data-i18n="act.intro"></p>
       <div id="activity-list" class="activity-list" aria-live="polite"></div>
       <details class="activity-more"><summary data-i18n="act.setup"></summary><div id="activity-setup" class="activity-setup"></div></details>
       <button id="activity-xray" class="secondary" data-i18n="xray.open"></button>
-      <button id="activity-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 
@@ -310,6 +317,7 @@
        understood (each pipeline stage, how sure), what left the house, said -->
   <div id="xray" class="menu" hidden>
     <div class="menu-card xray-card">
+      <button id="xray-close" class="card-x" data-i18n-aria="close">×</button>
       <h2 class="card-title" data-i18n="xray.title"></h2>
       <div class="xray-nav">
         <button id="xray-prev" class="link" data-i18n-aria="xray.prev">‹</button>
@@ -319,7 +327,6 @@
       <div id="xray-body" class="xray-body" aria-live="polite"></div>
       <label class="xr-record" id="xray-record-row" hidden><input type="checkbox" id="xray-record">
         <span data-i18n="xray.trace.record"></span></label>
-      <button id="xray-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 
@@ -328,6 +335,7 @@
        ones installed, to update or remove -->
   <div id="github" class="menu" hidden>
     <div class="menu-card github-card">
+      <button id="github-close" class="card-x" data-i18n-aria="close">×</button>
       <h2 class="with-icon"><img src="menu/github.svg" alt=""><span data-i18n="gh.title"></span></h2>
       <div id="gh-offer" hidden>
         <a id="gh-repo" class="gh-repo" target="_blank" rel="noopener"></a>
@@ -342,7 +350,6 @@
       <div id="gh-list" class="gh-list"></div>
       <form id="gh-link" class="gh-link"><input id="gh-link-text" data-i18n-placeholder="gh.link"
         autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"><button data-i18n="gh.open"></button></form>
-      <button id="github-close" class="secondary" data-i18n="close"></button>
     </div>
   </div>
 

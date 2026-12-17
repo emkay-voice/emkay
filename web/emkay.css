@@ -1,4 +1,4 @@
-/* Emkay's layer over the visage: boot screen, mic hint, typing. */
+/* Emkay's layer over the screen: boot screen, mic hint, typing. */
 html, body { background: #000; margin: 0; height: 100%; overflow: hidden; }
 body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-color: transparent; }
 
@@ -13,6 +13,11 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .boot-face span { width: 54px; height: 54px; border-radius: 50%; border: 6px solid #555;
   border-top-color: #fff; animation: spin 1.6s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* with ovos-gui-web: Emkay's own face, waiting (gui-web.js bootFace) */
+.boot-face.gui-web-face { gap: 0; margin-bottom: 6px; }
+.boot-face.gui-web-face canvas { width: 112px; height: 110px; display: block; }
+.boot-face svg { display: block; }
+.boot-face .glint { transform-box: fill-box; transform-origin: center; animation: spin 1.4s linear infinite; }
 .bar { width: 220px; height: 4px; background: #222; border-radius: 2px; overflow: hidden; }
 .bar div { height: 100%; width: 0; background: #22a7f0; transition: width .15s linear; }
 #start, #first-setup { margin-top: 18px; font-size: 18px; padding: 16px 32px; border-radius: 40px; border: 0;
@@ -149,8 +154,6 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
    bottom with the other .small line, which .boot .small would put it on (#144) */
 .boot .boot-version { position: static; opacity: 0.5; margin-top: 0.75em; font-variant-numeric: tabular-nums; }
 
-/* the screen: ovos-gui-visage in a frame (app.js showVisage) */
-.visage2 { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #05070a; }
 
 /* the network log (app.js, netlog.js): day > service > requests, each folds */
 .network-card { max-width: 520px; max-height: 92vh; }
@@ -198,6 +201,11 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .menu-section-title img { width: 22px; height: 22px; border-radius: 5px; }
 .sound-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #9ab; }
 .sound-row[hidden] { display: none; }
+.sleep-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.sleep-row[hidden] { display: none; }
+.sleep-times { display: inline-flex; align-items: center; gap: 6px; color: #9ab; }
+.sleep-times input { font: inherit; background: #10171f; color: inherit; border: 1px solid #2a3542; border-radius: 8px; padding: 4px 6px; }
+.sleep-times input:disabled { opacity: .4; }
 .sound-row select { font-size: 15px; padding: 10px; border-radius: 10px; border: 1px solid #2d3a48;
   background: #111; color: #eee; max-width: 100%; }
 #sound-note { text-align: left; color: #f0b429; }
@@ -513,3 +521,51 @@ body.term-beside { position: fixed; top: 0; bottom: 0; right: 0; left: auto; wid
 .whole-ask button.danger { background: #c0392b; }
 /* the Emkay Dev switch in About (#339) */
 .menu-dev label.check { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+
+/* the screen: ovos-gui-web (web/gui-web.js), under Emkay's own layer */
+.gui-web { position: fixed; inset: 0; }
+.gui-web .gui1-display { --bg: #05070a; }
+/* Emkay's buttons sit in ovos-gui-web's shell places (gui-web.js): the places lay them out and the page keeps
+   clear of them, so they drop their own fixed positions there. */
+.gui-web .in-shell { position: static; inset: auto; transform: none; margin: 0; }
+
+/* ovos-gui-web shows what is said as a page: Emkay's own caption would say it twice */
+body:has(#gui-web .speaking-page) #caption { display: none; }
+
+/* ⚙ as tiles, and × at the top of every card (the menu redesign) */
+.menu-card { position: relative; }
+.menu-card > .card-x, .card-head .card-x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px;
+  padding: 0; border-radius: 50%; background: #1a2028; color: #cfd8e3; font-size: 24px; line-height: 40px; }
+.card-head { display: flex; align-items: center; justify-content: center; min-height: 40px; margin: -10px 0 2px; }
+.card-head .card-back { position: absolute; top: 12px; left: 12px; width: 40px; height: 40px; padding: 0;
+  border-radius: 50%; background: #1a2028; color: #cfd8e3; font-size: 26px; line-height: 38px; }
+.card-head h2.with-icon { font-size: 20px; }
+/* a card's title keeps clear of its × */
+.menu-card > h2, .menu-card > .card-title { padding: 0 40px; }
+.menu-home { max-width: 380px; }
+.menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.menu-card .tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 4px 10px;
+  border-radius: 16px; background: #1a2028; color: #fff; text-decoration: none; font-size: 13px;
+  position: relative; min-width: 0; }
+.menu-card .tile:active, .menu-card .tile:hover { background: #232c38; }
+.menu-card .tile[hidden] { display: none; }
+.menu-card .tile img { width: 48px; height: 48px; border-radius: 11px; }
+.menu-card .tile b { font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+.menu-card .tile small { display: none; }
+/* My Emkay and the house say how they are now, in one short line */
+.menu-card .tile.state small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; font-size: 10.5px; color: #8a96a8; line-height: 1.25; text-align: center; }
+.menu-card .tile.nudge::after { content: ""; position: absolute; top: 9px; right: 11px; width: 10px; height: 10px;
+  border-radius: 50%; background: #ffb547; }
+@media (max-width: 340px) { .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.menu-card > .card-back { position: absolute; top: 12px; left: 12px; width: 40px; height: 40px; padding: 0;
+  border-radius: 50%; background: #1a2028; color: #cfd8e3; font-size: 26px; line-height: 38px; }
+/* every tile the same size, whatever its name or state line */
+.menu-grid { grid-auto-rows: 1fr; }
+.menu-card .tile { height: 100%; justify-content: flex-start; }
+.menu-card .tile { box-sizing: border-box; }
+
+/* the text field (#type) at the bottom: the line under the face (karaoke's words, what was heard) and the
+   screen's own bottom edge (its badge, a speech bubble, a page's last line) stay above it */
+body:has(#type:not([hidden])) .caption { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 58px); }
+body:has(#type:not([hidden])) #gui-web .gui1-display { --gui1-inset-bottom: 72px !important; }

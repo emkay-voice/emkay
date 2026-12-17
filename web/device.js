@@ -169,13 +169,33 @@ function readDevice() {
     { icon: "mdi:cpu-64-bit" });
 }
 
+/**
+ * The room went dark (and stayed so a minute) or light again: the face falls asleep or wakes (ovos-gui-web's
+ * ovos.face.dark; gui-web.js sends it). Light at once, dark only after DARK_FOR, so a hand over the phone does nothing.
+ */
+const DARK_LUX = 3, LIGHT_LUX = 10, DARK_FOR = 60e3;
+let darkSince = 0;
+function darkness(lux) {
+  const was = self.emkayDark === true;
+  if (lux >= LIGHT_LUX) darkSince = 0;
+  else if (lux < DARK_LUX && !darkSince) darkSince = Date.now();
+  const dark = lux < LIGHT_LUX && (was || (darkSince && Date.now() - darkSince >= DARK_FOR));
+  if (dark !== was) {
+    self.emkayDark = dark;
+    self.dispatchEvent(new CustomEvent("emkay-dark", { detail: dark }));
+  }
+}
+
 /** Ambient light, where the browser has the Generic Sensor for it. */
 function watchLight() {
   if (!("AmbientLightSensor" in self)) return;
   try {
     const s = new AmbientLightSensor({ frequency: 0.2 });
-    s.addEventListener("reading", () => sensor("light", "illuminance", Math.round(s.illuminance),
-      { unit_of_measurement: "lx", device_class: "illuminance", icon: "mdi:brightness-5" }));
+    s.addEventListener("reading", () => {
+      sensor("light", "illuminance", Math.round(s.illuminance),
+        { unit_of_measurement: "lx", device_class: "illuminance", icon: "mdi:brightness-5" });
+      darkness(s.illuminance);
+    });
     s.start();
   } catch { /* not allowed here */ }
 }

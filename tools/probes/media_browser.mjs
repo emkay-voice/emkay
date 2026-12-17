@@ -86,8 +86,8 @@ try {
   await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 400, "OVOS boot");
   await js(`document.getElementById("start").click(); true`);
   await sleep(8000);
-  // the bus as the page sees it (every message, for the visage's core socket)
-  await js(`window.__bus = []; window.emkayVisage2.subscribe("core", (raw) => {
+  // the bus as the page sees it (every message, for the screen's core socket)
+  await js(`window.__bus = []; window.emkayScreen.subscribe("core", (raw) => {
     try { const m = JSON.parse(raw); if (/^(ovos\\.audio\\.|mycroft\\.audio\\.|ovos\\.pip\\.install|ovos\\.common_play\\.(query|search|play|player\\.state|media\\.state)|speak|gui\\.page\\.show)/.test(m.type)) window.__bus.push(m.type + (/speak/.test(m.type) ? ":" + m.data.utterance : /install\\.failed|query\\.response/.test(m.type) ? ":" + JSON.stringify(m.data).slice(0, 1500) : m.type === "gui.page.show" ? ":" + m.data.__from + "/" + (m.data.page_names || []).join(",") : m.type === "ovos.common_play.player.state" ? ":" + m.data.state : "")); } catch {} }); true`);
   if (process.env.PRE_PY) {   // test-only Python to run first (e.g. to stand in for an upstream fix)
     log(`pre: ${await js(`window.emkay.call("python", {code: ${JSON.stringify(process.env.PRE_PY)}}).then(String)`)}`);
@@ -141,7 +141,7 @@ try {
   await emit("ovos.audio.output.ended");
   await until(`window.emkay.media.state().volume === ${full}`, 10, "the volume back after speech");
   log("ducked and restored");
-  // the "now playing" page (now_playing.py): OCP's own page, in the visage
+  // the "now playing" page (now_playing.py): OCP's own page, on the screen
   await until(`window.__bus.some((t) => t === "gui.page.show:ovos.common_play/OVOSSyncPlayer")`, 15, "the now playing page");
   log("now playing page shown");
   await sleep(2500);
@@ -150,7 +150,7 @@ try {
     (await import("fs")).writeFileSync(process.env.SHOT || "/tmp/emkay-now-playing.png", Buffer.from(shot.result.data, "base64"));
     log(`screenshot ${process.env.SHOT || "/tmp/emkay-now-playing.png"}`);
   } catch (e) { log(`no screenshot: ${e.message}`); }
-  // its buttons, as the visage sends them (ovos-gui: "<namespace>.<event>")
+  // its buttons, as the screen sends them (ovos-gui: "<namespace>.<event>")
   await emit("ovos.common_play.pause");
   await until(`window.emkay.media.state().paused`, 10, "the pause button");
   await emit("ovos.common_play.resume");

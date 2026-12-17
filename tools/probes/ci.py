@@ -162,12 +162,6 @@ PROBES = [
         r'"what is 17 times 23": said \[[^\]]*391',            # the skills Emkay adds
         r'"what is the capital of australia": said \[[^\]]*Canberra',
     ]),
-    # the screen: ovos-gui-visage connects to the bus and to ovos-gui's GUI
-    # socket through web/visage2-shim.js (issue #22)
-    ("visage2_browser.mjs", {"SETTLE_MS": "20000", "QUESTIONS": "what time is it"}, [], [
-        r"connected to messagebus at wss?://[^ ]*/visage2/core",
-        r"connected to wss?://[^ ]*/visage2/gui and re-announced framework=html",
-    ]),
     # taps (#279): the face and pages that only show something listen; a
     # page with controls of its own keeps its taps
     ("taps_browser.mjs", {}, [], [
@@ -176,14 +170,17 @@ PROBES = [
         r"select page: taps=2",
         r"html page: taps=3",
     ]),
-    # the face (#281): chosen in ⚙ → Screen (colours over the bus), kept, and
-    # back after a reload
-    ("face_browser.mjs", {}, [], [
-        r'menu: \{"face":"visage","presets":10',
-        r"face is now .*\+mark1\+mint",
-        r'after reload: \{"face":"mark1","presets":10,"query":"[^"]*face=mark1',
-        r'kept: .*"colours":"mint"',
-        r"early bus errors: 0",   # nothing lost before OVOS is up (#293)
+    # the screen, ovos-gui-web (web/gui-web.js): the face in the page, a
+    # skill's pages over the legacy bridge, an answer, screensavers, what is
+    # said, taps and swipes, a real skill's page and timer, the face menu
+    ("guiweb_browser.mjs", {}, [], [
+        r"PASS  ovos-gui-web is the screen",
+        r"PASS  a skill's SYSTEM_TextFrame shows as a page",
+        r"PASS  the answer reaches the skill",
+        r"PASS  back to the full face when the skill lets go",
+        r"PASS  ⚙ → Screen switches the face \(Mark 1\)",
+        r"PASS  no ovos-gui-web faults or exceptions",
+        r"all passed",
     ]),
     # Emkay Terminal (#305): turned on once, the welcome, commands in the
     # worker, an edit to a read-only skill in the overlay, exit

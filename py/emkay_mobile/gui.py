@@ -1,14 +1,14 @@
 """The GUI half: a stock ovos-gui NamespaceManager with the browser as its client.
 
 On a normal device ovos-gui-service listens on ws://...:18181/gui and every
-GUI (mycroft-gui, ovos-visage, ...) connects to it as a websocket client.
+GUI (mycroft-gui, ovos-gui-visage, ...) connects to it as a websocket client.
 ovos-gui keeps its clients in GUIWebsocketHandler.clients and only calls
 .send(dict), .framework and .send_gui_pages(...) on them (the last one is
 GUIWebsocketHandler's own, borrowed in start()), so the browser joins that
 list as an in-process client: no server, no socket, same GUI protocol.
 
-The page hands this stream to ovos-gui-visage as its legacy GUI socket
-(web/visage2-shim.js); on a (re)connect, worker_main.gui_sync replays the
+The page hands this stream to ovos-gui-web, Emkay's screen, as its legacy
+GUI socket (web/gui-web.js); on a (re)connect, worker_main.gui_sync replays the
 state as GUIWebsocketHandler.open() does.
 """
 import json
@@ -22,7 +22,7 @@ class BrowserGuiClient:
     def __init__(self, ns_manager, post):
         self.ns_manager = ns_manager
         self._post = post            # callable(str): hands JSON to the page
-        self._framework = "html"     # ovos-gui-visage announces framework=html
+        self._framework = "html"     # ovos-gui-web announces framework=html
 
     @property
     def framework(self):
@@ -45,7 +45,7 @@ class BrowserGuiClient:
 
 #: how long a skill's screen stays when the skill doesn't say (#8): ovos-gui
 #: keeps it 30 s, as a Mark II does; on a phone that feels slow, and a swipe
-#: goes back sooner (web/visage2-shim.js)
+#: goes back sooner (web/gui-web.js)
 PAGE_SECONDS = 15
 
 
@@ -81,7 +81,27 @@ def start(bus, post):
     from ovos_bus_client.message import Message
     bus.emit(Message("mycroft.gui.connected", {"gui_id": "emkay", "framework": "html"}))
     GUIWebsocketHandler.synchronize(_client)
+    _stop_clears(bus, ns)
     return _client
+
+
+#: namespaces "stop" leaves on the screen: a screensaver, the idle screen
+KEEP_ON_STOP = ("ovos-skill-hygge", "ovos-skill-photo-frame", "ovos-skill-homescreen")
+
+
+def _stop_clears(bus, ns):
+    """"Stop" takes what skills show off the screen, as it takes what they
+    say: a picture or a lesson a skill put up stays until its time runs out
+    otherwise (ovos-gui leaves that to each skill's stop()). A page that asked
+    to stay (persistent), the idle screen and the screensavers stay."""
+    def clear(_message):
+        for n in list(ns.active_namespaces):
+            name = n.skill_id
+            if n.persistent or name == ns.idle_display_skill or name.startswith(KEEP_ON_STOP):
+                continue
+            ns._remove_namespace(name)
+    for topic in ("ovos.stop", "mycroft.stop"):
+        bus.on(topic, clear)
 
 
 def client():

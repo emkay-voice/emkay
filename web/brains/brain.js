@@ -1,6 +1,6 @@
 // Emkay – where Emkay thinks (issue #28, part of #27).
 //
-// The page is the body: the face (ovos-gui-visage), microphone, wake word,
+// The page is the body: the face (ovos-gui-web), microphone, wake word,
 // speaker, menu. The brain is the OpenVoiceOS it talks to:
 //
 //   local          OVOS in this browser (worker.js + Pyodide) – today's Emkay
@@ -28,7 +28,7 @@
  * @property {(type: string, data?: object, context?: object) => Promise<any>} emit
  *           send a bus message from the page
  * @property {(fn: (raw: string) => void) => void} onMessage
- *           every bus message, as the JSON string the visage expects
+ *           every bus message, as the JSON string the screen expects
  * @property {(fn: (raw: string) => void) => void} offMessage
  * @property {(kind: string, fn: (data: object) => void) => void} on
  *           the brain's own events (local: status, gui, audio, phal, model, bus)

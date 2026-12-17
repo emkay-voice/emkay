@@ -248,12 +248,8 @@ jobs:
         run: |
           pip install -q onnx
           python tools/fetch_vision_models.py vision
-      # ovos-gui-visage's Flutter web build, a pinned emkay-voice/visage-web
-      # release: upstream plus our open upstream PRs (#280)
-      - name: Fetch the new visage (web build)
-        run: python tools/fetch_visage2.py
-      # ovos-gui-web, a pinned emkay-voice/ovos-gui-web release: the
-      # experimental screen switched on in Emkay Dev (web/gui-web.js)
+      # ovos-gui-web, a pinned emkay-voice/ovos-gui-web release: the screen
+      # (web/gui-web.js)
       - name: Fetch ovos-gui-web (library build)
         run: python tools/fetch_gui_web.py
       # the Pyodide packages from its CDN, kept between builds: most builds
@@ -340,7 +336,6 @@ jobs:
           node-version: 22
       - name: What web/ fetches
         run: |
-          python tools/fetch_visage2.py
           python tools/fetch_gui_web.py
       - name: Main's newest site, with this web/ on it
         env:

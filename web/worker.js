@@ -138,7 +138,7 @@ globalThis.emkayMT = {
 let py = null;    // the Pyodide instance
 let main = null;  // the Python module emkay_mobile.worker_main
 // OVOS is up (boot has `main`): bus messages that come before it, from the
-// visage as it connects, wait for it instead of being lost (#293)
+// screen as it connects, wait for it instead of being lost (#293)
 let ovosUp;
 const ovosReady = new Promise((resolve) => { ovosUp = resolve; });
 const whenUp = (fn) => async (args) => { if (!main) await ovosReady; return fn(args); };
@@ -458,12 +458,13 @@ const promising = (fn, ...args) => (JSPI ? fn.callPromising(...args) : fn(...arg
 const commands = {
   boot,
   gui_message: whenUp(({ raw }) => promising(main.gui_message, raw)),
-  // the visage (web/visage2-shim.js): its bus socket, GUI resync, res/ files
+  // the screen (web/gui-web.js): its bus socket, GUI resync, a skill's own page files
   core_open: ({ open }) => main.core_open(open),
   ha_link: ({ on }) => main.ha_link(on),
   core_send: whenUp(({ raw }) => promising(main.core_send, raw)),
   gui_sync: whenUp(() => promising(main.gui_sync)),
   res_file: ({ path }) => main.res_file(path) ?? null,   // a Uint8Array or null
+  web_pages: () => JSON.parse(main.web_pages()),         // ["<skill>/<page>", …]: skills' own ovos-gui-web pages
   say: ({ text }) => promising(main.say, text),
   record_begin: () => promising(main.record_begin),
   wakeword: ({ name }) => promising(main.wakeword, name),

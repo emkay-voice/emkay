@@ -2,8 +2,9 @@
 
 A stock [OpenVoiceOS](https://openvoiceos.org) running **in a browser** – on a
 phone, a tablet, a TV or a Raspberry Pi in kiosk mode; no app store, no
-sideloading, nothing to install – with the Mycroft Mark II Kickstarter face
-([ovos-gui-visage](https://github.com/OscillateLabsLLC/ovos-gui-visage)) as the screen.
+sideloading, nothing to install – with Emkay's own face and screen
+([ovos-gui-web](https://github.com/emkay-voice/ovos-gui-web), a web-native GUI-1
+client that draws skills' pages like a Mark II does).
 
 "Emkay" is "MK" said out loud, a nod to Mycroft's Mark I and Mark II.
 
@@ -28,7 +29,7 @@ device gets, on the **alpha** channel, compiled to WebAssembly with
 | Core | `ovos-core[plugins]` – SkillManager, IntentService and the pipeline plugins (m2v, padatious, adapt, …) on an in-process bus |
 | Skills | the installer's default skills (ovos-core's essential, internet and audio groups), named one by one so those that cannot work in a browser are not shipped, plus skills that answer without servers (calculator, geography, geometry, NATO alphabet, morse code), short facts from Wikidata (who leads a country, where places are), jokes, reading aloud (Andersen, Grimm and 1001 Nights from Wikisource and their own sites, and your own documents), internet radio and the news, your own music from a folder on the device (the control panel's Local media page; played where the files are, nothing copied), music made on the device (karaoke, the jam band and the MIDI instrument), an exercise coach with moving pictures and the jam band playing along, good manners about swearing and auto volume (both listening to the room on the device), and Emkay's own (about Emkay, Guardian, the skill store, kiosk). The plugins of ovos-core's "plugins" group are named one by one too, without padacioso, the translation plugins (OVOS' translation servers, which a web page may not ask) and persona. Left out because they cannot work in a browser, and installable from the control panel all the same: DuckDuckGo and Wolfram Alpha (servers a web page may not read), speedtest, audio recording, dictation, IP address, diagnostics and boot-finished (they need the device itself); ovos-skill-personal gives way to Emkay's own about-emkay, and hello world (a demo) and the horoscopes (they need translation) are left out. See [`requirements/browser.txt`](requirements/browser.txt) and `boot.py`. |
 | Speech | on the device: `ovos-stt-plugin-whisper-browser` (Whisper, Røst for Danish) and `ovos-tts-plugin-piper-browser` (Piper), with OpenVoiceOS' public servers (`ovos-stt-plugin-server`, `ovos-tts-plugin-server`) as the fallback while the models download the first time; "Hey Emkay" as the wake word. Emkay's choice as a device (defaults v13, `boot.py`): what is said stays on the device, and the public servers are not used for every sentence. All of it can be changed in the settings. |
-| Screen | `ovos-gui` + `ovos-skill-homescreen`, drawn by ovos-gui-visage (the Mark II face, Flutter web build) |
+| Screen | `ovos-gui` + `ovos-skill-homescreen`, drawn by [ovos-gui-web](https://github.com/emkay-voice/ovos-gui-web) (face packs, skills' own pages, the screensavers full screen) |
 | Setup | the stock `ovos-control-panel`, in the ⚙ menu |
 | Network | a log of everything Emkay contacts, by day and service, under the listening icon ([docs/network-log.md](docs/network-log.md)) |
 | X-ray | how Emkay understood a sentence, step by step: what it heard, each pipeline stage with how sure it was and who won, what left the house, and which voice answered – with the code behind each step, and the skill's own lines to play back slowly – from *What happened?*, or opened by a skill on the bus (AI Teacher; Guardian's "show me how you understood it") ([docs/xray.md](docs/xray.md)) |
@@ -48,7 +49,7 @@ phone and restores them, so they survive clearing the browser.
 
 ```
 page (web/app.js)                 Web Worker (web/worker.js + Pyodide)
- ├─ ovos-gui-visage (frame) ◄───► BrowserGuiClient ─ ovos-gui ─┐
+ ├─ ovos-gui-web (screen)  ◄───► BrowserGuiClient ─ ovos-gui ─┐
  │   core + gui websockets       (and every bus message)       │
  ├─ microphone → 16 kHz PCM  ───► speech.heard → STT plugin    ├─ FakeBus ─ ovos-core
  ├─ speaker ◄─ WAV + visemes ◄─── speech.on_speak → TTS plugin ┘            + skills
@@ -58,13 +59,13 @@ page (web/app.js)                 Web Worker (web/worker.js + Pyodide)
 
 - `py/emkay_mobile/boot.py` starts OVOS the way `ovos_core.__main__` does.
 - `py/emkay_mobile/gui.py` makes the page a GUI client of ovos-gui. The screen
-  is ovos-gui-visage's web build in a frame
-  ([`tools/fetch_visage2.py`](tools/fetch_visage2.py) takes a pinned release of
-  [emkay-voice/visage-web](https://github.com/emkay-voice/visage-web): upstream
-  plus our open upstream PRs); [`web/visage2-shim.js`](web/visage2-shim.js) gives it the two
-  websockets its nginx sidecar gives it on a device: the bus and ovos-gui's
-  legacy GUI socket. A tap on the face or the resting screen starts listening;
-  on visage's own controls (timers, media, lists, choices) the tap is visage's.
+  is [ovos-gui-web](https://github.com/emkay-voice/ovos-gui-web)
+  ([`tools/fetch_gui_web.py`](tools/fetch_gui_web.py) takes a pinned release);
+  [`web/gui-web.js`](web/gui-web.js) gives it the two channels a GUI-1 client
+  has on a device: the bus and ovos-gui's legacy GUI socket, and places
+  Emkay's corners in its shell. A tap on the face, the resting screen or a
+  quiet part of a page starts listening; a page's own buttons (timers, media,
+  lists, choices) do what they say, and a sideways swipe goes back.
 - `py/emkay_mobile/speech.py` runs whatever STT/TTS plugin `mycroft.conf` names.
 - `web/worker.js` downloads the bundle once, caches it, and mounts IndexedDB.
 
@@ -95,7 +96,7 @@ forces a workaround:
   skipped (it only speeds queries up).
 - **ovos-gui is held at 1.5.4a1** and its websocket server is not started; the
   page is its client directly. 1.6 moved GUI clients to adapter plugins
-  (ovos-gui-plugin-visage), which is the way forward once it is released.
+  (ovos-gui-plugin-*), which is the way forward once it is released.
 - **The phone's "hardware"** is a PHAL plugin whose device is the page
   ([ovos-phal-plugin-browser](https://github.com/emkay-voice/ovos-phal-plugin-browser), its own package). Volume answers `mycroft.volume.*`
   exactly like ovos-PHAL-plugin-alsa, with the page's output gain as the
@@ -152,7 +153,7 @@ forces a workaround:
   An https page cannot play `http://` streams, so stations without an
   https address fail with a clear reason and OCP tries its next result.
   The "now playing" screen is OCP's own page (`ovos.common_play/OVOSSyncPlayer`,
-  which the visage draws). In legacy mode nothing fills it on a device
+  which the screen draws). In legacy mode nothing fills it on a device
   either (the classic OCP player did, and is deprecated), so
   [`now_playing.py`](py/emkay_mobile/now_playing.py) does, from OCP's
   results and AudioService's state, and turns its buttons into AudioService
@@ -275,7 +276,7 @@ forces a workaround:
 - **Config changes are followed over the bus** (`configuration.updated`),
   as the services on a device do; the file watcher thread is left out.
 - **The screen fills the window** on a phone, a tablet or a PC (an installed
-  app or kiosk mode alike): ovos-gui-visage lays itself out for any size.
+  app or kiosk mode alike): ovos-gui-web lays itself out for any size.
 - **Left out:** `ovos-skill-boot-finished` (waits for an audio service and a
   listener that do not exist here).
 - **Added to the "ovos" skill profile:** skills that answer without a server
@@ -363,7 +364,7 @@ the rest from app.emkay.ai's newest build (or `--from` another), cached in
 `build/try-cache/` (#292):
 
 ```bash
-python3 tools/fetch_visage2.py    # once: the visage web build
+python3 tools/fetch_gui_web.py    # once: the screen (ovos-gui-web)
 python3 tools/try_branch.py       # http://127.0.0.1:8090/
 ```
 
@@ -400,7 +401,7 @@ Ask, share an idea or show what you made in [Emkay Help](https://github.com/orgs
 
 ## License
 
-Apache-2.0. Parts that come with their own licence: ovos-gui-visage
+Apache-2.0. Parts that come with their own licence: ovos-gui-web
 (Apache-2.0), precise-onnx-js (Apache-2.0), onnxruntime-web
 (MIT), piper-wasm (MIT; it contains espeak-ng and its data, GPL-3.0, in
 `piper/`), HiveMind-js (Apache-2.0) and @noble/ciphers and @noble/hashes

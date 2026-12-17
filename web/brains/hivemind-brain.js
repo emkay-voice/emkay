@@ -233,7 +233,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
   const handlers = new Map();
   const busListeners = new Set();
   const fire = (kind, data) => { for (const fn of handlers.get(kind) || []) fn(data); };
-  /** A bus message to the page: the visage (core) and app.js' onBus (bus). */
+  /** A bus message to the page: the screen (core) and app.js' onBus (bus). */
   const local = (type, data = {}, context = {}) => {
     const raw = JSON.stringify({ type, data, context });
     for (const fn of busListeners) fn(raw);
@@ -659,15 +659,14 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       if (visemes?.length) local("enclosure.mouth.viseme_list", { start: Date.now() / 1000, visemes });
     },
     playback_ended: () => local("recognizer_loop:audio_output_end"),
-    // the visage's bus socket: what it says goes to the house
+    // the screen's bus socket: what it says goes to the house
     core_open: () => null,
     core_send: ({ raw }) => {
       const m = JSON.parse(raw);
-      // The visage looks for ovos-gui with mycroft.gui.connected and shows
-      // "GUI offline" until one answers (#124). GUI pages don't come over
-      // HiveMind yet (docs/hivemind.md), so the answer is given here: the
-      // visage opens its GUI socket, which stays empty (gui_message), and the
-      // house isn't asked.
+      // A GUI client looks for ovos-gui with mycroft.gui.connected (#124).
+      // GUI pages don't come over HiveMind yet (docs/hivemind.md), so the
+      // answer is given here: the screen's GUI socket stays empty
+      // (gui_message), and the house isn't asked.
       if (m.type === "mycroft.gui.connected") {
         local("mycroft.gui.port", { port: 18181, gui_id: m.data?.gui_id });
         return null;
