@@ -2070,7 +2070,11 @@ function openPanel(page = "", allowed = false) {
 $("panel-close").onclick = () => closeView("panel");
 
 // ------------------------------------------------------------------ menus
-$("menu-panel").onclick = () => openFromMenu("panel", () => openPanel());
+$("menu-panel").onclick = () => {
+  if (!panelOnScreen.can()) return openFromMenu("panel", () => openPanel());
+  // the panel's menu on the screen; a page it can't draw (no controlpanel.json) opens in the panel as before
+  lock.allow().then((ok) => { if (ok) { $("menu").hidden = true; panelOnScreen.menu(); } });
+};
 /** My Emkays and the house: a small card right here (connections.js); the
  * control panel's pages keep the details. */
 $("menu-my").onclick = () => connections.openMy();
@@ -2247,6 +2251,76 @@ $("screen-face").onchange = async (e) => {
 };
 
 /** The screen, in ⚙: full screen, keep it on, install as an app (also by voice, ovos-skill-kiosk). */
+/**
+ * The control panel's pages on the screen (#373): drawn by ovos-gui-web (its panel code) through the panel's own
+ * API, in Emkay's look, as a skill's page is shown – the face as the badge, × at the top. The worker signs the
+ * requests while the settings are unlocked (lock.js); a change that needs it asks for the unlock.
+ */
+const labelKey = (l) => (typeof l === "string" ? l : l && typeof l === "object" ? l.key : undefined);
+const panelOnScreen = (() => {
+  let client = null;
+  const lib = () => screenView?.lib;
+  const panel = () => (client ??= lib().httpPanel("panel/"));
+  /** What the browser allows only in a tap – full screen, installing – is done right here, in the tap. */
+  const onTap = (send, { data } = {}) => {
+    if (send === "ovos.browser-device.kiosk.fullscreen") {
+      if (data?.enabled === false) { kiosk = false; document.exitFullscreen?.().catch(() => {}); }
+      else { kiosk = true; enterKiosk(); }
+      setTimeout(redraw, 400);
+      return true;
+    }
+    if (send === "ovos.browser-device.kiosk.install") {
+      installApp().then(redraw);
+      return true;
+    }
+    return false;
+  };
+  let drawn = [];
+  const redraw = () => { for (const d of drawn) d.reload(); };
+  const stop = () => { for (const d of drawn) d.stop(); drawn = []; };
+  async function show(id, title, parts) {
+    const box = document.createElement("div");
+    box.className = "emkay-panel-pages";
+    stop();
+    const unlock = () => lock.allow().then((ok) => ok && redraw());
+    for (const part of parts) {
+      const d = await lib().openPanelPage(panel(), part.id, { lang: ovosLang, onLocked: unlock, onTap, only: part.only })
+        .catch((e) => { console.warn("[emkay] panel page", part.id, e); return false; });
+      if (!d) continue;
+      drawn.push(d);
+      box.append(d.el);
+    }
+    screenView.display.showPage(box, { id, title, closeLabel: t("close"), onClose: stop });
+  }
+  async function menu() {
+    stop();
+    const el = await lib().drawPanelMenu(panel(), {
+      lang: ovosLang, title: t("menu.panel"),
+      onOpen: async (p) => {
+        const d = await lib().openPanelPage(panel(), p.id, { lang: ovosLang, onTap, onLocked: () => lock.allow().then((ok) => ok && redraw()) })
+          .catch(() => false);
+        if (!d) {
+          // not a described page: the panel's own, in its frame as before
+          screenView.display.closePage();
+          return openPanel(String(p.path || p.id).replace(/^\//, ""), true);
+        }
+        stop();
+        drawn = [d];
+        const words = await panel().strings(ovosLang).catch(() => ({}));
+        screenView.display.showPage(d.el, { id: `panel:${p.id}`, title: (p.key && words[p.key]) || p.label || "", closeLabel: t("close"),
+          onClose: () => { stop(); } });
+      },
+    }).catch((e) => { console.warn("[emkay] panel menu", e); return null; });
+    if (!el) return openPanel("", true);
+    screenView.display.showPage(el, { id: "panel", title: t("menu.panel"), closeLabel: t("close") });
+  }
+  return {
+    /** ovos-gui-web is the screen, it has the panel code, and the panel is the local OVOS's. */
+    can: () => !!lib()?.openPanelPage && !!screenView?.display?.showPage && brain.kind === "local" && !housePanel,
+    show, menu,
+  };
+})();
+
 function screenButtons() {
   const full = !!document.fullscreenElement;
   $("screen-full").hidden = !document.documentElement.requestFullscreen || devMode;
@@ -2259,9 +2333,31 @@ function screenButtons() {
   $("menu-screen").hidden = $("screen-settings").hidden;
 }
 
-// ⚙'s sub-pages: a tile opens one over the menu; ‹ goes back to the menu, × closes it all
-$("menu-sound").onclick = () => openFromMenu("sound-page", () => { $("sound-page").hidden = false; });
-$("menu-screen").onclick = () => openFromMenu("screen-page", () => { screenButtons(); $("screen-page").hidden = false; });
+// ⚙'s sub-pages: a tile opens one over the menu; ‹ goes back to the menu, × closes it all.
+// With ovos-gui-web and the local OVOS, Sound and Screen are the control panel's own pages, shown on the
+// screen as a skill's page is (panelOnScreen, #373); without them, Emkay's own pages as before.
+$("menu-sound").onclick = () => {
+  if (panelOnScreen.can()) {
+    $("menu").hidden = true;
+    return void panelOnScreen.show("sound", t("sound.title"), [
+      // only "Microphone and speaker" of the browser device's page; the whole page is in the control panel
+      { id: "browser-device", only: (b) => [labelKey(b.heading), labelKey(b.text)].some((k) => k?.startsWith("browserdevice.sound")) },
+    ]);
+  }
+  openFromMenu("sound-page", () => { $("sound-page").hidden = false; });
+};
+$("menu-screen").onclick = () => {
+  if (panelOnScreen.can()) {
+    $("menu").hidden = true;
+    return void panelOnScreen.show("screen", t("screen.title"), [
+      // full screen, keep it on, install as an app: the browser device's (ovos-phal-plugin-browser)
+      { id: "browser-device", only: (b) => labelKey(b.heading) === "browserdevice.screen" },
+      // how it looks: Emkay's (py/emkay_screen)
+      { id: "emkay-screen" },
+    ]);
+  }
+  openFromMenu("screen-page", () => { screenButtons(); $("screen-page").hidden = false; });
+};
 for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => closeView(b.dataset.back);
 for (const b of document.querySelectorAll("[data-x]")) b.onclick = () => { returnTo.delete(b.dataset.x); $(b.dataset.x).hidden = true; };
 // the Sound tile is there when sound.js finds devices to choose between
