@@ -2061,12 +2061,23 @@ function openPanel(page = "", allowed = false) {
     // say what is happening until the page is there (the first time the
     // worker may still be building the panel, panel.py)
     $("panel-opening").hidden = false;
-    frame.addEventListener("load", () => { $("panel-opening").hidden = true; }, { once: true });
+    $("panel-missing").hidden = true;
+    frame.addEventListener("load", () => { $("panel-opening").hidden = true; panelMissing(frame, page); }, { once: true });
     frame.src = `panel/${page}`;
   }
   $("panel").hidden = false;
 }
 $("panel-close").onclick = () => closeView("panel");
+
+/** The panel answered a page it hasn't got with its bare {"detail":"Not Found"} (#367): a word instead – for
+ * My Emkay, where to add this Emkay on my.emkay.ai instead. */
+function panelMissing(frame, page) {
+  let text = "";
+  try { text = frame.contentDocument?.body?.innerText?.trim() || ""; } catch { return; }
+  if (!/^\{\s*"detail"\s*:\s*"Not Found"\s*\}$/.test(text)) return;
+  $("panel-missing").textContent = t(page === "sync" ? "panel.missing.sync" : "panel.missing");
+  $("panel-missing").hidden = false;
+}
 
 // ------------------------------------------------------------------ menus
 $("menu-panel").onclick = () => openFromMenu("panel", () => openPanel());

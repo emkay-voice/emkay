@@ -179,7 +179,7 @@ ovos-skill-autovolume
 # choose (a private GitHub repository, WebDAV), sealed with a key only your
 # devices have; skills go on a device when you say so (my.emkay.ai). Synced,
 # not connected: looks are timers, no thread that waits (Pyodide)
-ovos-PHAL-plugin-sync>=0.1.0
+ovos-PHAL-plugin-sync>=0.1.5
 ovos-skill-my-devices
 # borrowing what a browser can't do from my other devices and the house -
 # the home's lights from a Pi by the router (#191). Each Emkay keeps its own
