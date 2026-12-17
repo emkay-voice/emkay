@@ -112,6 +112,7 @@ def before_skills(setup: dict, installed=None):
         missing = _missing([str(p) for p in (setup.get("skills") or {}).get("add") or []])
         if missing:
             _install(missing)
+        _learner(setup)         # the profile's learner, also when it came after the first start
         return
     from .boot import read_user_config, _write_whole_user_config
     from ovos_config import Configuration
