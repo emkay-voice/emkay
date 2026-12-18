@@ -90,16 +90,18 @@ try {
   check(await shown("menu-backup"), "⚙ has Backup & share");
   check(!(await shown("menu-emkay-dev")), "no Emkay Dev in ⚙ at first");
   await js(`document.getElementById("menu-backup").click(); true`);
-  await sleep(300);
-  check(await shown("backup") && !(await shown("menu")), "Backup & share opens");
-  const card = await js(`document.getElementById("backup").innerText`);
+  await sleep(1200);
+  // its card, or – with ovos-gui-web's settings – the same entries in its page on the screen
+  const backup = `(document.querySelector(".emkay-own-page #menu-save-whole") ? document.querySelector(".emkay-own-page") : document.getElementById("backup"))`;
+  check(await js(`!!document.querySelector(".emkay-own-page #menu-save-whole") || !document.getElementById("backup").hidden`) && !(await shown("menu")), "Backup & share opens");
+  const card = await js(`${backup}.innerText`);
   log(`backup: ${String(card).replace(/\s+/g, " ").slice(0, 200)}`);
-  check(await js(`!!document.querySelector("#backup #menu-save-whole") && !!document.querySelector("#backup #menu-restore-whole") && !!document.querySelector("#backup #menu-share-setup")`),
+  check(await js(`!!${backup}.querySelector("#menu-save-whole") && !!${backup}.querySelector("#menu-restore-whole") && !!${backup}.querySelector("#menu-share-setup")`),
     "save, restore and share are there");
   check(/emkay\.ai\/profiles/.test(card), "it points at emkay.ai/profiles");
-  await js(`document.getElementById("backup-close").click(); true`);
-  await sleep(300);
-  check(await shown("menu"), "closing goes back to ⚙");
+  await js(`(document.querySelector(".host-page .host-back") || document.getElementById("backup-close")).click(); true`);
+  await sleep(1200);
+  check(await js(`!document.getElementById("menu").hidden || !!document.querySelector(".cp-settings")`), "closing goes back to ⚙");
   // 2. About
   await js(`document.getElementById("menu-about").click(); true`);
   await sleep(500);
