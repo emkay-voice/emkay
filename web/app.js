@@ -2290,6 +2290,8 @@ const panelOnScreen = (() => {
     lockedWords: () => (noCode() ? { text: t("panel.nocode"), button: t("panel.setcode") } : {}),
   };
   lock.onChange(() => { for (const d of drawn) d.lockChanged?.(); });
+  // ‹ goes one step back: from a page of the panel's menu to that menu, from the menu or a ⚙ tile's page to ⚙
+  const toSettings = () => { screenView.display.closePage(); $("menu-button").onclick(); };
   const stop = () => { for (const d of drawn) d.stop(); drawn = []; };
   async function show(id, title, parts) {
     const box = document.createElement("div");
@@ -2304,7 +2306,7 @@ const panelOnScreen = (() => {
       drawn.push(d);
       box.append(d.el);
     }
-    screenView.display.showPage(box, { id, title, closeLabel: t("close"), onClose: stop });
+    screenView.display.showPage(box, { id, title, closeLabel: t("close"), backLabel: t("back"), onBack: toSettings, onClose: stop });
   }
   async function menu() {
     stop();
@@ -2322,11 +2324,11 @@ const panelOnScreen = (() => {
         drawn = [d];
         const words = await panel().strings(ovosLang).catch(() => ({}));
         screenView.display.showPage(d.el, { id: `panel:${p.id}`, title: (p.key && words[p.key]) || p.label || "", closeLabel: t("close"),
-          onClose: () => { stop(); } });
+          backLabel: t("back"), onBack: () => menu(), onClose: () => { stop(); } });
       },
     }).catch((e) => { console.warn("[emkay] panel menu", e); return null; });
     if (!el) return openPanel("", true);
-    screenView.display.showPage(el, { id: "panel", title: t("menu.panel"), closeLabel: t("close") });
+    screenView.display.showPage(el, { id: "panel", title: t("menu.panel"), closeLabel: t("close"), backLabel: t("back"), onBack: toSettings });
   }
   return {
     /** ovos-gui-web is the screen, it has the panel code, and the panel is the local OVOS's. */
