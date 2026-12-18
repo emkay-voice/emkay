@@ -179,9 +179,9 @@ DISTRIBUTION = {
         # installed in a browser, so none is offered
         "companions": [],
         "pages": {
-            # Emkay's own pages: local media (emkay_local_media), how the screen looks (emkay_screen),
-            # where it hears, speaks and thinks (emkay_privacy)
-            "packages": ["emkay-local-media", "emkay-screen", "emkay-privacy"],
+            # Emkay's own pages: local media (emkay_local_media), where it hears, speaks and thinks
+            # (emkay_privacy); and how the screen looks, ovos-gui-web's own page (its python/ package)
+            "packages": ["emkay-local-media", "emkay-privacy", "ovos-gui-web"],
             # ovos-media-provider-local's own page (its folders, ~/Music) has
             # no use here: Emkay's Local media page chooses the folder (#108)
             "disabled": ["media-local"],
@@ -190,7 +190,7 @@ DISTRIBUTION = {
             "move": {"about-emkay": {"group": "everyday", "order": 95}},
             # ⚙ on Emkay's screen: these, in this order, then the whole panel (#373, web/app.js settings());
             # sound and the screen, where it listens, my Emkays and the house, the store, backup, about
-            "pinned": ["browser-device", "emkay-screen", "emkay-privacy", "sync", "peers", "skills", "backup", "about-emkay"],
+            "pinned": ["browser-device", "gui-web-screen", "emkay-privacy", "sync", "peers", "skills", "backup", "about-emkay"],
         },
     },
 }

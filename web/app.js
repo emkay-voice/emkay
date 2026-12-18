@@ -304,7 +304,16 @@ window.emkayScreen = {
  * Emkay Light (#210) draws the face in still frames, for a slow device.
  */
 function showScreen() {
-  showGuiWeb(window.emkayScreen, { light: bootInfo?.profile === "light", onFacePicker: () => $("menu-screen").click() })
+  showGuiWeb(window.emkayScreen, { light: bootInfo?.profile === "light", onFacePicker: () => $("menu-screen").click(),
+    // the control panel's Screen page (ovos-gui-web's own) asks the screen on the bus; Emkay keeps the settings
+    screen: {
+      get: () => {
+        const bed = guiWebSleep();
+        return { face: guiWebFace(), faces: GUI_WEB_FACES.map(([value, label]) => ({ value, label })),
+          speech: guiWebSpeech() !== "off", savers: guiWebSaversFull(), sleep: bed.on, sleep_from: bed.from, sleep_to: bed.to };
+      },
+      set: (changes) => onScreenSet(changes),
+    } })
     .then((g) => { screenView = g; g.mapOnline(!privacy.isLocalOnly); faceMenu(); })
     .catch((err) => console.error("[emkay] the screen (ovos-gui-web) could not start", err));
 }
@@ -1760,7 +1769,6 @@ function onBus(msg, data) {
   if (xray.onBus(msg)) return;
   if (media.onBus(msg, data)) return;
   if (localMedia.onBus(msg)) return;
-  if (msg.type === "emkay.screen") return void onScreenSet(msg.data?.set);   // the control panel's Screen page
   if (msg.type === "emkay.privacy") return void onPrivacyPage(msg.data || {}); // the privacy chip's page
   if (msg.type === "ovos.midi.pcm") return midiOut.play(msg.data);
   // ovos-skill-karaoke: while Emkay sings, the words go under the face (in
@@ -2270,20 +2278,8 @@ function faceMenu() {
   $("screen-speech").checked = guiWebSpeech() !== "off";
   $("screen-speech-row").hidden = false;
   screenButtons();
-  screenPageState();
 }
 
-/** How the screen looks, told to the worker for the control panel's Screen page (py/emkay_screen,
- * py/emkay_mobile/screen_page.py); a local brain only (the panel is the worker's). */
-function screenPageState() {
-  if (!screenView || brain.kind !== "local") return;
-  const bed = guiWebSleep();
-  call("screen_page", { state: {
-    face: guiWebFace(), faces: GUI_WEB_FACES.map(([value, label]) => ({ value, label })),
-    speech: guiWebSpeech() !== "off", savers: guiWebSaversFull(),
-    sleep: bed.on, sleep_from: bed.from, sleep_to: bed.to,
-  } }).catch(() => {});
-}
 
 /** A change from the control panel's Screen page ({set: {face?, speech?, savers?, sleep?, sleep_from?, sleep_to?}}). */
 async function onScreenSet(set = {}) {
@@ -2299,13 +2295,12 @@ async function onScreenSet(set = {}) {
 }
 // screensavers in full screen, or with the face as a badge over them; what is said as a page
 // speech bubbles: on (everything Emkay says, from the face) or off
-$("screen-speech").onchange = (e) => { screenView?.setSpeech(e.target.checked ? "always" : "off"); screenPageState(); };
-$("screen-savers").onchange = (e) => { screenView?.setSaversFull(e.target.checked); screenPageState(); };
+$("screen-speech").onchange = (e) => { screenView?.setSpeech(e.target.checked ? "always" : "off") };
+$("screen-savers").onchange = (e) => { screenView?.setSaversFull(e.target.checked) };
 // bedtime: the face sleeps between the two times once nothing has happened for ten minutes
 const sleepChanged = () => {
   screenView?.setSleep({ on: $("screen-sleep").checked, from: $("screen-sleep-from").value || "22:00", to: $("screen-sleep-to").value || "06:00" });
   $("screen-sleep-from").disabled = $("screen-sleep-to").disabled = !$("screen-sleep").checked;
-  screenPageState();
 };
 for (const id of ["screen-sleep", "screen-sleep-from", "screen-sleep-to"]) $(id).onchange = sleepChanged;
 $("screen-face").onchange = async (e) => {
@@ -2329,7 +2324,7 @@ const panelOnScreen = (() => {
   const panel = () => (client ??= lib().httpPanel("panel/"));
   const noCode = () => !lock.locked && !lock.unlocked;
   /** A pinned page Emkay has a tile for: its look from the old menu's tile, and opened the way that tile opens. */
-  const TILES = { "browser-device": "menu-sound", "emkay-screen": "menu-screen", "emkay-privacy": "privacy",
+  const TILES = { "browser-device": "menu-sound", "gui-web-screen": "menu-screen", "emkay-privacy": "privacy",
     sync: "menu-my", peers: "menu-house", skills: "menu-store", backup: "menu-backup", "about-emkay": "menu-about" };
   const tile = (p) => {
     const id = TILES[p.id];
@@ -2432,8 +2427,8 @@ $("menu-screen").onclick = () => {
     return void panelOnScreen.show("screen", t("screen.title"), [
       // full screen, keep it on, install as an app: the browser device's (ovos-phal-plugin-browser)
       { id: "browser-device", only: (b) => labelKey(b.heading) === "browserdevice.screen" },
-      // how it looks: Emkay's (py/emkay_screen)
-      { id: "emkay-screen" },
+      // how it looks: ovos-gui-web's own page (its python/ package), answered by the screen itself
+      { id: "gui-web-screen" },
     ]);
   }
   openFromMenu("screen-page", () => { screenButtons(); $("screen-page").hidden = false; });
