@@ -1979,6 +1979,8 @@ function closeView(id) {
   $(id).hidden = true;
   const back = returnTo.get(id);
   returnTo.delete(id);
+  // ⚙ is a page on the screen now: back to it, not to the old card
+  if (back === "menu" && panelOnScreen.can()) return void panelOnScreen.settings().then((ok) => { if (!ok) $("menu").hidden = false; });
   if (back) $(back).hidden = false;
 }
 
@@ -2104,8 +2106,13 @@ $("menu-house").onclick = () => {
   panelOnScreen.show("house", t("menu.house"), [{ id: "peers" }]);
 };
 /** ⚙: Emkay's settings (the device, and the way on). */
-$("menu-button").onclick = () => {
+$("menu-button").onclick = async () => {
   if (!$("menu").hidden) { $("menu").hidden = true; return; }
+  // ⚙ as a page on the screen, like the rest (#373); without ovos-gui-web's panel code, the card as before
+  if (panelOnScreen.can()) {
+    $("where").hidden = true;
+    if (await panelOnScreen.settings()) return;
+  }
   $("where").hidden = true;
   $("menu").hidden = false;
   lock.refresh().then(lockBars);
@@ -2358,32 +2365,92 @@ const panelOnScreen = (() => {
     screenView.display.showPage(box, { id, title, closeLabel: t("close"), backLabel: t("back"), onBack: toSettings,
       onClose: () => { stop(); closed?.(); } });
   }
+  /** A page of the panel's menu: drawn on the screen, or – not a described page – the panel's own in its frame. */
+  async function openNavPage(p, back) {
+    const d = await lib().openPanelPage(panel(), p.id, { lang: ovosLang, onTap, onLocked: () => lock.allow().then((ok) => ok && redraw()), ...guard })
+      .catch(() => false);
+    if (!d) {
+      screenView.display.closePage();
+      return void lock.allow().then((ok) => ok && openPanel(String(p.path || p.id).replace(/^\//, ""), true));
+    }
+    stop();
+    drawn = [d];
+    const words = await panel().strings(ovosLang).catch(() => ({}));
+    screenView.display.showPage(d.el, { id: `panel:${p.id}`, title: (p.key && words[p.key]) || p.label || "", closeLabel: t("close"),
+      backLabel: t("back"), onBack: back, onClose: () => { stop(); } });
+  }
   async function menu() {
     stop();
     const el = await lib().drawPanelMenu(panel(), {
       lang: ovosLang, title: t("menu.panel"),
-      onOpen: async (p) => {
-        const d = await lib().openPanelPage(panel(), p.id, { lang: ovosLang, onTap, onLocked: () => lock.allow().then((ok) => ok && redraw()), ...guard })
-          .catch(() => false);
-        if (!d) {
-          // not a described page: the panel's own, in its frame as before
-          screenView.display.closePage();
-          return openPanel(String(p.path || p.id).replace(/^\//, ""), true);
-        }
-        stop();
-        drawn = [d];
-        const words = await panel().strings(ovosLang).catch(() => ({}));
-        screenView.display.showPage(d.el, { id: `panel:${p.id}`, title: (p.key && words[p.key]) || p.label || "", closeLabel: t("close"),
-          backLabel: t("back"), onBack: () => menu(), onClose: () => { stop(); } });
-      },
+      onOpen: (p) => openNavPage(p, () => menu()),
     }).catch((e) => { console.warn("[emkay] panel menu", e); return null; });
     if (!el) return openPanel("", true);
     screenView.display.showPage(el, { id: "panel", title: t("menu.panel"), closeLabel: t("close"), backLabel: t("back"), onBack: toSettings });
   }
+  /**
+   * ⚙ itself, a page on the screen (#373): the pinned pages (webui.pages.pinned, Emkay's by default – py/emkay_mobile/boot.py),
+   * at most eight, in Emkay's own look, and last the whole control panel. A pinned page Emkay has a tile for opens
+   * as that tile does (its own composition of parts, or Emkay's own card); any other the panel's way. The lock bar
+   * and the storage line come along from the old menu and go back when it closes.
+   */
+  const TILES = { "browser-device": "menu-sound", "emkay-screen": "menu-screen", "emkay-privacy": "privacy",
+    sync: "menu-my", peers: "menu-house", skills: "menu-store", backup: "menu-backup", "about-emkay": "menu-about" };
+  const tileLook = (p) => {
+    const id = TILES[p.id];
+    if (!id) return null;
+    if (id === "privacy") return { label: t("privacy.chip"), image: "menu/guardian.svg" };
+    const b = $(id);
+    return { hidden: b.hidden, label: b.querySelector("b")?.textContent || "", image: b.querySelector("img")?.getAttribute("src") || "",
+      hint: b.querySelector("small")?.textContent || "" };
+  };
+  async function settings() {
+    if (!lib()?.drawPinnedMenu) return false;
+    stop();
+    lock.refresh().then(lockBars);
+    connections.render();
+    sound.render();
+    screenButtons();
+    const el = await lib().drawPinnedMenu(panel(), {
+      lang: ovosLang, max: 8, look: tileLook,
+      all: { label: t("menu.panel"), image: "menu/panel.svg", onOpen: () => $("menu-panel").onclick() },
+      onOpen: (p) => {
+        const id = TILES[p.id];
+        if (id === "privacy") return openWhere();
+        if (!id) return openNavPage(p, () => settings());
+        // Emkay's own tile: it opens its page (or card) the way it always has
+        screenView.display.closePage();
+        $(id).click();
+      },
+    }).catch((e) => { console.warn("[emkay] settings", e); return null; });
+    if (!el) return false;
+    const box = document.createElement("div");
+    box.className = "emkay-panel-pages emkay-settings";
+    const kept = [$("menu-lock"), $("storage-state")];
+    box.append(kept[0], el);
+    if (!$("menu-emkay-dev").hidden) {
+      // Emkay Dev, switched on in About: its own tile after the rest
+      const dev = document.createElement("div");
+      dev.className = "menu-grid";
+      const b = $("menu-emkay-dev").cloneNode(true);
+      b.removeAttribute("id");
+      b.onclick = () => { screenView.display.closePage(); $("menu-emkay-dev").click(); };
+      dev.append(b);
+      box.append(dev);
+    }
+    box.append(kept[1]);
+    $("menu").hidden = true;
+    screenView.display.showPage(box, { id: "settings", title: t("menu.title"), closeLabel: t("close"),
+      onClose: () => {
+        $("menu").querySelector(".card-head").after(kept[0]);
+        $("menu").querySelector(".menu-card").append(kept[1]);
+      } });
+    return true;
+  }
   return {
     /** ovos-gui-web is the screen, it has the panel code, and the panel is the local OVOS's. */
     can: () => !!lib()?.openPanelPage && !!screenView?.display?.showPage && brain.kind === "local" && !housePanel,
-    show, menu,
+    show, menu, settings,
   };
 })();
 

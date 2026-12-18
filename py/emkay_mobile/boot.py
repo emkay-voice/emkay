@@ -188,6 +188,9 @@ DISTRIBUTION = {
             # the control panel keeps its everyday pages for its own; About
             # Emkay sits there beside About all the same
             "move": {"about-emkay": {"group": "everyday", "order": 95}},
+            # ⚙ on Emkay's screen: these, in this order, then the whole panel (#373, web/app.js settings());
+            # sound and the screen, where it listens, my Emkays and the house, the store, backup, about
+            "pinned": ["browser-device", "emkay-screen", "emkay-privacy", "sync", "peers", "skills", "backup", "about-emkay"],
         },
     },
 }
