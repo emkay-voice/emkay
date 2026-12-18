@@ -204,6 +204,8 @@ export async function showGuiWeb(host, { light = false, onFacePicker } = {}) {
   }
   return {
     display,
+    /** ovos-gui-web's library: the control panel's pages and menu drawn on the screen (app.js, panelOnScreen). */
+    lib,
     setFace(name) {
       // a face chosen in ⚙ → Screen is the whole face: any parts a skill changed go
       try { localStorage.setItem(FACE_KEY, name); localStorage.removeItem(FACE_SPEC_KEY); } catch {}

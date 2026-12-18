@@ -23,7 +23,7 @@ import time
 # Emkay's own modules first: importing boot runs browser.install(), which
 # puts the stand-ins for native packages (shims/: pexpect, psutil, ...) on
 # the path; ovos-utils' security module imports pexpect
-from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, speech, xray
+from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, screen_page, speech, xray
 
 import ovos_phal_plugin_browser as phal   # the browser tab as the device
 
@@ -90,6 +90,8 @@ def start(js_post, user_config=None) -> str:
     info["room_listeners"] = []
     # your own music from a folder on the device (local_media.py, web/localmedia.js)
     local_media.start(bus, lambda payload: _post("bus", json.dumps(payload)))
+    # how the screen looks, for the control panel's Screen page (screen_page.py, emkay_screen)
+    screen_page.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     _start_media_service(bus)
     _ha_music_without_link(bus)
     _attach_media_peer(bus)
@@ -693,6 +695,11 @@ def local_media_page(state: str):
 
 def local_media_forget():
     local_media.forget()
+
+
+def screen_page_state(state: str):
+    """How the screen looks, from the page (screen_page.py)."""
+    screen_page.page_state(str(state))
 
 
 def room_audio(pcm16):

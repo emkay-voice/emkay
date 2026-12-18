@@ -186,6 +186,8 @@ def build_bundle(wheelhouse: Path, plan: dict) -> bytes:
 OWN_DISTRIBUTIONS = [
     ("emkay-local-media", "emkay_local_media",
      "[opm.media.provider]\nemkay-local = emkay_local_media:EmkayLocalMedia\n"),
+    # how the screen looks: a control panel page only (emkay_screen)
+    ("emkay-screen", "emkay_screen", ""),
 ]
 
 
