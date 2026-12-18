@@ -17,8 +17,8 @@ import sys
 import tarfile
 import urllib.request
 
-RELEASE = "v0.2.0a50"
-SHA256 = "b0f039b9cb7fecf5a46074f5123162710daa5b8d38851c232e6dadb50283744e"
+RELEASE = "v0.2.0a51"
+SHA256 = "0f677944b19537bf7b73d8d1e933273beb69b490eb18c75d591e1b971ad8979e"
 URL = f"https://github.com/emkay-voice/ovos-gui-web/releases/download/{RELEASE}/ovos-gui-web.tar.gz"
 REPO = pathlib.Path(__file__).resolve().parent.parent
 

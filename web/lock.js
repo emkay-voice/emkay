@@ -146,6 +146,12 @@ export function createLock({ call, t, can }) {
     },
     /** Unlock by hand (the bar in a menu). */
     unlock: () => ask(),
+    /** The code typed on a page of its own (ovos-gui-web's settings): true when right, and open now. */
+    async check(code, keepIt) {
+      const right = await call("unlock", { code }).catch(() => false);
+      if (right) open(!!keepIt);
+      return !!right;
+    },
     /** Lock now (the bar in a menu), also when kept unlocked on this device. */
     lockNow() {
       openUntil = 0;

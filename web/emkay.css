@@ -80,20 +80,20 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   color: #fff; text-decoration: none; text-align: center; }
 .menu-card .small { margin: 0; font-size: 12px; color: #789; text-align: center; }
 /* a menu entry: icon, name, and a line on what it is */
-.menu-card .menu-item, .emkay-own-page .menu-item { display: flex; align-items: center; gap: 12px; text-align: left;
+.menu-card .menu-item { display: flex; align-items: center; gap: 12px; text-align: left;
   padding: 10px 12px; border-radius: 14px; background: #1a2028; color: #fff;
   text-decoration: none; font-size: 16px; }
 .menu-card .menu-item:active, .menu-card .menu-item:hover { background: #232c38; }
-.menu-card .menu-item[hidden], .emkay-own-page .menu-item[hidden] { display: none; }
+.menu-card .menu-item[hidden] { display: none; }
 /* the developers' corner, in About */
 .menu-dev { display: flex; flex-direction: column; gap: 10px; }
 .menu-dev[hidden] { display: none; }
 .menu-dev { margin-top: 14px; padding-top: 6px; border-top: 1px solid #2d3a48; }
 .menu-dev p.small { margin: 6px 0; }
-.menu-card .menu-item img, .emkay-own-page .menu-item img { width: 40px; height: 40px; border-radius: 9px; flex: none; }
-.menu-card .menu-item span, .emkay-own-page .menu-item span { display: flex; flex-direction: column; min-width: 0; }
-.menu-card .menu-item b, .emkay-own-page .menu-item b { font-weight: 600; }
-.menu-card .menu-item small, .emkay-own-page .menu-item small { font-size: 12px; color: #8a96a8; line-height: 1.3; }
+.menu-card .menu-item img { width: 40px; height: 40px; border-radius: 9px; flex: none; }
+.menu-card .menu-item span { display: flex; flex-direction: column; min-width: 0; }
+.menu-card .menu-item b { font-weight: 600; }
+.menu-card .menu-item small { font-size: 12px; color: #8a96a8; line-height: 1.3; }
 .menu-card { gap: 10px; max-height: 100%; overflow-y: auto; }
 .menu-card a { color: #8ab; }
 
@@ -243,8 +243,8 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 /* "Where should Emkay think?" (brains/choose.js): the menu's look, over the boot screen too */
 .brain-choice { z-index: 65; }
 .brain-choice[hidden] { display: none; }
-.menu-card .menu-item.current, .emkay-own-page .menu-item.current { outline: 2px solid #22a7f0; }
-.menu-card .menu-item:disabled, .emkay-own-page .menu-item:disabled { opacity: .45; }
+.menu-card .menu-item.current { outline: 2px solid #22a7f0; }
+.menu-card .menu-item:disabled { opacity: .45; }
 /* first start: the quiet way to an assistant in the house */
 .network-list td.blocked { color: #7d7; }   /* refused in local only (netlog.js) */
 /* "Connect to my Home Assistant", under "on this device" in the brain choice */
@@ -573,13 +573,13 @@ body:has(#type:not([hidden])) #gui-web .gui1-display { --gui1-inset-bottom: 72px
 /* The control panel's pages on the screen (app.js panelOnScreen): parts of pages one under the other */
 .emkay-panel-pages, .cp-pages { display: flex; flex-direction: column; gap: 18px; }
 
-/* Emkay's own cards as pages on the screen (#373, cardAsPage): their entries as rows, the store's site filling it */
-.emkay-own-page { display: flex; flex-direction: column; gap: 10px; }
-.emkay-own-page .menu-item { width: 100%; }
+/* Emkay's own cards as pages on the screen (#373, cardAsPage): in the panel's pages' look – their entries as the
+   rows of ovos-gui-web's list (.cp-menu .cp-list .cp-row), the store's site filling it */
+.emkay-own-page [hidden] { display: none !important; }
+.emkay-own-page .cp-row .cp-img { width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.emkay-own-page .cp-row .cp-from { white-space: normal; }
+.emkay-own-page .cp-row:disabled { opacity: .45; cursor: default; }
+.emkay-own-page .cp-row.current { box-shadow: inset 3px 0 0 var(--accent, #22a7f0); }
+.emkay-own-page > .small { margin: 0; font-size: .85em; color: var(--muted, #8a96a8); }
 .emkay-store-page { display: flex; }
 .emkay-store-page iframe { flex: 1; width: 100%; height: min(72vh, 900px); border: 0; border-radius: 16px; background: #fff; }
-/* on the screen a page's buttons are round (ovos-gui-web): an entry stays a row like in the card */
-.gui1-display .page .emkay-own-page button.menu-item { border: 0; border-radius: 14px; padding: 10px 12px; min-height: 60px;
-  background: #1a2028; color: #fff; font-size: 16px; }
-.gui1-display .page .emkay-own-page button.menu-item:hover { background: #232c38; }
-.emkay-own-page .small { margin: 0; font-size: 12px; color: #789; }

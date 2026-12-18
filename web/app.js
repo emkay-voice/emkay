@@ -2352,6 +2352,11 @@ const panelOnScreen = (() => {
         allow: () => lock.allow(),
         words: () => (noCode() ? { text: t("panel.nocode"), button: t("panel.setcode") } : {}),
         ready: () => lock.known(),
+        // locked, the panel can't be read: a page asks for the code where it would be, in the pages' look
+        locked: () => lock.locked,
+        tryCode: (code, keep) => lock.check(code, keep),
+        codeWords: () => ({ title: t("lock.locked"), hint: t("lock.hint"), unlock: t("lock.unlock"), wrong: t("lock.wrong"),
+          keep: t("lock.keep"), keepHint: t("lock.keep_hint") }),
         onChange: (fn) => lock.onChange(fn),
       },
       tile,
@@ -2918,11 +2923,37 @@ function cardAsPage(id, title, card, extra = []) {
   const nodes = [...$(card).querySelector(".menu-card").children]
     .filter((n) => !n.matches(".card-x, .card-title, .card-head"));
   const marks = nodes.map((n) => { const m = document.createComment(id); n.before(m); return m; });
+  // in the look of the panel's pages (ovos-gui-web's list rows): the card's entries dressed as rows while they are
+  // here, as they were when they go back
   const box = document.createElement("div");
-  box.className = "emkay-own-page";
-  box.append(...nodes, ...extra);
+  box.className = "cp-menu emkay-own-page";
+  const list = document.createElement("div");
+  list.className = "cp-list";
+  const undo = [];
+  const dress = (n, cls) => { if (n && !n.classList.contains(cls)) { n.classList.add(cls); undo.push(() => n.classList.remove(cls)); } };
+  const rest = [];
+  for (const n of nodes) {
+    if (!n.matches("button.menu-item")) { rest.push(n); continue; }
+    dress(n, "cp-row");
+    dress(n.querySelector(":scope > img"), "cp-img");
+    dress(n.querySelector(":scope > span"), "cp-row-text");
+    dress(n.querySelector("b"), "cp-name");
+    dress(n.querySelector("small"), "cp-from");
+    const go = document.createElement("span");
+    go.className = "cp-go";
+    go.setAttribute("aria-hidden", "true");
+    go.textContent = "›";
+    n.append(go);
+    undo.push(() => go.remove());
+    list.append(n);
+  }
+  if (list.childElementCount) box.append(list);
+  box.append(...rest, ...extra);
   $("menu").hidden = true;
-  panelOnScreen.show(id, title, [], box, () => nodes.forEach((n, i) => marks[i].replaceWith(n)));
+  panelOnScreen.show(id, title, [], box, () => {
+    undo.forEach((f) => f());
+    nodes.forEach((n, i) => marks[i].replaceWith(n));
+  });
 }
 
 $("menu-emkay-dev").onclick = () => {
