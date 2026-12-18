@@ -2293,7 +2293,8 @@ const panelOnScreen = (() => {
   // ‹ goes one step back: from a page of the panel's menu to that menu, from the menu or a ⚙ tile's page to ⚙
   const toSettings = () => { screenView.display.closePage(); $("menu-button").onclick(); };
   const stop = () => { for (const d of drawn) d.stop(); drawn = []; };
-  async function show(id, title, parts) {
+  /** Pages (or parts of them) one under the other; `extra`, an element of Emkay's own, under them. */
+  async function show(id, title, parts, extra = null, closed = null) {
     const box = document.createElement("div");
     box.className = "emkay-panel-pages";
     stop();
@@ -2306,7 +2307,9 @@ const panelOnScreen = (() => {
       drawn.push(d);
       box.append(d.el);
     }
-    screenView.display.showPage(box, { id, title, closeLabel: t("close"), backLabel: t("back"), onBack: toSettings, onClose: stop });
+    if (extra) box.append(extra);
+    screenView.display.showPage(box, { id, title, closeLabel: t("close"), backLabel: t("back"), onBack: toSettings,
+      onClose: () => { stop(); closed?.(); } });
   }
   async function menu() {
     stop();
@@ -2503,6 +2506,16 @@ brain.on("restart", (d) => {
 
 /** About: who made Emkay and what it stands on; version, build and date. */
 $("menu-about").onclick = async () => {
+  if (panelOnScreen.can()) {
+    // ovos-skill-about-emkay's page (version, thanks, news), with Emkay's own Dev switch under it (#373)
+    $("menu").hidden = true;
+    showEmkayDev();
+    const dev = $("about-dev").closest(".menu-dev");
+    return void panelOnScreen.show("about", t("menu.about"), [{ id: "about-emkay" }], dev.hidden ? null : dev, () => {
+      // the switch goes back to Emkay's own About, where it lives without a panel
+      $("about").querySelector(".menu-dev-home")?.after(dev);
+    });
+  }
   returnTo.set("about", "menu");
   $("menu").hidden = true;
   $("about").hidden = false;
