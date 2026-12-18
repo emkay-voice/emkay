@@ -23,7 +23,7 @@ import time
 # Emkay's own modules first: importing boot runs browser.install(), which
 # puts the stand-ins for native packages (shims/: pexpect, psutil, ...) on
 # the path; ovos-utils' security module imports pexpect
-from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, screen_page, speech, xray
+from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, privacy_page, screen_page, speech, xray
 
 import ovos_phal_plugin_browser as phal   # the browser tab as the device
 
@@ -92,6 +92,8 @@ def start(js_post, user_config=None) -> str:
     local_media.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     # how the screen looks, for the control panel's Screen page (screen_page.py, emkay_screen)
     screen_page.start(bus, lambda payload: _post("bus", json.dumps(payload)))
+    # where it hears, speaks and thinks, and what it sent out: the privacy chip's page (privacy_page.py, emkay_privacy)
+    privacy_page.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     _start_media_service(bus)
     _ha_music_without_link(bus)
     _attach_media_peer(bus)
@@ -695,6 +697,11 @@ def local_media_page(state: str):
 
 def local_media_forget():
     local_media.forget()
+
+
+def privacy_page_state(state: str):
+    """Where Emkay hears, speaks and thinks, from the page (privacy_page.py)."""
+    privacy_page.page_state(str(state))
 
 
 def screen_page_state(state: str):

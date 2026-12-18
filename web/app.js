@@ -53,11 +53,22 @@ onLangChange(() => { apply(); bootStatus(lastStatus.key, undefined, lastStatus.v
  * "Where does Emkay hear, speak and think?", each line opening where it is
  * changed; ⚙ is Emkay's settings. Left: what just happened (happened.js).
  */
+let privacyTold = "";
 const privacy = createPrivacy({ t, $, openSettings: () => openWhere(),
   isLocked: () => { try { return lock.locked; } catch { return false; } },   // lock: made with the brain, below
-  openRow: (kind) => {
+  // how things stand, for the control panel's page (py/emkay_privacy): told when it changes
+  onRender: (now) => {
+    const said = JSON.stringify(now);
+    try {
+      if (said === privacyTold || brain.kind !== "local") return;   // brain and call: made below
+      privacyTold = said;
+      call("privacy_page", { state: now }).catch(() => { privacyTold = ""; });
+    } catch { privacyTold = ""; }
+  },
+  /** Where `kind` is changed: Emkay's own choosers; `back` when they close (the page, or the old card). */
+  openRow: (kind, back = null) => {
     $("where").hidden = true;
-    const back = () => { $("where").hidden = false; privacy.render(); };
+    back ??= () => { $("where").hidden = false; privacy.render(); };
     // where Emkay listens and speaks: Emkay's own menus, like where it thinks (#151) –
     // with the house too: in the house, here on the device, or the browser's own
     if (kind === "think" || !brain.can.speech) return chooseBrain(brain.kind, back, () => lock.allow());
@@ -1750,6 +1761,7 @@ function onBus(msg, data) {
   if (media.onBus(msg, data)) return;
   if (localMedia.onBus(msg)) return;
   if (msg.type === "emkay.screen") return void onScreenSet(msg.data?.set);   // the control panel's Screen page
+  if (msg.type === "emkay.privacy") return void onPrivacyPage(msg.data || {}); // the privacy chip's page
   if (msg.type === "ovos.midi.pcm") return midiOut.play(msg.data);
   // ovos-skill-karaoke: while Emkay sings, the words go under the face (in
   // karaoke mode the skill's own screen shows them)
@@ -2112,6 +2124,12 @@ function browserVoiceWhere() {
 /** The listening icon's menu: where Emkay hears, speaks and thinks. */
 function openWhere() {
   $("menu").hidden = true;
+  // where Emkay hears, speaks and thinks, as a page on the screen like the rest (py/emkay_privacy, #373)
+  if (panelOnScreen.can()) {
+    privacyTold = "";
+    privacy.render();
+    return void panelOnScreen.show("privacy", t("privacy.title"), [{ id: "emkay-privacy" }]);
+  }
   localOnlySwitch();
   profileSwitch();
   $("where").hidden = false;
@@ -2147,6 +2165,17 @@ for (const id of ["menu-lock", "where-lock"]) {
 onLangChange(lockBars);
 lock.onChange(() => { lockBars(); privacy.render(); });
 $("where-close").onclick = () => { $("where").hidden = true; };
+
+/** From the privacy chip's page (py/emkay_mobile/privacy_page.py): Emkay Light changed – start again –
+ * or the network log was cleared (what is not written yet goes too). */
+async function onPrivacyPage(data) {
+  if (data.clear) await call("net_clear").catch(() => {});
+  if (data.restart) {
+    caption(t("light.restart"), null, 4000);
+    await call("sync").catch(() => {});
+    setTimeout(() => location.reload(), 1200);
+  }
+}
 
 /** Local only: the same bus message as "go offline" by voice (ovos-skill-guardian),
  * answered by the PHAL plugin; the switch follows its answer. */
@@ -2275,6 +2304,12 @@ const panelOnScreen = (() => {
   const panel = () => (client ??= lib().httpPanel("panel/"));
   /** What the browser allows only in a tap – full screen, installing – is done right here, in the tap. */
   const onTap = (send, { data } = {}) => {
+    if (send === "ovos.emkay.privacy.change") {
+      // Emkay's own choosers, over the page; closing them comes back to it
+      screenView.display.closePage();
+      privacy.openRow(data?.kind, () => openWhere());
+      return true;
+    }
     if (send === "ovos.browser-device.kiosk.fullscreen") {
       if (data?.enabled === false) { kiosk = false; document.exitFullscreen?.().catch(() => {}); }
       else { kiosk = true; enterKiosk(); }
