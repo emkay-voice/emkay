@@ -2049,7 +2049,22 @@ function openStore() {
   if (!frame.getAttribute("src")) frame.src = `${STORE_ORIGIN}/?in=emkay&lang=${encodeURIComponent(ovosLang || "")}`;
   $("store").hidden = false;
 }
-$("menu-store").onclick = (e) => { e.preventDefault(); openFromMenu("store", openStore); };
+$("menu-store").onclick = (e) => {
+  e.preventDefault();
+  // the store's site in a page on the screen, the face as the badge and ‹ back to ⚙, as every other page
+  if (panelOnScreen.can()) {
+    const frame = $("store-frame");
+    const box = document.createElement("div");
+    box.className = "emkay-store-page";
+    const mark = document.createComment("store");
+    frame.before(mark);
+    box.append(frame);
+    if (!frame.getAttribute("src")) frame.src = `${STORE_ORIGIN}/?in=emkay&lang=${encodeURIComponent(ovosLang || "")}`;
+    $("menu").hidden = true;
+    return void panelOnScreen.show("store", t("menu.store"), [], box, () => mark.replaceWith(frame));
+  }
+  openFromMenu("store", openStore);
+};
 
 /**
  * Show the OpenVoiceOS settings over the face.
@@ -2970,14 +2985,34 @@ if (devMode) emkayDevFirst();
 if (brain.can.install) call("gh_installed").then((l) => { if (l?.length) emkayDevFirst(); }).catch(() => {});
 showEmkayDev();
 $("about-dev").onchange = () => setEmkayDev($("about-dev").checked);
-$("menu-emkay-dev").onclick = () => openFromMenu("emkay-dev", () => {
-  $("emkay-dev").hidden = false;
+/**
+ * One of Emkay's own cards as a page on the screen (#373), like the panel's: its entries move into the page while
+ * it is shown and back when it closes. For what only Emkay has – the whole Emkay in this browser, its developer
+ * tools, the store's site – and no control panel page could do.
+ */
+function cardAsPage(id, title, card, extra = []) {
+  const nodes = [...$(card).querySelector(".menu-card").children]
+    .filter((n) => !n.matches(".card-x, .card-title, .card-head"));
+  const marks = nodes.map((n) => { const m = document.createComment(id); n.before(m); return m; });
+  const box = document.createElement("div");
+  box.className = "emkay-own-page";
+  box.append(...nodes, ...extra);
+  $("menu").hidden = true;
+  panelOnScreen.show(id, title, [], box, () => nodes.forEach((n, i) => marks[i].replaceWith(n)));
+}
+
+$("menu-emkay-dev").onclick = () => {
   terminal.refresh($("menu-terminal"));
-});
+  if (panelOnScreen.can()) return cardAsPage("emkay-dev", t("menu.emkaydev"), "emkay-dev");
+  openFromMenu("emkay-dev", () => { $("emkay-dev").hidden = false; });
+};
 $("emkay-dev-close").onclick = () => closeView("emkay-dev");
 
 // Backup & share (#339): the whole Emkay saved and back, and a setup link
-$("menu-backup").onclick = () => openFromMenu("backup", () => { $("backup").hidden = false; });
+$("menu-backup").onclick = () => {
+  if (panelOnScreen.can()) return cardAsPage("backup", t("menu.backup"), "backup");
+  openFromMenu("backup", () => { $("backup").hidden = false; });
+};
 $("backup-close").onclick = () => closeView("backup");
 
 $("menu-github").onclick = () => {
