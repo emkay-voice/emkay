@@ -2324,7 +2324,7 @@ const panelOnScreen = (() => {
   const panel = () => (client ??= lib().httpPanel("panel/"));
   const noCode = () => !lock.locked && !lock.unlocked;
   /** A pinned page Emkay has a tile for: its look from the old menu's tile, and opened the way that tile opens. */
-  const TILES = { "browser-device": "menu-sound", "gui-web-screen": "menu-screen", "emkay-privacy": "privacy",
+  const TILES = { "browser-device": "menu-sound", "screen": "menu-screen", "emkay-privacy": "privacy",
     sync: "menu-my", peers: "menu-house", skills: "menu-store", backup: "menu-backup", "about-emkay": "menu-about" };
   const tile = (p) => {
     const id = TILES[p.id];
@@ -2428,7 +2428,7 @@ $("menu-screen").onclick = () => {
       // full screen, keep it on, install as an app: the browser device's (ovos-phal-plugin-browser)
       { id: "browser-device", only: (b) => labelKey(b.heading) === "browserdevice.screen" },
       // how it looks: ovos-gui-web's own page (its python/ package), answered by the screen itself
-      { id: "gui-web-screen" },
+      { id: "screen" },
     ]);
   }
   openFromMenu("screen-page", () => { screenButtons(); $("screen-page").hidden = false; });
