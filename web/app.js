@@ -2103,7 +2103,8 @@ $("panel-close").onclick = () => closeView("panel");
 $("menu-panel").onclick = () => {
   if (!panelOnScreen.can()) return openFromMenu("panel", () => openPanel());
   // the panel's menu on the screen; a page it can't draw (no controlpanel.json) opens in the panel as before
-  lock.allow().then((ok) => { if (ok) { $("menu").hidden = true; panelOnScreen.menu(); } });
+  $("menu").hidden = true;
+  panelOnScreen.menu().then((ok) => { if (!ok) openPanel("", true); });
 };
 /** My Emkays and the house: a small card right here (connections.js); the
  * control panel's pages keep the details. */
@@ -2321,154 +2322,82 @@ $("screen-face").onchange = async (e) => {
  */
 const labelKey = (l) => (typeof l === "string" ? l : l && typeof l === "object" ? l.key : undefined);
 const panelOnScreen = (() => {
-  let client = null;
+  // ⚙ and the control panel's pages on the screen are ovos-gui-web's settings shell (createSettings, ovos-gui-web#8):
+  // the same for every host. Emkay only configures it – its lock, its own tiles and cards, the panel's frame.
+  let client = null, shell = null;
   const lib = () => screenView?.lib;
   const panel = () => (client ??= lib().httpPanel("panel/"));
-  /** What the browser allows only in a tap – full screen, installing – is done right here, in the tap. */
-  const onTap = (send, { data } = {}) => {
-    if (send === "ovos.emkay.privacy.change") {
-      // Emkay's own choosers, over the page; closing them comes back to it
-      screenView.display.closePage();
-      privacy.openRow(data?.kind, () => openWhere());
-      return true;
-    }
-    if (send === "ovos.browser-device.kiosk.fullscreen") {
-      if (data?.enabled === false) { kiosk = false; document.exitFullscreen?.().catch(() => {}); }
-      else { kiosk = true; enterKiosk(); }
-      setTimeout(redraw, 400);
-      return true;
-    }
-    if (send === "ovos.browser-device.kiosk.install") {
-      installApp().then(redraw);
-      return true;
-    }
-    return false;
-  };
-  let drawn = [];
-  const redraw = () => { for (const d of drawn) d.reload(); };
-  // the buttons that need the settings unlocked are greyed out while they can't be used, with a bar saying why
-  // and what to do: unlock – or, with no code set yet, set one in the panel's setup guide (its first step)
   const noCode = () => !lock.locked && !lock.unlocked;
-  const guard = {
-    canChange: () => lock.unlocked,
-    onUnlock: async () => {
-      if (noCode()) { screenView.display.closePage(); openPanel("setup"); return false; }
-      await lock.unlock();
-      return lock.unlocked;
-    },
-    lockedWords: () => (noCode() ? { text: t("panel.nocode"), button: t("panel.setcode") } : {}),
-  };
-  lock.onChange(() => { for (const d of drawn) d.lockChanged?.(); });
-  // ‹ goes one step back: from a page of the panel's menu to that menu, from the menu or a ⚙ tile's page to ⚙
-  // the new page takes the old one's place: closing it first would let the face grow and shrink again
-  const toSettings = () => { $("menu-button").onclick(); };
-  const stop = () => { for (const d of drawn) d.stop(); drawn = []; };
-  /** Pages (or parts of them) one under the other; `extra`, an element of Emkay's own, under them. */
-  async function show(id, title, parts, extra = null, closed = null) {
-    const box = document.createElement("div");
-    box.className = "emkay-panel-pages";
-    stop();
-    const unlock = () => lock.allow().then((ok) => ok && redraw());
-    await lock.known();
-    for (const part of parts) {
-      const d = await lib().openPanelPage(panel(), part.id, { lang: ovosLang, onLocked: unlock, onTap, only: part.only, ...guard })
-        .catch((e) => { console.warn("[emkay] panel page", part.id, e); return false; });
-      if (!d) continue;
-      drawn.push(d);
-      box.append(d.el);
-    }
-    if (extra) box.append(extra);
-    screenView.display.showPage(box, { id, title, closeLabel: t("close"), backLabel: t("back"), onBack: toSettings,
-      onClose: () => { stop(); closed?.(); } });
-  }
-  /** A page of the panel's menu: drawn on the screen, or – not a described page – the panel's own in its frame. */
-  async function openNavPage(p, back) {
-    const d = await lib().openPanelPage(panel(), p.id, { lang: ovosLang, onTap, onLocked: () => lock.allow().then((ok) => ok && redraw()), ...guard })
-      .catch(() => false);
-    if (!d) {
-      screenView.display.closePage();
-      return void lock.allow().then((ok) => ok && openPanel(String(p.path || p.id).replace(/^\//, ""), true));
-    }
-    stop();
-    drawn = [d];
-    const words = await panel().strings(ovosLang).catch(() => ({}));
-    screenView.display.showPage(d.el, { id: `panel:${p.id}`, title: (p.key && words[p.key]) || p.label || "", closeLabel: t("close"),
-      backLabel: t("back"), onBack: back, onClose: () => { stop(); } });
-  }
-  async function menu() {
-    stop();
-    const el = await lib().drawPanelMenu(panel(), {
-      // the page's own head says "Control panel" already
-      lang: ovosLang,
-      onOpen: (p) => openNavPage(p, () => menu()),
-    }).catch((e) => { console.warn("[emkay] panel menu", e); return null; });
-    if (!el) return openPanel("", true);
-    screenView.display.showPage(el, { id: "panel", title: t("menu.panel"), closeLabel: t("close"), backLabel: t("back"), onBack: toSettings });
-  }
-  /**
-   * ⚙ itself, a page on the screen (#373): the pinned pages (webui.pages.pinned, Emkay's by default – py/emkay_mobile/boot.py),
-   * at most eight, in Emkay's own look, and last the whole control panel. A pinned page Emkay has a tile for opens
-   * as that tile does (its own composition of parts, or Emkay's own card); any other the panel's way. The lock bar
-   * and the storage line come along from the old menu and go back when it closes.
-   */
+  /** A pinned page Emkay has a tile for: its look from the old menu's tile, and opened the way that tile opens. */
   const TILES = { "browser-device": "menu-sound", "emkay-screen": "menu-screen", "emkay-privacy": "privacy",
     sync: "menu-my", peers: "menu-house", skills: "menu-store", backup: "menu-backup", "about-emkay": "menu-about" };
-  const tileLook = (p) => {
+  const tile = (p) => {
     const id = TILES[p.id];
     if (!id) return null;
-    if (id === "privacy") return { label: t("privacy.chip"), image: "menu/guardian.svg" };
+    if (id === "privacy") return { label: t("privacy.chip"), image: "menu/guardian.svg", open: () => openWhere() };
     const b = $(id);
     return { hidden: b.hidden, label: b.querySelector("b")?.textContent || "", image: b.querySelector("img")?.getAttribute("src") || "",
-      hint: b.querySelector("small")?.textContent || "" };
+      hint: b.querySelector("small")?.textContent || "", open: () => b.click() };
   };
-  async function settings() {
-    if (!lib()?.drawPinnedMenu) return false;
-    stop();
-    lock.refresh().then(lockBars);
-    connections.render();
-    sound.render();
-    screenButtons();
-    const el = await lib().drawPinnedMenu(panel(), {
-      lang: ovosLang, max: 8, look: tileLook,
-      all: { label: t("menu.panel"), image: "menu/panel.svg", onOpen: () => $("menu-panel").onclick() },
-      onOpen: (p) => {
-        const id = TILES[p.id];
-        if (id === "privacy") return openWhere();
-        if (!id) return openNavPage(p, () => settings());
-        // Emkay's own tile: it opens its page (or card) the way it always has – in place of this one, the face staying
-        $(id).click();
+  function settings() {
+    if (shell || !lib()?.createSettings) return shell;
+    shell = lib().createSettings(screenView.display, {
+      panel: panel(), lang: () => ovosLang,
+      words: () => ({ settings: t("menu.title"), all: t("menu.panel"), close: t("close"), back: t("back") }),
+      allImage: "menu/panel.svg",
+      // the buttons that need the settings unlocked are greyed out while they can't be used, with a bar saying why
+      // and what to do: unlock – or, with no code set yet, set one in the panel's setup guide (its first step)
+      lock: {
+        canChange: () => lock.unlocked,
+        unlock: async () => {
+          if (noCode()) { screenView.display.closePage(); openPanel("setup"); return false; }
+          await lock.unlock();
+          return lock.unlocked;
+        },
+        allow: () => lock.allow(),
+        words: () => (noCode() ? { text: t("panel.nocode"), button: t("panel.setcode") } : {}),
+        ready: () => lock.known(),
+        onChange: (fn) => lock.onChange(fn),
       },
-    }).catch((e) => { console.warn("[emkay] settings", e); return null; });
-    if (!el) return false;
-    const box = document.createElement("div");
-    box.className = "emkay-panel-pages emkay-settings";
-    const kept = [$("menu-lock"), $("storage-state")];
-    box.append(kept[0], el);
-    if (!$("menu-emkay-dev").hidden) {
+      tile,
       // Emkay Dev, switched on in About: a tile like the rest, after them
-      const old = $("menu-emkay-dev");
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "cp-tile";
-      const img = Object.assign(document.createElement("img"), { className: "cp-img", alt: "", src: old.querySelector("img").getAttribute("src") });
-      const name = Object.assign(document.createElement("span"), { className: "cp-name", textContent: old.querySelector("b").textContent });
-      b.append(img, name);
-      b.onclick = () => old.click();
-      el.querySelector(".cp-tiles")?.append(b);
-    }
-    box.append(kept[1]);
-    $("menu").hidden = true;
-    screenView.display.showPage(box, { id: "settings", title: t("menu.title"), closeLabel: t("close"),
-      onClose: () => {
-        $("menu").querySelector(".card-head").after(kept[0]);
-        $("menu").querySelector(".menu-card").append(kept[1]);
-      } });
-    return true;
+      extraTiles: () => ($("menu-emkay-dev").hidden ? [] : [{ label: $("menu-emkay-dev").querySelector("b").textContent,
+        image: $("menu-emkay-dev").querySelector("img").getAttribute("src"), open: () => $("menu-emkay-dev").click() }]),
+      // the lock bar and the storage line come along from the old menu, and go back when ⚙ closes
+      around: () => {
+        const top = $("menu-lock"), bottom = $("storage-state");
+        return { top: [top], bottom: [bottom], closed: () => {
+          $("menu").querySelector(".card-head").after(top);
+          $("menu").querySelector(".menu-card").append(bottom);
+        } };
+      },
+      beforeOpen: () => {
+        $("menu").hidden = true;
+        lock.refresh().then(lockBars);
+        connections.render();
+        sound.render();
+        screenButtons();
+      },
+      // a page the screen can't draw: the panel's own, in its frame as before
+      openFrame: (path) => openPanel(path, true),
+      onTap: (send, { data } = {}) => {
+        if (send !== "ovos.emkay.privacy.change") return false;
+        // Emkay's own choosers, over the page; closing them comes back to it
+        screenView.display.closePage();
+        privacy.openRow(data?.kind, () => openWhere());
+        return true;
+      },
+      fullscreen: (on) => { kiosk = on; if (on) enterKiosk(); else document.exitFullscreen?.().catch(() => {}); },
+      install: () => installApp(),
+    });
+    return shell;
   }
   return {
-    /** ovos-gui-web is the screen, it has the panel code, and the panel is the local OVOS's. */
-    can: () => !!lib()?.openPanelPage && !!screenView?.display?.showPage && brain.kind === "local" && !housePanel,
-    show, menu, settings,
+    /** ovos-gui-web is the screen, it has the settings shell, and the panel is the local OVOS's. */
+    can: () => !!lib()?.createSettings && !!screenView?.display?.showPage && brain.kind === "local" && !housePanel,
+    show: (...args) => settings().show(...args),
+    menu: () => settings().menu(),
+    settings: () => settings().open(),
   };
 })();
 

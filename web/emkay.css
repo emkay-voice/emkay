@@ -571,7 +571,7 @@ body:has(#type:not([hidden])) .caption { bottom: calc(max(8px, env(safe-area-ins
 body:has(#type:not([hidden])) #gui-web .gui1-display { --gui1-inset-bottom: 72px !important; }
 
 /* The control panel's pages on the screen (app.js panelOnScreen): parts of pages one under the other */
-.emkay-panel-pages { display: flex; flex-direction: column; gap: 18px; }
+.emkay-panel-pages, .cp-pages { display: flex; flex-direction: column; gap: 18px; }
 
 /* Emkay's own cards as pages on the screen (#373, cardAsPage): their entries as rows, the store's site filling it */
 .emkay-own-page { display: flex; flex-direction: column; gap: 10px; }
