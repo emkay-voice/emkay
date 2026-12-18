@@ -481,6 +481,8 @@ const commands = {
   local_media_forget: () => main.local_media_forget(),
   // how the screen looks, for the control panel's Screen page (py/emkay_mobile/screen_page.py)
   screen_page: whenUp(({ state }) => main.screen_page_state(JSON.stringify(state))),
+  // where Emkay hears, speaks and thinks, for the privacy chip's page (py/emkay_mobile/privacy_page.py)
+  privacy_page: whenUp(({ state }) => main.privacy_page_state(JSON.stringify(state))),
   room_audio: ({ pcm }) => promising(main.room_audio, new Uint8Array(pcm)),
   heard: ({ pcm, rate }) => promising(main.heard, new Uint8Array(pcm), rate),
   recorded: ({ pcm, rate, name }) => promising(main.recorded, new Uint8Array(pcm), rate, name),

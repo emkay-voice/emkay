@@ -188,6 +188,8 @@ OWN_DISTRIBUTIONS = [
      "[opm.media.provider]\nemkay-local = emkay_local_media:EmkayLocalMedia\n"),
     # how the screen looks: a control panel page only (emkay_screen)
     ("emkay-screen", "emkay_screen", ""),
+    # where Emkay hears, speaks and thinks, and what it sent out: the privacy chip's page (emkay_privacy)
+    ("emkay-privacy", "emkay_privacy", ""),
 ]
 
 

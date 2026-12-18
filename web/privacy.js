@@ -129,8 +129,10 @@ export function whereOf(part) {
  * @param {() => void} o.openSettings   opens "Where does Emkay hear, speak and think?"
  * @param {(kind: "hear"|"voice"|"think") => void} o.openRow   opens where that is changed
  * @param {() => boolean} [o.isLocked]   the settings are locked (lock.js): a lock instead of ›
+ * @param {(now: object) => void} [o.onRender]   how things stand, in words, after each change
+ *   ({hear, voice, think, room, local_only}: the control panel's page, emkay_privacy)
  */
-export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => false }) {
+export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => false, onRender = () => {} }) {
   const chip = $("privacy-chip");
   const rows = $("privacy-rows");
   let parts = { hear: { what: "device" }, voice: { what: "device" }, think: { what: "device" } };
@@ -174,6 +176,8 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
     ...(roomListeners.length ? [Object.assign(document.createElement("p"), {
       className: "small privacy-room", textContent: t("privacy.room") })] : []));
     chip.classList.toggle("room", roomListeners.length > 0);
+    onRender({ hear: label(now("hear")), voice: label(now("voice")), think: label(now("think")),
+      room: roomListeners.length > 0, local_only: localOnly });
   }
 
   chip.onclick = () => openSettings();
@@ -236,6 +240,8 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
       setTimeout(() => { switched = null; render(); }, 3000);
     },
     get isLocalOnly() { return localOnly; },
+    /** Opens where `kind` (hear, voice, think) is changed; `back` when it closes. */
+    openRow: (kind, back) => openRow(kind, back),
     /** Where Emkay hears ("hear") or speaks ("voice") right now, as a part (the x-ray, xray.js). */
     part: (kind) => now(kind),
     /** Listening ("hear") or speaking ("voice") starts (true) or ends (false). */
