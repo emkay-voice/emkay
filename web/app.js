@@ -31,6 +31,7 @@ import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
+import { haSettings } from "./ha-link.js";
 import { GUI_WEB_FACES, guiWebFace, guiWebSaversFull, guiWebSleep, guiWebSpeech, showGuiWeb, bootFace } from "./gui-web.js";
 // the start screen shows Emkay's own face from the first second
 bootFace();
@@ -2077,8 +2078,19 @@ $("menu-panel").onclick = () => {
 };
 /** My Emkays and the house: a small card right here (connections.js); the
  * control panel's pages keep the details. */
-$("menu-my").onclick = () => connections.openMy();
-$("menu-house").onclick = () => connections.openHouse();
+// My Emkay and the house: the sync and peers plugins' own pages on the screen (#373), their advanced parts
+// folded. Emkay's own cards stay for what the pages can't do: in the house already (the brain is the house's),
+// and the Home Assistant link, which joining the house turns off and asks about first.
+$("menu-my").onclick = () => {
+  if (!panelOnScreen.can()) return connections.openMy();
+  $("menu").hidden = true;
+  panelOnScreen.show("my", t("menu.my"), [{ id: "sync" }]);
+};
+$("menu-house").onclick = () => {
+  if (!panelOnScreen.can() || haSettings().link) return connections.openHouse();
+  $("menu").hidden = true;
+  panelOnScreen.show("house", t("menu.house"), [{ id: "peers" }]);
+};
 /** ⚙: Emkay's settings (the device, and the way on). */
 $("menu-button").onclick = () => {
   if (!$("menu").hidden) { $("menu").hidden = true; return; }
