@@ -2988,4 +2988,6 @@ $("activity-xray").onclick = () => {
 };
 
 window.emkay = { whole: wholeEmkay, lock, setUpLike, call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
-  stt: () => sttModule };
+  stt: () => sttModule,
+  // the whole control panel in its frame, as "All settings" opens it (the probes; ⚙ draws the menu on the screen)
+  panel: (page = "") => openPanel(page) };

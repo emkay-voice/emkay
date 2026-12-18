@@ -56,7 +56,7 @@ try {
   log(`service worker: ${await js(`navigator.serviceWorker.ready.then((r) => r.active.state + " " + r.scope)`)}`);
   log(`controlled: ${await js(`!!navigator.serviceWorker.controller`)}`);
 
-  await js(`document.getElementById("menu-panel").click(); true`);
+  await js(`window.emkay.panel(); true`);
   const doc = `document.getElementById("panel-frame").contentDocument`;
   const title = await until(`${doc}?.readyState === "complete" && ${doc}.title`, 120, "panel page");
   log(`panel: "${title}" at ${await js(`${doc}.location.pathname`)}`);

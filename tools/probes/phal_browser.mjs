@@ -110,7 +110,7 @@ p = phal.plugin()
 json.dumps({"states": p.sensor_states, "position": p.sensors.get("position_location", [None])[0]})`)}`);
   // the panel: sensors page data, capabilities
   await js(`navigator.serviceWorker.ready.then(() => true)`);
-  await js(`document.getElementById("menu-panel").click(); true`);
+  await js(`window.emkay.panel(); true`);
   const w = `document.getElementById("panel-frame").contentWindow`;
   const doc = `document.getElementById("panel-frame").contentDocument`;
   await until(`${doc}?.readyState === "complete" && ${doc}.title`, 120, "panel page");
