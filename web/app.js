@@ -2277,14 +2277,28 @@ const panelOnScreen = (() => {
   };
   let drawn = [];
   const redraw = () => { for (const d of drawn) d.reload(); };
+  // the buttons that need the settings unlocked are greyed out while they can't be used, with a bar saying why
+  // and what to do: unlock – or, with no code set yet, set one in the panel's setup guide (its first step)
+  const noCode = () => !lock.locked && !lock.unlocked;
+  const guard = {
+    canChange: () => lock.unlocked,
+    onUnlock: async () => {
+      if (noCode()) { screenView.display.closePage(); openPanel("setup"); return false; }
+      await lock.unlock();
+      return lock.unlocked;
+    },
+    lockedWords: () => (noCode() ? { text: t("panel.nocode"), button: t("panel.setcode") } : {}),
+  };
+  lock.onChange(() => { for (const d of drawn) d.lockChanged?.(); });
   const stop = () => { for (const d of drawn) d.stop(); drawn = []; };
   async function show(id, title, parts) {
     const box = document.createElement("div");
     box.className = "emkay-panel-pages";
     stop();
     const unlock = () => lock.allow().then((ok) => ok && redraw());
+    await lock.known();
     for (const part of parts) {
-      const d = await lib().openPanelPage(panel(), part.id, { lang: ovosLang, onLocked: unlock, onTap, only: part.only })
+      const d = await lib().openPanelPage(panel(), part.id, { lang: ovosLang, onLocked: unlock, onTap, only: part.only, ...guard })
         .catch((e) => { console.warn("[emkay] panel page", part.id, e); return false; });
       if (!d) continue;
       drawn.push(d);
@@ -2297,7 +2311,7 @@ const panelOnScreen = (() => {
     const el = await lib().drawPanelMenu(panel(), {
       lang: ovosLang, title: t("menu.panel"),
       onOpen: async (p) => {
-        const d = await lib().openPanelPage(panel(), p.id, { lang: ovosLang, onTap, onLocked: () => lock.allow().then((ok) => ok && redraw()) })
+        const d = await lib().openPanelPage(panel(), p.id, { lang: ovosLang, onTap, onLocked: () => lock.allow().then((ok) => ok && redraw()), ...guard })
           .catch(() => false);
         if (!d) {
           // not a described page: the panel's own, in its frame as before
