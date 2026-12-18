@@ -116,8 +116,10 @@ try {
   check(await shown("menu-emkay-dev"), "on: Emkay Dev is in ⚙");
   await js(`document.getElementById("menu-emkay-dev").click(); true`);
   await sleep(500);
-  check(await shown("emkay-dev") && await shown("menu-github") && await shown("menu-log"), "Emkay Dev has GitHub and the log");
-  await js(`document.getElementById("emkay-dev-close").click(); true`);
+  // its card, or the same buttons in its page on the screen (with ovos-gui-web's settings)
+  check(await js(`(!document.getElementById("emkay-dev").hidden || !!document.querySelector(".emkay-own-page #menu-github"))
+    && !document.getElementById("menu-github").hidden && !document.getElementById("menu-log").hidden`), "Emkay Dev has GitHub and the log");
+  await js(`(document.querySelector(".host-page .host-x") || document.getElementById("emkay-dev-close")).click(); true`);
   await sleep(300);
   // 4. off again, and kept so after a reload
   await js(`document.getElementById("menu-about").click(); true`);
