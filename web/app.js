@@ -2345,7 +2345,8 @@ const panelOnScreen = (() => {
   };
   lock.onChange(() => { for (const d of drawn) d.lockChanged?.(); });
   // ‹ goes one step back: from a page of the panel's menu to that menu, from the menu or a ⚙ tile's page to ⚙
-  const toSettings = () => { screenView.display.closePage(); $("menu-button").onclick(); };
+  // the new page takes the old one's place: closing it first would let the face grow and shrink again
+  const toSettings = () => { $("menu-button").onclick(); };
   const stop = () => { for (const d of drawn) d.stop(); drawn = []; };
   /** Pages (or parts of them) one under the other; `extra`, an element of Emkay's own, under them. */
   async function show(id, title, parts, extra = null, closed = null) {
@@ -2382,7 +2383,8 @@ const panelOnScreen = (() => {
   async function menu() {
     stop();
     const el = await lib().drawPanelMenu(panel(), {
-      lang: ovosLang, title: t("menu.panel"),
+      // the page's own head says "Control panel" already
+      lang: ovosLang,
       onOpen: (p) => openNavPage(p, () => menu()),
     }).catch((e) => { console.warn("[emkay] panel menu", e); return null; });
     if (!el) return openPanel("", true);
@@ -2418,8 +2420,7 @@ const panelOnScreen = (() => {
         const id = TILES[p.id];
         if (id === "privacy") return openWhere();
         if (!id) return openNavPage(p, () => settings());
-        // Emkay's own tile: it opens its page (or card) the way it always has
-        screenView.display.closePage();
+        // Emkay's own tile: it opens its page (or card) the way it always has – in place of this one, the face staying
         $(id).click();
       },
     }).catch((e) => { console.warn("[emkay] settings", e); return null; });
@@ -2429,14 +2430,16 @@ const panelOnScreen = (() => {
     const kept = [$("menu-lock"), $("storage-state")];
     box.append(kept[0], el);
     if (!$("menu-emkay-dev").hidden) {
-      // Emkay Dev, switched on in About: its own tile after the rest
-      const dev = document.createElement("div");
-      dev.className = "menu-grid";
-      const b = $("menu-emkay-dev").cloneNode(true);
-      b.removeAttribute("id");
-      b.onclick = () => { screenView.display.closePage(); $("menu-emkay-dev").click(); };
-      dev.append(b);
-      box.append(dev);
+      // Emkay Dev, switched on in About: a tile like the rest, after them
+      const old = $("menu-emkay-dev");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "cp-tile";
+      const img = Object.assign(document.createElement("img"), { className: "cp-img", alt: "", src: old.querySelector("img").getAttribute("src") });
+      const name = Object.assign(document.createElement("span"), { className: "cp-name", textContent: old.querySelector("b").textContent });
+      b.append(img, name);
+      b.onclick = () => old.click();
+      el.querySelector(".cp-tiles")?.append(b);
     }
     box.append(kept[1]);
     $("menu").hidden = true;
