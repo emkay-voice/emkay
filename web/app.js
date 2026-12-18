@@ -597,7 +597,8 @@ function offerSetup() {
     // "here on this device" (or closing) goes on to the guide
     chooseBrain(brain.kind, async () => {
       await start();
-      if (brain.can.panel) openPanel("setup");
+      // the guide on the screen like the rest of the settings (#373); in the panel's frame where it can't be
+      if (brain.can.panel && !(await panelOnScreen.guide().catch(() => false))) openPanel("setup");
     });
   };
 }
@@ -2338,25 +2339,28 @@ const panelOnScreen = (() => {
     if (shell || !lib()?.createSettings) return shell;
     shell = lib().createSettings(screenView.display, {
       panel: panel(), lang: () => ovosLang,
-      words: () => ({ settings: t("menu.title"), all: t("menu.panel"), close: t("close"), back: t("back") }),
+      words: () => ({ settings: t("menu.title"), all: t("menu.panel"), close: t("close"), back: t("back"), setup: t("guide.title") }),
       allImage: "menu/panel.svg",
       // the buttons that need the settings unlocked are greyed out while they can't be used, with a bar saying why
       // and what to do: unlock – or, with no code set yet, set one in the panel's setup guide (its first step)
       lock: {
         canChange: () => lock.unlocked,
         unlock: async () => {
-          if (noCode()) { screenView.display.closePage(); openPanel("setup"); return false; }
+          // no code yet: the first one on a page of the screen's look (ovos-gui-web settings.newCode)
+          if (noCode()) return shell.newCode ? shell.newCode() : (screenView.display.closePage(), openPanel("setup"), false);
           await lock.unlock();
           return lock.unlocked;
         },
         allow: () => lock.allow(),
         words: () => (noCode() ? { text: t("panel.nocode"), button: t("panel.setcode") } : {}),
         ready: () => lock.known(),
+        setCode: (code, keep) => lock.setCode(code, keep),
         // locked, the panel can't be read: a page asks for the code where it would be, in the pages' look
         locked: () => lock.locked,
         tryCode: (code, keep) => lock.check(code, keep),
         codeWords: () => ({ title: t("lock.locked"), hint: t("lock.hint"), unlock: t("lock.unlock"), wrong: t("lock.wrong"),
-          keep: t("lock.keep"), keepHint: t("lock.keep_hint") }),
+          keep: t("lock.keep"), keepHint: t("lock.keep_hint"), newTitle: t("panel.setcode"), newHint: t("code.new.hint"),
+          repeat: t("code.repeat"), differ: t("code.differ"), set: t("code.set") }),
         onChange: (fn) => lock.onChange(fn),
       },
       tile,
@@ -2398,6 +2402,8 @@ const panelOnScreen = (() => {
     show: (...args) => settings().show(...args),
     menu: () => settings().menu(),
     settings: () => settings().open(),
+    /** The panel's Setup guide on the screen (ovos-gui-web settings.guide); false where it can't be drawn. */
+    guide: async () => panelOnScreen.can() && !!settings()?.guide && settings().guide(t("guide.title")),
   };
 })();
 
