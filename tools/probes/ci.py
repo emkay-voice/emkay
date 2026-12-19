@@ -34,6 +34,20 @@ PROBES = [
         r'after reload: pass said \["Reloaded and ready\."\]',
         r'broken: ok=false problems=\["Failed to load skill',
     ]),
+    # ⚙ on the screen (#373, #383): the pinned pages, the whole menu with the OVOS control panel last,
+    # a described page drawn, and the panel itself in a page without its own header
+    ("settings_browser.mjs", {}, [], [
+        r"ok   ⚙ opens on the screen",
+        r"ok   ⚙ has the pinned pages as tiles",
+        r"ok   Control panel opens the whole menu",
+        r"ok   the OVOS control panel is the menu's last row",
+        r"ok   the pages the screen can't draw are not listed",
+        r"ok   Skills is drawn on the screen",
+        r"ok   ‹ goes back to the whole menu",
+        r"ok   the OVOS control panel opens in a page",
+        r"ok   the panel shows no header of its own, and keeps its menu",
+        r"ok   × closes it",
+    ]),
     ("setup_browser.mjs", {}, [], [
         r"\| Start ",                            # the first start offers setup
         r"wake step shown: false",              # browser-honest wizard
