@@ -1,0 +1,300 @@
+# The bus messages this repo sends and hears – read by the Emkay technical manual
+# (emkay.ai/technical-manual), format: github.com/emkay-voice/design/blob/main/guide/bus.md
+
+about: 'Emkay runs a stock ovos-core in the browser: most of what it sends and hears is OVOS'' own, through the
+  page (web/) and the worker (py/emkay_mobile/). See the technical manual''s chapter 3.'
+emits:
+  configuration.patch:
+    when: puts ovos-persona's stages into the pipeline, or takes them out, when "Ask the house's assistant" changes
+    data: '{config}'
+  configuration.updated:
+    when: the user's mycroft.conf changed from Emkay's own menus (where it hears and speaks …)
+  emkay.dev.heard:
+    when: 'Emkay Dev: what was said, as the listener puts it on the bus'
+    data: '{lang, utterance}'
+  emkay.dev.house.ask:
+    when: 'Emkay Dev: passes a home request from the dev Emkay on to the page, which asks the house'
+    data: '{data, id, type}'
+  emkay.listen_mode:
+    when: tells the page the listening mode (wakeword, hybrid, continuous, sleeping)
+    data: '{mode}'
+  emkay.speech.interim:
+    when: speech fell back to another plugin while a model loads – the page shows which
+    data: '{module, using, what}'
+  emkay.speech.waiting:
+    when: the device's own speech isn't ready yet – the page says so and offers the servers for the moment
+    data: '{error, lang, reason, utterance, what}'
+  emkay.xray.code.response:
+    when: answers emkay.xray.code
+  emkay.xray.last.response:
+    when: answers emkay.xray.last
+    data: '{turn}'
+  emkay.xray.meaning.response:
+    when: answers emkay.xray.meaning
+  emkay.xray.ping.response:
+    when: answers emkay.xray.ping
+    data: '{available, depth, meaning, recording}'
+  emkay.xray.record.response:
+    when: answers emkay.xray.record
+    data: '{on}'
+  emkay.xray.recording:
+    when: 'x-ray: following each sentence''s code was turned on or off'
+    data: '{on}'
+  emkay.xray.trace.response:
+    when: answers emkay.xray.trace
+  emkay.xray.turn:
+    when: 'x-ray: one sentence – what was heard, which pipeline stage took it, what went out, which voice answered'
+  enclosure.mouth.viseme_list:
+    when: the page started playing speech – the face's mouth moves with it
+    data: '{start, visemes}'
+  intent.service.pipelines.reload:
+    when: has ovos-core load the pipeline again after a change to it
+  mycroft.audio.play_sound.response:
+    when: answers mycroft.audio.play_sound
+  mycroft.gui.connected:
+    when: the page's screen connected to ovos-gui
+    data: '{framework, gui_id}'
+  mycroft.gui.screen.close:
+    when: 'a swipe sideways over a page: back – the page before, or the face'
+  mycroft.mic.get_status.response:
+    when: answers mycroft.mic.get_status
+    data: '{muted}'
+  mycroft.mic.listen:
+    when: listens again after speech that expects an answer
+  mycroft.skill.loaded:
+    when: 'Emkay Dev: the skill being written was loaded again from its files'
+    data: '{skill_id}'
+  mycroft.skills.abort_question:
+    when: 'Emkay Dev: ends a question a skill under test is waiting on'
+    data: '{skill_id}'
+  mycroft.skills.initialized:
+    when: OVOS has started in the worker (as ovos-core says it on a device)
+  mycroft.skills.train:
+    when: 'Emkay Dev: has the skill being written trained'
+    data: '{lang}'
+  mycroft.stop:
+    when: 'Emkay Dev: stops what a test started'
+  mycroft.volume.get:
+    when: asks the volume, for the now-playing screen
+  mycroft.volume.set:
+    when: the page's volume slider
+    data: '{percent}'
+  ovos.attention.action:
+    when: the user tapped a button on an attention notification
+  ovos.audio.output.error:
+    when: speech couldn't be made or played (as ovos-audio says it)
+    data: '{error}'
+  ovos.audio.play_sound.response:
+    when: answers ovos.audio.play_sound
+  ovos.common_play.status:
+    when: asks ovos-media what plays now, for the now-playing screen
+  ovos.emkay.local_media.status.response:
+    when: answers ovos.emkay.local_media.status
+  ovos.local_only:
+    when: the local-only switch in Emkay's menu
+  ovos.peers.borrow.update:
+    when: a switch in Emkay's menu – borrow the house's home, or not
+    data: '{borrow, ns}'
+  ovos.peers.house.join:
+    when: joins the house with the code from the pairing link (#house=…)
+  ovos.pip.install:
+    when: installs newer releases of what was installed in Emkay (updates.py)
+    data: '{packages}'
+  ovos.sync.join:
+    when: joins My Emkay with the code from the pairing link
+  ovos.sync.now:
+    when: makes My Emkay sync now
+  ovos.sync.set:
+    when: saves a setup or a value with My Emkay
+  ovos.teacher.load.response:
+    when: answers whether the teacher is loaded
+    data: '{skill_id, status, teacher_id}'
+  recognizer_loop:record_end:
+    when: the page stopped recording the question (as the listener says it)
+  recognizer_loop:speech.recognition.unknown:
+    when: nothing was understood in what was recorded
+  recognizer_loop:state:
+    when: answers with the listening mode and state (as ovos-dinkum-listener)
+    data: '{mode, state}'
+  recognizer_loop:utterance:
+    when: what was said – or a tapped answer, as if it was said
+    data: '{lang, utterances}'
+  speak:
+    when: speaks a line itself (a tapped answer said back)
+listens:
+  complete_intent_failure:
+    does: shows in "what happened" that no skill understood the sentence
+  configuration.cache.clear:
+    does: forgets the configuration it kept
+  configuration.patch:
+    does: applies a configuration patch, as ovos-core's services do
+  configuration.patch.clear:
+    does: takes a configuration patch back
+  configuration.updated:
+    does: reads the configuration again when it changed (as ovos-core's services do)
+  emkay.ask.confirm:
+    does: a Yes or No button tapped for a skill's question – answered as if said
+  emkay.ask.select:
+    does: a choice tapped for a skill's question – answered as if said
+  emkay.speech.interim:
+    does: shows which plugin speaks or listens while a model loads
+  emkay.xray.code:
+    does: 'x-ray: answers with the code behind one step of a sentence'
+  emkay.xray.last:
+    does: 'x-ray: answers with the newest sentence that wasn''t about the x-ray'
+  emkay.xray.meaning:
+    does: 'x-ray: answers how alike m2v finds sentences'
+  emkay.xray.ping:
+    does: 'x-ray: answers that it is there, how deep it goes, and whether it records'
+  emkay.xray.record:
+    does: 'x-ray: turns following each sentence''s code on or off'
+  emkay.xray.show:
+    does: 'x-ray: opens the x-ray screen on the newest sentence'
+  emkay.xray.trace:
+    does: 'x-ray: answers with one sentence''s recorded code'
+  mycroft.audio.play_sound:
+    does: plays a sound at once (as ovos-audio)
+  mycroft.audio.queue:
+    does: queues a sound after speech (as ovos-audio)
+  mycroft.mic.get_status:
+    does: answers whether the microphone is muted (as ovos-dinkum-listener)
+  mycroft.mic.listen:
+    does: listens for a question, without the wake word
+  mycroft.mic.mute:
+    does: stops listening – the page greys its microphone out
+  mycroft.mic.unmute:
+    does: listens again
+  mycroft.skill.handler.error:
+    does: shows in "what happened" that a skill's handler failed
+  mycroft.skills.trained:
+    does: 'Emkay Dev: the skill being written has its intents trained'
+  mycroft.stop:
+    does: stops speaking and listening
+  mycroft.volume.decrease:
+    does: 'as a satellite of the house: turns the device down'
+  mycroft.volume.get:
+    does: 'as a satellite of the house: answers the house with the device''s volume'
+  mycroft.volume.get.response:
+    does: the volume, for the now-playing screen
+  mycroft.volume.increase:
+    does: 'as a satellite of the house: turns the device up'
+  mycroft.volume.mute:
+    does: 'as a satellite of the house: mutes the device'
+  mycroft.volume.set:
+    does: follows the volume, for the page's slider
+  mycroft.volume.unmute:
+    does: 'as a satellite of the house: unmutes the device'
+  ocp:play:
+    does: shows in "what happened" that OCP took the sentence
+  ovos.audio.play_sound:
+    does: plays a sound at once (as ovos-audio)
+  ovos.audio.queue:
+    does: queues a sound after speech (as ovos-audio)
+  ovos.common_play.media.state:
+    does: keeps the now-playing screen up to date
+  ovos.common_play.next:
+    does: keeps the now-playing screen up to date
+  ovos.common_play.play:
+    does: fills the now-playing screen with what ovos-media plays
+  ovos.common_play.playback_time:
+    does: moves the now-playing screen's position
+  ovos.common_play.player.state:
+    does: keeps the now-playing screen up to date
+  ovos.common_play.previous:
+    does: keeps the now-playing screen up to date
+  ovos.common_play.repeat.set:
+    does: keeps the now-playing screen up to date
+  ovos.common_play.repeat.toggle:
+    does: keeps the now-playing screen up to date
+  ovos.common_play.repeat.unset:
+    does: keeps the now-playing screen up to date
+  ovos.common_play.shuffle.set:
+    does: keeps the now-playing screen up to date
+  ovos.common_play.shuffle.toggle:
+    does: keeps the now-playing screen up to date
+  ovos.common_play.shuffle.unset:
+    does: keeps the now-playing screen up to date
+  ovos.common_play.skill.search_end:
+    does: shows in "what happened" which media skills answered
+  ovos.common_play.status.response:
+    does: ovos-media's status – what plays, the place in the queue, shuffle and repeat
+  ovos.common_play.volume.set:
+    does: follows the volume, for the page's slider
+  ovos.emkay.local_media.allow:
+    does: 'control panel: asks the browser for the music folder again'
+  ovos.emkay.local_media.choose_files:
+    does: 'control panel: lets the user choose music files'
+  ovos.emkay.local_media.choose_folder:
+    does: 'control panel: lets the user choose a music folder'
+  ovos.emkay.local_media.forget:
+    does: 'control panel: forgets the music folder'
+  ovos.emkay.local_media.rescan:
+    does: 'control panel: reads the music folder again'
+  ovos.emkay.local_media.status:
+    does: 'control panel: the music folder''s state'
+  ovos.ha.music.control:
+    does: 'without the HA link: answers at once that there is no Home Assistant'
+  ovos.ha.music.play:
+    does: 'without the HA link: answers at once that there is no Home Assistant'
+  ovos.ha.music.players:
+    does: 'without the HA link: answers at once that there is no Home Assistant'
+  ovos.ha.music.search:
+    does: 'without the HA link: answers at once that there is no Home Assistant'
+  ovos.ha.music.state:
+    does: 'without the HA link: answers at once that there is no Home Assistant'
+  ovos.home.device.get:
+    does: 'Emkay Dev: a home block tried next to Blocks asks the house'
+  ovos.home.find:
+    does: 'Emkay Dev: a home block tried next to Blocks asks the house'
+  ovos.home.get:
+    does: 'Emkay Dev: a home block tried next to Blocks asks the house'
+  ovos.home.room.get:
+    does: 'Emkay Dev: a home block tried next to Blocks asks the house'
+  ovos.home.scene.activate:
+    does: 'Emkay Dev: a home block tried next to Blocks starts the house''s scene'
+  ovos.home.set:
+    does: 'Emkay Dev: a home block tried next to Blocks switches the house''s device'
+  ovos.intent.matched:
+    does: shows in "what happened" which skill took the sentence
+  ovos.intent.unmatched:
+    does: shows in "what happened" that no skill took the sentence
+  ovos.kiosk.fullscreen:
+    does: goes full screen, or out of it (ovos-skill-kiosk asks)
+  ovos.kiosk.install:
+    does: offers to install Emkay as an app
+  ovos.kiosk.keep_awake:
+    does: keeps the screen awake, or lets it sleep
+  ovos.kiosk.status:
+    does: answers whether Emkay is full screen, awake and installed
+  ovos.pip.install.complete:
+    does: places a newly installed pipeline plugin in the pipeline, and has ovos-core load it
+  ovos.stop:
+    does: clears the screen's page
+  ovos.teacher.load:
+    does: loads a teacher the first time it is needed (lazy_teachers.py)
+  ovos.utterance.handled:
+    does: the sentence is done – shown in "what happened", and kept
+  ovos.utterance.speak:
+    does: speaks a line (the bus mirrors speak and ovos.utterance.speak; spoken once)
+  question:action:
+    does: shows the chosen common-query answer in "what happened"
+  question:query:
+    does: shows the common-query question in "what happened"
+  question:query.response:
+    does: shows which skills searched for an answer in "what happened"
+  recognizer_loop:record_begin:
+    does: 'x-ray: notes when the recording began'
+  recognizer_loop:speech.recognition.unknown:
+    does: shows in "what happened" that nothing was heard
+  recognizer_loop:state.get:
+    does: answers with the listening mode and state (as ovos-dinkum-listener)
+  recognizer_loop:state.set:
+    does: changes the listening mode – the page follows
+  recognizer_loop:utterance:
+    does: notes what was said – for "what happened" and the x-ray
+  recognizer_loop:wakeword:
+    does: x-ray – notes when a sentence began
+  speak:
+    does: 'speaks a line: the dialog transformers, the TTS plugin, the TTS transformers, then the page plays it'
+  stop:
+    does: stops speaking and what is on the screen
