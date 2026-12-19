@@ -194,6 +194,9 @@ DISTRIBUTION = {
             # sound and the screen, where it listens, my Emkays and the house, the store, backup, about
             "pinned": ["browser-device", "screen", "emkay-privacy", "sync", "peers", "skills", "backup", "about-emkay"],
         },
+        # the screen lists only the pages it draws, and ends with one row, the OVOS control panel, that opens
+        # the whole panel in its frame (ovos-control-panel webui.screen.frame_pages, ovos-gui-web settings)
+        "screen": {"frame_pages": "one"},
     },
 }
 

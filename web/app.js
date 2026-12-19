@@ -2339,7 +2339,8 @@ const panelOnScreen = (() => {
     if (shell || !lib()?.createSettings) return shell;
     shell = lib().createSettings(screenView.display, {
       panel: panel(), lang: () => ovosLang,
-      words: () => ({ settings: t("menu.title"), all: t("menu.panel"), close: t("close"), back: t("back"), setup: t("guide.title") }),
+      words: () => ({ settings: t("menu.title"), all: t("menu.panel"), close: t("close"), back: t("back"), setup: t("guide.title"),
+        panel: t("menu.ovospanel") }),
       allImage: "menu/panel.svg",
       // the buttons that need the settings unlocked are greyed out while they can't be used, with a bar saying why
       // and what to do: unlock – or, with no code set yet, set one in the panel's setup guide (its first step)
