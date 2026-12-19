@@ -2062,7 +2062,7 @@ addEventListener("message", (e) => {
 function openStore() {
   $("menu").hidden = true;
   const frame = $("store-frame");
-  if (!frame.getAttribute("src")) frame.src = `${STORE_ORIGIN}/?in=emkay&lang=${encodeURIComponent(ovosLang || "")}`;
+  if (!frame.getAttribute("src")) frame.src = `${STORE_ORIGIN}/?in=emkay&app=${encodeURIComponent(location.origin)}&lang=${encodeURIComponent(ovosLang || "")}`;
   $("store").hidden = false;
 }
 $("menu-store").onclick = (e) => {
@@ -2076,7 +2076,7 @@ $("menu-store").onclick = (e) => {
     frame.before(mark);
     box.append(frame);
     // bare: the page has the title, ‹ and ×, and the store has Emkay's language – no header of the store's own
-    const want = `${STORE_ORIGIN}/?in=emkay&bare=1&lang=${encodeURIComponent(ovosLang || "")}`;
+    const want = `${STORE_ORIGIN}/?in=emkay&bare=1&app=${encodeURIComponent(location.origin)}&lang=${encodeURIComponent(ovosLang || "")}`;
     if (frame.getAttribute("src") !== want) frame.src = want;
     $("menu").hidden = true;
     return void panelOnScreen.show("store", t("menu.store"), [], box, () => mark.replaceWith(frame));
