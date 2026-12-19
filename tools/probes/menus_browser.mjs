@@ -90,7 +90,10 @@ try {
   check(await shown("menu-backup"), "⚙ has Backup & share");
   check(!(await shown("menu-emkay-dev")), "no Emkay Dev in ⚙ at first");
   await js(`document.getElementById("menu-backup").click(); true`);
-  await sleep(1200);
+  // its page on the screen comes once the lock has answered: wait for it, or for the card
+  await until(`!!document.querySelector(".emkay-own-page #menu-save-whole")?.isConnected || !document.getElementById("backup").hidden`,
+    15, "Backup & share").catch(() => {});
+  await sleep(300);
   // its card, or – with ovos-gui-web's settings – the same entries in its page on the screen
   const backup = `(document.querySelector(".emkay-own-page #menu-save-whole") ? document.querySelector(".emkay-own-page") : document.getElementById("backup"))`;
   check(await js(`!!document.querySelector(".emkay-own-page #menu-save-whole") || !document.getElementById("backup").hidden`) && !(await shown("menu")), "Backup & share opens");
