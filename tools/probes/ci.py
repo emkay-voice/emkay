@@ -34,6 +34,19 @@ PROBES = [
         r'after reload: pass said \["Reloaded and ready\."\]',
         r'broken: ok=false problems=\["Failed to load skill',
     ]),
+    # the device brain (#384): Emkay on a device's own OVOS – here a make-believe one
+    # (fake_device.py: the page, /emkay-device.json, the panel's sign-in, the bus, ovos-gui)
+    ("device_browser.mjs", {}, ["-"], [
+        r"ok   the device's bus is connected",
+        r"ok   ovos-gui's socket is connected",
+        r"ok   no Pyodide on the page",
+        r"ok   no ears in the page: the device listens",
+        r"ok   the device's answer is on the screen",
+        r"ok   a tap asks the device to listen",
+        r"ok   a wrong code is refused",
+        r"ok   the right code signs in",
+        r"ok   ⚙ opens",
+    ]),
     ("setup_browser.mjs", {}, [], [
         r"\| Start ",                            # the first start offers setup
         r"wake step shown: false",              # browser-honest wizard
