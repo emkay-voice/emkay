@@ -449,7 +449,9 @@ async function start() {
   if (kiosk || (phoneScreen.matches && !devMode && window === window.top)) enterKiosk();
   keepAwake();
   // a kiosk (#326) listens when the microphone is tapped – no wake word heard in a public room
-  if (!bootInfo?.setup?.tap_to_talk) wake.start(bootInfo?.wake_word).catch((e) => { wake.state = `error: ${e.message || e}`; });
+  // on a device (#384) the device hears itself, with its own wake word and microphone: no ears in the page
+  if (brain.kind === "device") wake.state = "off: the device listens";
+  else if (!bootInfo?.setup?.tap_to_talk) wake.start(bootInfo?.wake_word).catch((e) => { wake.state = `error: ${e.message || e}`; });
   else wake.state = "off: tap to talk (kiosk)";
   warmingWatch();
   if (bootInfo?.confirm_listening && bootInfo.start_listening_sound) {
@@ -870,6 +872,8 @@ const mic = {
    * speaking; without it the listener's recording_timeout_with_silence.
    */
   async listen({ quiet = false, wait = 0 } = {}) {
+    // on a device (#384) a tap asks the device to listen, with its own microphone
+    if (brain.kind === "device") { if (!this.muted) brain.emit("mycroft.mic.listen"); return; }
     if (this.busy || this.muted || !audioCtx) return;
     presenceActive();
     this.busy = true;
