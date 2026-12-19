@@ -37,7 +37,7 @@ PROBES = [
     ("setup_browser.mjs", {}, [], [
         r"\| Start ",                            # the first start offers setup
         r"wake step shown: false",              # browser-honest wizard
-        r"setup url: .*/panel/setup",
+        r"guide on the screen: true",           # the guide on the screen like the rest (#373)
         # Emkay as a distribution of the panel (boot.py DISTRIBUTION): its
         # own recommendations (Whisper and Piper in the browser) and store
         r"setup text:[\s\S]*ovos-stt-plugin-whisper-browser[\s\S]*ovos-tts-plugin-piper-browser",

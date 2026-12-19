@@ -90,16 +90,21 @@ try {
   check(await shown("menu-backup"), "⚙ has Backup & share");
   check(!(await shown("menu-emkay-dev")), "no Emkay Dev in ⚙ at first");
   await js(`document.getElementById("menu-backup").click(); true`);
+  // its page on the screen comes once the lock has answered: wait for it, or for the card
+  await until(`!!document.querySelector(".emkay-own-page #menu-save-whole")?.isConnected || !document.getElementById("backup").hidden`,
+    15, "Backup & share").catch(() => {});
   await sleep(300);
-  check(await shown("backup") && !(await shown("menu")), "Backup & share opens");
-  const card = await js(`document.getElementById("backup").innerText`);
+  // its card, or – with ovos-gui-web's settings – the same entries in its page on the screen
+  const backup = `(document.querySelector(".emkay-own-page #menu-save-whole") ? document.querySelector(".emkay-own-page") : document.getElementById("backup"))`;
+  check(await js(`!!document.querySelector(".emkay-own-page #menu-save-whole") || !document.getElementById("backup").hidden`) && !(await shown("menu")), "Backup & share opens");
+  const card = await js(`${backup}.innerText`);
   log(`backup: ${String(card).replace(/\s+/g, " ").slice(0, 200)}`);
-  check(await js(`!!document.querySelector("#backup #menu-save-whole") && !!document.querySelector("#backup #menu-restore-whole") && !!document.querySelector("#backup #menu-share-setup")`),
+  check(await js(`!!${backup}.querySelector("#menu-save-whole") && !!${backup}.querySelector("#menu-restore-whole") && !!${backup}.querySelector("#menu-share-setup")`),
     "save, restore and share are there");
   check(/emkay\.ai\/profiles/.test(card), "it points at emkay.ai/profiles");
-  await js(`document.getElementById("backup-close").click(); true`);
-  await sleep(300);
-  check(await shown("menu"), "closing goes back to ⚙");
+  await js(`(document.querySelector(".host-page .host-back") || document.getElementById("backup-close")).click(); true`);
+  await sleep(1200);
+  check(await js(`!document.getElementById("menu").hidden || !!document.querySelector(".cp-settings")`), "closing goes back to ⚙");
   // 2. About
   await js(`document.getElementById("menu-about").click(); true`);
   await sleep(500);
@@ -116,8 +121,10 @@ try {
   check(await shown("menu-emkay-dev"), "on: Emkay Dev is in ⚙");
   await js(`document.getElementById("menu-emkay-dev").click(); true`);
   await sleep(500);
-  check(await shown("emkay-dev") && await shown("menu-github") && await shown("menu-log"), "Emkay Dev has GitHub and the log");
-  await js(`document.getElementById("emkay-dev-close").click(); true`);
+  // its card, or the same buttons in its page on the screen (with ovos-gui-web's settings)
+  check(await js(`(!document.getElementById("emkay-dev").hidden || !!document.querySelector(".emkay-own-page #menu-github"))
+    && !document.getElementById("menu-github").hidden && !document.getElementById("menu-log").hidden`), "Emkay Dev has GitHub and the log");
+  await js(`(document.querySelector(".host-page .host-x") || document.getElementById("emkay-dev-close")).click(); true`);
   await sleep(300);
   // 4. off again, and kept so after a reload
   await js(`document.getElementById("menu-about").click(); true`);

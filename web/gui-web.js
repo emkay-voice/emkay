@@ -108,7 +108,7 @@ function webPages(host) {
 }
 
 /** `host` is window.emkayScreen. Resolves to the display (its setFace switches the face). */
-export async function showGuiWeb(host, { light = false, onFacePicker } = {}) {
+export async function showGuiWeb(host, { light = false, onFacePicker, screen } = {}) {
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = "gui-web/ovos-gui-web.css";
@@ -170,6 +170,8 @@ export async function showGuiWeb(host, { light = false, onFacePicker } = {}) {
     captions: false,   // Emkay shows its own captions
     fullscreen: guiWebSaversFull(),
     faceSpec: guiWebFaceSpec(),
+    // the control panel's Screen page (ovos-gui-web's own, ovos.gui-web.screen.*): Emkay keeps the settings (app.js)
+    screen,
     onFaceChange: (spec) => {
       try {
         localStorage.setItem(FACE_SPEC_KEY, JSON.stringify(spec));
@@ -204,6 +206,8 @@ export async function showGuiWeb(host, { light = false, onFacePicker } = {}) {
   }
   return {
     display,
+    /** ovos-gui-web's library: the control panel's pages and menu drawn on the screen (app.js, panelOnScreen). */
+    lib,
     setFace(name) {
       // a face chosen in ⚙ → Screen is the whole face: any parts a skill changed go
       try { localStorage.setItem(FACE_KEY, name); localStorage.removeItem(FACE_SPEC_KEY); } catch {}

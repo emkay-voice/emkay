@@ -79,8 +79,8 @@ try {
   const center = (expr) => js(`(() => { const r = (${expr}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
   await tapAt(...await center(`document.getElementById("start")`));
   await sleep(2000);
-  await tapAt(...await center(`document.getElementById("menu-button")`));
-  await tapAt(...await center(`document.getElementById("menu-panel")`));
+  // the whole panel in its frame, as "All settings" opens it (⚙ draws its menu on the screen)
+  await js(`window.emkay.panel(); true`);
   const doc = `document.getElementById("panel-frame").contentDocument`;
   await until(`${doc}?.readyState === "complete" && ${doc}.getElementById("menu-toggle")`, 120, "panel page with its menu button");
   const frameAt = `document.getElementById("panel-frame").getBoundingClientRect()`;

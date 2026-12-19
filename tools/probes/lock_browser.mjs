@@ -82,7 +82,7 @@ try {
   // the screen is never locked
   log(`face locked: ${await js(`document.getElementById("screen-face").disabled`)}`);
   // the control panel asks with Emkay's own code box; the code, kept unlocked
-  await js(`document.getElementById("menu-panel").click(); true`);
+  await js(`window.emkay.panel(); true`);
   await until(`!!document.querySelector(".lock-ask input[type=password]")`, 20, "the code box");
   log(`asked: ${await js(`document.querySelector(".lock-ask h2 span:last-child").textContent`)}`);
   await js(`(() => { const b = document.querySelector(".lock-ask");

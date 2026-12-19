@@ -31,6 +31,7 @@ import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
 import { createConnections } from "./connections.js";
+import { haSettings } from "./ha-link.js";
 import { GUI_WEB_FACES, guiWebFace, guiWebSaversFull, guiWebSleep, guiWebSpeech, showGuiWeb, bootFace } from "./gui-web.js";
 // the start screen shows Emkay's own face from the first second
 bootFace();
@@ -52,11 +53,22 @@ onLangChange(() => { apply(); bootStatus(lastStatus.key, undefined, lastStatus.v
  * "Where does Emkay hear, speak and think?", each line opening where it is
  * changed; ⚙ is Emkay's settings. Left: what just happened (happened.js).
  */
+let privacyTold = "";
 const privacy = createPrivacy({ t, $, openSettings: () => openWhere(),
   isLocked: () => { try { return lock.locked; } catch { return false; } },   // lock: made with the brain, below
-  openRow: (kind) => {
+  // how things stand, for the control panel's page (py/emkay_privacy): told when it changes
+  onRender: (now) => {
+    const said = JSON.stringify(now);
+    try {
+      if (said === privacyTold || brain.kind !== "local") return;   // brain and call: made below
+      privacyTold = said;
+      call("privacy_page", { state: now }).catch(() => { privacyTold = ""; });
+    } catch { privacyTold = ""; }
+  },
+  /** Where `kind` is changed: Emkay's own choosers; `back` when they close (the page, or the old card). */
+  openRow: (kind, back = null) => {
     $("where").hidden = true;
-    const back = () => { $("where").hidden = false; privacy.render(); };
+    back ??= () => { $("where").hidden = false; privacy.render(); };
     // where Emkay listens and speaks: Emkay's own menus, like where it thinks (#151) –
     // with the house too: in the house, here on the device, or the browser's own
     if (kind === "think" || !brain.can.speech) return chooseBrain(brain.kind, back, () => lock.allow());
@@ -292,7 +304,16 @@ window.emkayScreen = {
  * Emkay Light (#210) draws the face in still frames, for a slow device.
  */
 function showScreen() {
-  showGuiWeb(window.emkayScreen, { light: bootInfo?.profile === "light", onFacePicker: () => $("menu-screen").click() })
+  showGuiWeb(window.emkayScreen, { light: bootInfo?.profile === "light", onFacePicker: () => $("menu-screen").click(),
+    // the control panel's Screen page (ovos-gui-web's own) asks the screen on the bus; Emkay keeps the settings
+    screen: {
+      get: () => {
+        const bed = guiWebSleep();
+        return { face: guiWebFace(), faces: GUI_WEB_FACES.map(([value, label]) => ({ value, label })),
+          speech: guiWebSpeech() !== "off", savers: guiWebSaversFull(), sleep: bed.on, sleep_from: bed.from, sleep_to: bed.to };
+      },
+      set: (changes) => onScreenSet(changes),
+    } })
     .then((g) => { screenView = g; g.mapOnline(!privacy.isLocalOnly); faceMenu(); })
     .catch((err) => console.error("[emkay] the screen (ovos-gui-web) could not start", err));
 }
@@ -576,7 +597,8 @@ function offerSetup() {
     // "here on this device" (or closing) goes on to the guide
     chooseBrain(brain.kind, async () => {
       await start();
-      if (brain.can.panel) openPanel("setup");
+      // the guide on the screen like the rest of the settings (#373); in the panel's frame where it can't be
+      if (brain.can.panel && !(await panelOnScreen.guide().catch(() => false))) openPanel("setup");
     });
   };
 }
@@ -1748,6 +1770,7 @@ function onBus(msg, data) {
   if (xray.onBus(msg)) return;
   if (media.onBus(msg, data)) return;
   if (localMedia.onBus(msg)) return;
+  if (msg.type === "emkay.privacy") return void onPrivacyPage(msg.data || {}); // the privacy chip's page
   if (msg.type === "ovos.midi.pcm") return midiOut.play(msg.data);
   // ovos-skill-karaoke: while Emkay sings, the words go under the face (in
   // karaoke mode the skill's own screen shows them)
@@ -1965,6 +1988,8 @@ function closeView(id) {
   $(id).hidden = true;
   const back = returnTo.get(id);
   returnTo.delete(id);
+  // ⚙ is a page on the screen now: back to it, not to the old card
+  if (back === "menu" && panelOnScreen.can()) return void panelOnScreen.settings().then((ok) => { if (!ok) $("menu").hidden = false; });
   if (back) $(back).hidden = false;
 }
 
@@ -2033,7 +2058,24 @@ function openStore() {
   if (!frame.getAttribute("src")) frame.src = `${STORE_ORIGIN}/?in=emkay&lang=${encodeURIComponent(ovosLang || "")}`;
   $("store").hidden = false;
 }
-$("menu-store").onclick = (e) => { e.preventDefault(); openFromMenu("store", openStore); };
+$("menu-store").onclick = (e) => {
+  e.preventDefault();
+  // the store's site in a page on the screen, the face as the badge and ‹ back to ⚙, as every other page
+  if (panelOnScreen.can()) {
+    const frame = $("store-frame");
+    const box = document.createElement("div");
+    box.className = "emkay-store-page";
+    const mark = document.createComment("store");
+    frame.before(mark);
+    box.append(frame);
+    // bare: the page has the title, ‹ and ×, and the store has Emkay's language – no header of the store's own
+    const want = `${STORE_ORIGIN}/?in=emkay&bare=1&lang=${encodeURIComponent(ovosLang || "")}`;
+    if (frame.getAttribute("src") !== want) frame.src = want;
+    $("menu").hidden = true;
+    return void panelOnScreen.show("store", t("menu.store"), [], box, () => mark.replaceWith(frame));
+  }
+  openFromMenu("store", openStore);
+};
 
 /**
  * Show the OpenVoiceOS settings over the face.
@@ -2069,14 +2111,35 @@ function openPanel(page = "", allowed = false) {
 $("panel-close").onclick = () => closeView("panel");
 
 // ------------------------------------------------------------------ menus
-$("menu-panel").onclick = () => openFromMenu("panel", () => openPanel());
+$("menu-panel").onclick = () => {
+  if (!panelOnScreen.can()) return openFromMenu("panel", () => openPanel());
+  // the panel's menu on the screen; a page it can't draw (no controlpanel.json) opens in the panel as before
+  $("menu").hidden = true;
+  panelOnScreen.menu().then((ok) => { if (!ok) openPanel("", true); });
+};
 /** My Emkays and the house: a small card right here (connections.js); the
  * control panel's pages keep the details. */
-$("menu-my").onclick = () => connections.openMy();
-$("menu-house").onclick = () => connections.openHouse();
+// My Emkay and the house: the sync and peers plugins' own pages on the screen (#373), their advanced parts
+// folded. Emkay's own cards stay for what the pages can't do: in the house already (the brain is the house's),
+// and the Home Assistant link, which joining the house turns off and asks about first.
+$("menu-my").onclick = () => {
+  if (!panelOnScreen.can()) return connections.openMy();
+  $("menu").hidden = true;
+  panelOnScreen.show("my", t("menu.my"), [{ id: "sync" }]);
+};
+$("menu-house").onclick = () => {
+  if (!panelOnScreen.can() || haSettings().link) return connections.openHouse();
+  $("menu").hidden = true;
+  panelOnScreen.show("house", t("menu.house"), [{ id: "peers" }]);
+};
 /** ⚙: Emkay's settings (the device, and the way on). */
-$("menu-button").onclick = () => {
+$("menu-button").onclick = async () => {
   if (!$("menu").hidden) { $("menu").hidden = true; return; }
+  // ⚙ as a page on the screen, like the rest (#373); without ovos-gui-web's panel code, the card as before
+  if (panelOnScreen.can()) {
+    $("where").hidden = true;
+    if (await panelOnScreen.settings()) return;
+  }
   $("where").hidden = true;
   $("menu").hidden = false;
   lock.refresh().then(lockBars);
@@ -2095,6 +2158,12 @@ function browserVoiceWhere() {
 /** The listening icon's menu: where Emkay hears, speaks and thinks. */
 function openWhere() {
   $("menu").hidden = true;
+  // where Emkay hears, speaks and thinks, as a page on the screen like the rest (py/emkay_privacy, #373)
+  if (panelOnScreen.can()) {
+    privacyTold = "";
+    privacy.render();
+    return void panelOnScreen.show("privacy", t("privacy.title"), [{ id: "emkay-privacy" }]);
+  }
   localOnlySwitch();
   profileSwitch();
   $("where").hidden = false;
@@ -2130,6 +2199,17 @@ for (const id of ["menu-lock", "where-lock"]) {
 onLangChange(lockBars);
 lock.onChange(() => { lockBars(); privacy.render(); });
 $("where-close").onclick = () => { $("where").hidden = true; };
+
+/** From the privacy chip's page (py/emkay_mobile/privacy_page.py): Emkay Light changed – start again –
+ * or the network log was cleared (what is not written yet goes too). */
+async function onPrivacyPage(data) {
+  if (data.clear) await call("net_clear").catch(() => {});
+  if (data.restart) {
+    caption(t("light.restart"), null, 4000);
+    await call("sync").catch(() => {});
+    setTimeout(() => location.reload(), 1200);
+  }
+}
 
 /** Local only: the same bus message as "go offline" by voice (ovos-skill-guardian),
  * answered by the PHAL plugin; the switch follows its answer. */
@@ -2202,10 +2282,24 @@ function faceMenu() {
   $("screen-speech-row").hidden = false;
   screenButtons();
 }
+
+
+/** A change from the control panel's Screen page ({set: {face?, speech?, savers?, sleep?, sleep_from?, sleep_to?}}). */
+async function onScreenSet(set = {}) {
+  if (!screenView) return;
+  if (set.face) await screenView.setFace(set.face).catch((err) => console.warn("[emkay] face", err));
+  if ("speech" in set) screenView.setSpeech(set.speech ? "always" : "off");
+  if ("savers" in set) screenView.setSaversFull(!!set.savers);
+  if ("sleep" in set || "sleep_from" in set || "sleep_to" in set) {
+    const bed = guiWebSleep();
+    screenView.setSleep({ on: set.sleep ?? bed.on, from: set.sleep_from || bed.from, to: set.sleep_to || bed.to });
+  }
+  faceMenu();
+}
 // screensavers in full screen, or with the face as a badge over them; what is said as a page
 // speech bubbles: on (everything Emkay says, from the face) or off
-$("screen-speech").onchange = (e) => screenView?.setSpeech(e.target.checked ? "always" : "off");
-$("screen-savers").onchange = (e) => screenView?.setSaversFull(e.target.checked);
+$("screen-speech").onchange = (e) => { screenView?.setSpeech(e.target.checked ? "always" : "off") };
+$("screen-savers").onchange = (e) => { screenView?.setSaversFull(e.target.checked) };
 // bedtime: the face sleeps between the two times once nothing has happened for ten minutes
 const sleepChanged = () => {
   screenView?.setSleep({ on: $("screen-sleep").checked, from: $("screen-sleep-from").value || "22:00", to: $("screen-sleep-to").value || "06:00" });
@@ -2219,6 +2313,105 @@ $("screen-face").onchange = async (e) => {
 };
 
 /** The screen, in ⚙: full screen, keep it on, install as an app (also by voice, ovos-skill-kiosk). */
+/**
+ * The control panel's pages on the screen (#373): drawn by ovos-gui-web (its panel code) through the panel's own
+ * API, in Emkay's look, as a skill's page is shown – the face as the badge, × at the top. The worker signs the
+ * requests while the settings are unlocked (lock.js); a change that needs it asks for the unlock.
+ */
+const labelKey = (l) => (typeof l === "string" ? l : l && typeof l === "object" ? l.key : undefined);
+const panelOnScreen = (() => {
+  // ⚙ and the control panel's pages on the screen are ovos-gui-web's settings shell (createSettings, ovos-gui-web#8):
+  // the same for every host. Emkay only configures it – its lock, its own tiles and cards, the panel's frame.
+  let client = null, shell = null;
+  const lib = () => screenView?.lib;
+  const panel = () => (client ??= lib().httpPanel("panel/"));
+  const noCode = () => !lock.locked && !lock.unlocked;
+  /** A pinned page Emkay has a tile for: its look from the old menu's tile, and opened the way that tile opens. */
+  const TILES = { "browser-device": "menu-sound", "screen": "menu-screen", "emkay-privacy": "privacy",
+    sync: "menu-my", peers: "menu-house", skills: "menu-store", backup: "menu-backup", "about-emkay": "menu-about" };
+  const tile = (p) => {
+    const id = TILES[p.id];
+    if (!id) return null;
+    if (id === "privacy") return { label: t("privacy.chip"), image: "menu/guardian.svg", open: () => openWhere() };
+    const b = $(id);
+    return { hidden: b.hidden, label: b.querySelector("b")?.textContent || "", image: b.querySelector("img")?.getAttribute("src") || "",
+      hint: b.querySelector("small")?.textContent || "", open: () => b.click() };
+  };
+  function settings() {
+    if (shell || !lib()?.createSettings) return shell;
+    shell = lib().createSettings(screenView.display, {
+      panel: panel(), lang: () => ovosLang,
+      words: () => ({ settings: t("menu.title"), all: t("menu.panel"), close: t("close"), back: t("back"), setup: t("guide.title"),
+        panel: t("menu.ovospanel") }),
+      allImage: "menu/panel.svg",
+      // the buttons that need the settings unlocked are greyed out while they can't be used, with a bar saying why
+      // and what to do: unlock – or, with no code set yet, set one in the panel's setup guide (its first step)
+      lock: {
+        canChange: () => lock.unlocked,
+        unlock: async () => {
+          // no code yet: the first one on a page of the screen's look (ovos-gui-web settings.newCode)
+          if (noCode()) return shell.newCode ? shell.newCode() : (screenView.display.closePage(), openPanel("setup"), false);
+          await lock.unlock();
+          return lock.unlocked;
+        },
+        allow: () => lock.allow(),
+        words: () => (noCode() ? { text: t("panel.nocode"), button: t("panel.setcode") } : {}),
+        ready: () => lock.known(),
+        setCode: (code, keep) => lock.setCode(code, keep),
+        // locked, the panel can't be read: a page asks for the code where it would be, in the pages' look
+        locked: () => lock.locked,
+        tryCode: (code, keep) => lock.check(code, keep),
+        codeWords: () => ({ title: t("lock.locked"), hint: t("lock.hint"), unlock: t("lock.unlock"), wrong: t("lock.wrong"),
+          keep: t("lock.keep"), keepHint: t("lock.keep_hint"), newTitle: t("panel.setcode"), newHint: t("code.new.hint"),
+          repeat: t("code.repeat"), differ: t("code.differ"), set: t("code.set") }),
+        onChange: (fn) => lock.onChange(fn),
+      },
+      tile,
+      // Emkay Dev, switched on in About: a tile like the rest, after them
+      extraTiles: () => ($("menu-emkay-dev").hidden ? [] : [{ label: $("menu-emkay-dev").querySelector("b").textContent,
+        image: $("menu-emkay-dev").querySelector("img").getAttribute("src"), open: () => $("menu-emkay-dev").click() }]),
+      // the lock bar and the storage line come along from the old menu, and go back when ⚙ closes
+      around: () => {
+        const top = $("menu-lock"), bottom = $("storage-state");
+        return { top: [top], bottom: [bottom], closed: () => {
+          $("menu").querySelector(".card-head").after(top);
+          $("menu").querySelector(".menu-card").append(bottom);
+        } };
+      },
+      beforeOpen: () => {
+        $("menu").hidden = true;
+        lock.refresh().then(lockBars);
+        connections.render();
+        sound.render();
+        screenButtons();
+      },
+      // a page the screen can't draw, and the whole panel: the panel's own, in a frame inside one of the screen's
+      // pages – its title, ‹ and × as every other page (ovos-gui-web frameInPage); openFrame where it can't
+      frameInPage: true,
+      openFrame: (path) => openPanel(path, true),
+      onTap: (send, { data } = {}) => {
+        if (send !== "ovos.emkay.privacy.change") return false;
+        // Emkay's own choosers, over the page; closing them comes back to it
+        screenView.display.closePage();
+        privacy.openRow(data?.kind, () => openWhere());
+        return true;
+      },
+      fullscreen: (on) => { kiosk = on; if (on) enterKiosk(); else document.exitFullscreen?.().catch(() => {}); },
+      install: () => installApp(),
+    });
+    return shell;
+  }
+  return {
+    /** ovos-gui-web is the screen, it has the settings shell, and the panel is the local OVOS's. */
+    can: () => !!lib()?.createSettings && !!screenView?.display?.showPage && brain.kind === "local" && !housePanel,
+    show: (...args) => settings().show(...args),
+    menu: () => settings().menu(),
+    settings: () => settings().open(),
+    /** The panel's Setup guide on the screen (ovos-gui-web settings.guide); false where it can't be drawn. */
+    guide: async () => panelOnScreen.can() && !!settings()?.guide && settings().guide(t("guide.title")),
+  };
+})();
+
 function screenButtons() {
   const full = !!document.fullscreenElement;
   $("screen-full").hidden = !document.documentElement.requestFullscreen || devMode;
@@ -2231,9 +2424,31 @@ function screenButtons() {
   $("menu-screen").hidden = $("screen-settings").hidden;
 }
 
-// ⚙'s sub-pages: a tile opens one over the menu; ‹ goes back to the menu, × closes it all
-$("menu-sound").onclick = () => openFromMenu("sound-page", () => { $("sound-page").hidden = false; });
-$("menu-screen").onclick = () => openFromMenu("screen-page", () => { screenButtons(); $("screen-page").hidden = false; });
+// ⚙'s sub-pages: a tile opens one over the menu; ‹ goes back to the menu, × closes it all.
+// With ovos-gui-web and the local OVOS, Sound and Screen are the control panel's own pages, shown on the
+// screen as a skill's page is (panelOnScreen, #373); without them, Emkay's own pages as before.
+$("menu-sound").onclick = () => {
+  if (panelOnScreen.can()) {
+    $("menu").hidden = true;
+    return void panelOnScreen.show("sound", t("sound.title"), [
+      // only "Microphone and speaker" of the browser device's page; the whole page is in the control panel
+      { id: "browser-device", only: (b) => [labelKey(b.heading), labelKey(b.text)].some((k) => k?.startsWith("browserdevice.sound")) },
+    ]);
+  }
+  openFromMenu("sound-page", () => { $("sound-page").hidden = false; });
+};
+$("menu-screen").onclick = () => {
+  if (panelOnScreen.can()) {
+    $("menu").hidden = true;
+    return void panelOnScreen.show("screen", t("screen.title"), [
+      // full screen, keep it on, install as an app: the browser device's (ovos-phal-plugin-browser)
+      { id: "browser-device", only: (b) => labelKey(b.heading) === "browserdevice.screen" },
+      // how it looks: ovos-gui-web's own page (its python/ package), answered by the screen itself
+      { id: "screen" },
+    ]);
+  }
+  openFromMenu("screen-page", () => { screenButtons(); $("screen-page").hidden = false; });
+};
 for (const b of document.querySelectorAll("[data-back]")) b.onclick = () => closeView(b.dataset.back);
 for (const b of document.querySelectorAll("[data-x]")) b.onclick = () => { returnTo.delete(b.dataset.x); $(b.dataset.x).hidden = true; };
 // the Sound tile is there when sound.js finds devices to choose between
@@ -2363,6 +2578,16 @@ brain.on("restart", (d) => {
 
 /** About: who made Emkay and what it stands on; version, build and date. */
 $("menu-about").onclick = async () => {
+  if (panelOnScreen.can()) {
+    // ovos-skill-about-emkay's page (version, thanks, news), with Emkay's own Dev switch under it (#373)
+    $("menu").hidden = true;
+    showEmkayDev();
+    const dev = $("about-dev").closest(".menu-dev");
+    return void panelOnScreen.show("about", t("menu.about"), [{ id: "about-emkay" }], dev.hidden ? null : dev, () => {
+      // the switch goes back to Emkay's own About, where it lives without a panel
+      $("about").querySelector(".menu-dev-home")?.after(dev);
+    });
+  }
   returnTo.set("about", "menu");
   $("menu").hidden = true;
   $("about").hidden = false;
@@ -2391,9 +2616,13 @@ $("about-close").onclick = () => closeView("about");
  * needed, and <type>.done follows once it is done.
  */
 const busSend = (type, data) => brain.emit(type, data);
-const kioskState = () => ({ fullscreen: !!document.fullscreenElement, keep_awake: wakeLockOn,
-  installed: installed(), can_install: !!installPrompt,
-  supported: !!document.documentElement.requestFullscreen, ios: isIOS });
+const kioskState = () => {
+  const fullscreen = !!document.fullscreenElement, supported = !!document.documentElement.requestFullscreen;
+  return { fullscreen, keep_awake: wakeLockOn, installed: installed(), can_install: !!installPrompt && !installed(),
+    supported, ios: isIOS,
+    // which of the browser device page's Screen buttons fit now (ovos-phal-plugin-browser's controlpanel.json)
+    can_fullscreen: supported && !fullscreen, can_keep_awake: "wakeLock" in navigator && !wakeLockOn };
+};
 
 function tapToDo(label, action) {
   const button = $("tap-action");
@@ -2405,8 +2634,10 @@ function tapToDo(label, action) {
 }
 
 function onKiosk(msg) {
-  const reply = (extra = {}) => busSend(`${msg.type}.response`, { ...kioskState(), ...extra });
-  const done = () => setTimeout(() => busSend(`${msg.type}.done`, kioskState()), 600);
+  // the control panel's page asks as ovos.browser-device.kiosk.*: answered as it asked (`reply`)
+  const as = msg.reply || msg.type;
+  const reply = (extra = {}) => busSend(`${as}.response`, { ...kioskState(), ...extra });
+  const done = () => setTimeout(() => busSend(`${as}.done`, kioskState()), 600);
   const on = msg.data?.enabled !== false;
   switch (msg.type) {
     case "ovos.kiosk.fullscreen":
@@ -2694,14 +2925,60 @@ if (devMode) emkayDevFirst();
 if (brain.can.install) call("gh_installed").then((l) => { if (l?.length) emkayDevFirst(); }).catch(() => {});
 showEmkayDev();
 $("about-dev").onchange = () => setEmkayDev($("about-dev").checked);
-$("menu-emkay-dev").onclick = () => openFromMenu("emkay-dev", () => {
-  $("emkay-dev").hidden = false;
+/**
+ * One of Emkay's own cards as a page on the screen (#373), like the panel's: its entries move into the page while
+ * it is shown and back when it closes. For what only Emkay has – the whole Emkay in this browser, its developer
+ * tools, the store's site – and no control panel page could do.
+ */
+function cardAsPage(id, title, card, extra = []) {
+  const nodes = [...$(card).querySelector(".menu-card").children]
+    .filter((n) => !n.matches(".card-x, .card-title, .card-head"));
+  const marks = nodes.map((n) => { const m = document.createComment(id); n.before(m); return m; });
+  // in the look of the panel's pages (ovos-gui-web's list rows): the card's entries dressed as rows while they are
+  // here, as they were when they go back
+  const box = document.createElement("div");
+  box.className = "cp-menu emkay-own-page";
+  const list = document.createElement("div");
+  list.className = "cp-list";
+  const undo = [];
+  const dress = (n, cls) => { if (n && !n.classList.contains(cls)) { n.classList.add(cls); undo.push(() => n.classList.remove(cls)); } };
+  const rest = [];
+  for (const n of nodes) {
+    if (!n.matches("button.menu-item")) { rest.push(n); continue; }
+    dress(n, "cp-row");
+    dress(n.querySelector(":scope > img"), "cp-img");
+    dress(n.querySelector(":scope > span"), "cp-row-text");
+    dress(n.querySelector("b"), "cp-name");
+    dress(n.querySelector("small"), "cp-from");
+    const go = document.createElement("span");
+    go.className = "cp-go";
+    go.setAttribute("aria-hidden", "true");
+    go.textContent = "›";
+    n.append(go);
+    undo.push(() => go.remove());
+    list.append(n);
+  }
+  if (list.childElementCount) box.append(list);
+  box.append(...rest, ...extra);
+  $("menu").hidden = true;
+  panelOnScreen.show(id, title, [], box, () => {
+    undo.forEach((f) => f());
+    nodes.forEach((n, i) => marks[i].replaceWith(n));
+  });
+}
+
+$("menu-emkay-dev").onclick = () => {
   terminal.refresh($("menu-terminal"));
-});
+  if (panelOnScreen.can()) return cardAsPage("emkay-dev", t("menu.emkaydev"), "emkay-dev");
+  openFromMenu("emkay-dev", () => { $("emkay-dev").hidden = false; });
+};
 $("emkay-dev-close").onclick = () => closeView("emkay-dev");
 
 // Backup & share (#339): the whole Emkay saved and back, and a setup link
-$("menu-backup").onclick = () => openFromMenu("backup", () => { $("backup").hidden = false; });
+$("menu-backup").onclick = () => {
+  if (panelOnScreen.can()) return cardAsPage("backup", t("menu.backup"), "backup");
+  openFromMenu("backup", () => { $("backup").hidden = false; });
+};
 $("backup-close").onclick = () => closeView("backup");
 
 $("menu-github").onclick = () => {
@@ -2753,4 +3030,6 @@ $("activity-xray").onclick = () => {
 };
 
 window.emkay = { whole: wholeEmkay, lock, setUpLike, call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
-  stt: () => sttModule };
+  stt: () => sttModule,
+  // the whole control panel in its frame, as "All settings" opens it (the probes; ⚙ draws the menu on the screen)
+  panel: (page = "") => openPanel(page) };

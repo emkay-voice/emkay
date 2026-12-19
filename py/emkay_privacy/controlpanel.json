@@ -1,0 +1,186 @@
+{
+ "controlpanel": 1,
+ "id": "emkay-privacy",
+ "title": "ep.title",
+ "heading": "ep.title",
+ "group": "everyday",
+ "icon": "controlpanel.svg",
+ "bus": "ovos.emkay.privacy.",
+ "blocks": [
+  {
+   "type": "status",
+   "query": "ovos.emkay.privacy.get",
+   "refresh": 3,
+   "rows": [
+    {
+     "label": "ep.hear",
+     "value": "{hear}"
+    },
+    {
+     "label": "ep.voice",
+     "value": "{voice}"
+    },
+    {
+     "label": "ep.think",
+     "value": "{think}"
+    },
+    {
+     "text": "ep.wake"
+    },
+    {
+     "text": "ep.room",
+     "when": "room"
+    }
+   ],
+   "actions": [
+    {
+     "label": "ep.change.hear",
+     "send": "ovos.emkay.privacy.change",
+     "data": {
+      "kind": "hear"
+     },
+     "privileged": false
+    },
+    {
+     "label": "ep.change.voice",
+     "send": "ovos.emkay.privacy.change",
+     "data": {
+      "kind": "voice"
+     },
+     "privileged": false
+    },
+    {
+     "label": "ep.change.think",
+     "send": "ovos.emkay.privacy.change",
+     "data": {
+      "kind": "think"
+     },
+     "privileged": false
+    }
+   ]
+  },
+  {
+   "type": "status",
+   "heading": "ep.local.title",
+   "query": "ovos.emkay.privacy.get",
+   "refresh": 3,
+   "rows": [
+    {
+     "text": "ep.local.on",
+     "when": "local_only"
+    },
+    {
+     "text": "ep.local.off",
+     "when": "!local_only"
+    }
+   ],
+   "actions": [
+    {
+     "label": "ep.local.go",
+     "send": "ovos.emkay.privacy.local",
+     "data": {
+      "enabled": true
+     },
+     "privileged": false,
+     "when": "!local_only"
+    },
+    {
+     "label": "ep.local.leave",
+     "send": "ovos.emkay.privacy.local",
+     "data": {
+      "enabled": false
+     },
+     "privileged": false,
+     "when": "local_only"
+    }
+   ]
+  },
+  {
+   "type": "status",
+   "heading": "ep.light.title",
+   "query": "ovos.emkay.privacy.get",
+   "show": "can_light",
+   "rows": [
+    {
+     "text": "ep.light.on",
+     "when": "light"
+    },
+    {
+     "text": "ep.light.off",
+     "when": "!light"
+    },
+    {
+     "text": "ep.light.better",
+     "when": "light"
+    }
+   ],
+   "actions": [
+    {
+     "label": "ep.light.go",
+     "send": "ovos.emkay.privacy.light",
+     "data": {
+      "enabled": true
+     },
+     "when": "!light",
+     "confirm": "ep.light.restart"
+    },
+    {
+     "label": "ep.light.leave",
+     "send": "ovos.emkay.privacy.light",
+     "data": {
+      "enabled": false
+     },
+     "when": "light",
+     "confirm": "ep.light.restart"
+    }
+   ]
+  },
+  {
+   "type": "status",
+   "heading": "ep.net.title",
+   "query": "ovos.emkay.privacy.net",
+   "refresh": 10,
+   "text": "ep.net.summary",
+   "rows": [
+    {
+     "label": "ep.net.blocked",
+     "value": "{blocked}",
+     "when": "blocked"
+    },
+    {
+     "text": "ep.net.intro"
+    }
+   ]
+  },
+  {
+   "type": "list",
+   "query": "ovos.emkay.privacy.net",
+   "refresh": 10,
+   "key": "id",
+   "title": "{kind@ep.kind}{name}",
+   "text": "{hosts}",
+   "meta": "ep.net.meta",
+   "empty": "ep.net.empty"
+  },
+  {
+   "type": "actions",
+   "advanced": true,
+   "actions": [
+    {
+     "label": "ep.net.file",
+     "download": "ovos.emkay.privacy.net.file",
+     "file": {
+      "data": "file",
+      "name": "emkay-network.json",
+      "type": "application/json"
+     }
+    },
+    {
+     "label": "ep.net.clear",
+     "send": "ovos.emkay.privacy.net.clear",
+     "confirm": "ep.net.clear.sure"
+    }
+   ]
+  }
+ ]
+}

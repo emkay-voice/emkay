@@ -179,15 +179,24 @@ DISTRIBUTION = {
         # installed in a browser, so none is offered
         "companions": [],
         "pages": {
-            # Emkay's own pages: local media (emkay_local_media)
-            "packages": ["emkay-local-media"],
+            # Emkay's own pages: local media (emkay_local_media), where it hears, speaks and thinks
+            # (emkay_privacy); and how the screen looks, ovos-gui-web's own page (its python/ package)
+            "packages": ["emkay-local-media", "emkay-privacy", "ovos-gui-web"],
             # ovos-media-provider-local's own page (its folders, ~/Music) has
-            # no use here: Emkay's Local media page chooses the folder (#108)
-            "disabled": ["media-local"],
+            # no use here: Emkay's Local media page chooses the folder (#108).
+            # Send over sound (ggwave) plays a sound from the browser for a device
+            # nearby: in Emkay the browser is the device, so it would send to itself
+            "disabled": ["media-local", "sound"],
             # the control panel keeps its everyday pages for its own; About
             # Emkay sits there beside About all the same
             "move": {"about-emkay": {"group": "everyday", "order": 95}},
+            # ⚙ on Emkay's screen: these, in this order, then the whole panel (#373, web/app.js settings());
+            # sound and the screen, where it listens, my Emkays and the house, the store, backup, about
+            "pinned": ["browser-device", "screen", "emkay-privacy", "sync", "peers", "skills", "backup", "about-emkay"],
         },
+        # the screen lists only the pages it draws, and ends with one row, the OVOS control panel, that opens
+        # the whole panel in its frame (ovos-control-panel webui.screen.frame_pages, ovos-gui-web settings)
+        "screen": {"frame_pages": "one"},
     },
 }
 

@@ -69,7 +69,7 @@ try {
   await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 400, "OVOS boot");
   await js(`document.getElementById("start").click(); true`);
   await js(`navigator.serviceWorker.ready.then(() => true)`);
-  await js(`document.getElementById("menu-panel").click(); true`);
+  await js(`window.emkay.panel(); true`);
   const doc = `document.getElementById("panel-frame").contentDocument`;
   await until(`${doc}?.readyState === "complete" && ${doc}.title`, 120, "panel page");
   log("panel open");

@@ -76,25 +76,39 @@ try {
   // Set up asks where Emkay should think first: here, on this device
   await until(`!document.getElementById("brain-choice")?.hidden`, 20, "the brain choice");
   await js(`document.querySelector("#brain-choice .menu-item:nth-of-type(1)").click(); true`);
-  const doc = `document.getElementById("panel-frame").contentDocument`;
-  await until(`${doc}?.readyState === "complete" && ${doc}.title`, 120, "panel page");
-  log("panel open");
-  const w = `document.getElementById("panel-frame").contentWindow`;
+  // the panel's Setup guide: on the screen like the rest of the settings (ovos-gui-web settings.guide, #373),
+  // or in the panel's frame where the screen can't draw it
+  await until(`!!document.querySelector(".host-page .cp-pages .cp-page") || !!document.getElementById("panel-frame")?.contentDocument?.title`,
+    120, "the Setup guide");
+  const onScreen = await js(`!!document.querySelector(".host-page .cp-pages .cp-page")`);
+  log(`guide on the screen: ${onScreen}`);
   const api = async (method, path, body) => {
-    const r = await js(`${w}.fetch("${path}", {method: "${method}",
+    const r = await js(`fetch("panel${path}", {method: "${method}",
       headers: {"content-type": "application/json"}${body ? `, body: JSON.stringify(${JSON.stringify(body)})` : ""}})
       .then(async (r) => ({status: r.status, body: await r.text()}))`);
     log(`  ${method} ${path} -> ${r?.status}`);
     try { return JSON.parse(r.body); } catch { return { raw: String(r?.body ?? r).slice(0, 300) }; }
   };
-  for (const p of ["/api/status", "/api/config/quick", "/api/plugins/recommended", "/api/events", "/api/stores"])
+  for (const p of ["/api/status", "/api/config/quick", "/api/plugins/recommended", "/api/events", "/api/stores", "/api/setup/guide"])
     log(`${p}: ${JSON.stringify(await api("GET", p)).slice(0, 900)}`);
-  await until(`${doc}?.querySelector("#recommended") && !/Loading/.test(${doc}.querySelector("#recommended").textContent)`, 60, "setup page");
-  await sleep(3000);
-  // Emkay's guide (webui.setup in boot.py) leaves the wake word test out
-  log(`wake step shown: ${await js(`${doc}.querySelector("#wake-test").closest(".card").offsetParent !== null`)}`);
-  log(`setup url: ${await js(`${w}.location.href`)}`);
-  log("setup text:\n" + await js(`${doc}.querySelector("main").innerText`));
+  if (onScreen) {
+    // the recommended plugins of the voice step, drawn
+    await until(`[...document.querySelectorAll(".host-page .cp-pages .cp-list")].some((l) => l.querySelector("li") || l.textContent.trim())`,
+      60, "the guide's voice step");
+    await sleep(3000);
+    const text = await js(`document.querySelector(".host-page").innerText`);
+    // Emkay's guide (webui.setup in boot.py) leaves the wake word test out
+    log(`wake step shown: ${/wake word/i.test(String(text).split("\n").filter((l) => /^Say your wake word/.test(l)).join(""))}`);
+    log("setup text:\n" + text);
+  } else {
+    const doc = `document.getElementById("panel-frame").contentDocument`;
+    const w = `document.getElementById("panel-frame").contentWindow`;
+    await until(`${doc}?.querySelector("#recommended") && !/Loading/.test(${doc}.querySelector("#recommended").textContent)`, 60, "setup page");
+    await sleep(3000);
+    log(`wake step shown: ${await js(`${doc}.querySelector("#wake-test").closest(".card").offsetParent !== null`)}`);
+    log(`setup url: ${await js(`${w}.location.href`)}`);
+    log("setup text:\n" + await js(`${doc}.querySelector("main").innerText`));
+  }
   const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
   (await import("fs")).writeFileSync("setup_shot.png", Buffer.from(shot.result.data, "base64"));
 } catch (e) {

@@ -419,6 +419,9 @@ importlib.invalidate_caches()
   py.runPython(`import os; os.environ["EMKAY_RESTORE"] = EMKAY_RESTORE`);
   // OVOS' default language is the phone's when the site has intents for it
   // (boot._phone_language); these are the phone's languages and the site's
+  // which Emkay this is, for ovos-skill-about-emkay's page (its version and when it was built)
+  py.globals.set("EMKAY_BUILD", JSON.stringify({ version: b.version || "", build: b.build || "", built: b.built || "" }));
+  py.runPython(`import os; os.environ["EMKAY_BUILD"] = EMKAY_BUILD`);
   py.globals.set("PHONE_LANGS", (self.navigator.languages || [self.navigator.language]).join(","));
   py.globals.set("SITE_LANGS", Object.keys(b.intent_cache || {}).join(","));
   py.runPython(`import os; os.environ["EMKAY_PHONE_LANGS"] = PHONE_LANGS; os.environ["EMKAY_SITE_LANGS"] = SITE_LANGS`);
@@ -476,6 +479,8 @@ const commands = {
   local_media_done: ({ keep }) => main.local_media_done(keep),
   local_media_page: ({ state }) => main.local_media_page(JSON.stringify(state)),
   local_media_forget: () => main.local_media_forget(),
+  // where Emkay hears, speaks and thinks, for the privacy chip's page (py/emkay_mobile/privacy_page.py)
+  privacy_page: whenUp(({ state }) => main.privacy_page_state(JSON.stringify(state))),
   room_audio: ({ pcm }) => promising(main.room_audio, new Uint8Array(pcm)),
   heard: ({ pcm, rate }) => promising(main.heard, new Uint8Array(pcm), rate),
   recorded: ({ pcm, rate, name }) => promising(main.recorded, new Uint8Array(pcm), rate, name),

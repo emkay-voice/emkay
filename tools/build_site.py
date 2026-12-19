@@ -174,8 +174,8 @@ def build_bundle(wheelhouse: Path, plan: dict) -> bytes:
                     out.writestr(item.filename, whl.read(item))
         add_tree(out, REPO / "py/emkay_mobile", "emkay_mobile")
         add_shim_distributions(out, plan["shimmed"])
-        for name, top, eps in OWN_DISTRIBUTIONS:
-            add_tree(out, REPO / "py" / top, top)
+        for name, top, eps, *root in OWN_DISTRIBUTIONS:
+            add_tree(out, (root[0] if root else REPO / "py") / top, top)
             add_own_distribution(out, name, top, eps)
     return buf.getvalue()
 
@@ -186,6 +186,10 @@ def build_bundle(wheelhouse: Path, plan: dict) -> bytes:
 OWN_DISTRIBUTIONS = [
     ("emkay-local-media", "emkay_local_media",
      "[opm.media.provider]\nemkay-local = emkay_local_media:EmkayLocalMedia\n"),
+    # where Emkay hears, speaks and thinks, and what it sent out: the privacy chip's page (emkay_privacy)
+    ("emkay-privacy", "emkay_privacy", ""),
+    # how the screen looks: ovos-gui-web's own control panel page, from its release (tools/fetch_gui_web.py)
+    ("ovos-gui-web", "ovos_gui_web", "", REPO / "web" / "gui-web" / "python"),
 ]
 
 

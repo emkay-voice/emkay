@@ -76,7 +76,8 @@ try {
   await js(`(() => { const c = document.getElementById("about-dev"); if (!c.checked) c.click(); document.getElementById("about-close").click(); return true; })()`);
   await sleep(500);
   await js(`document.getElementById("menu-emkay-dev").click(); true`);
-  await until(`!document.getElementById("menu-terminal").hidden`, 30, "the offer in Emkay Dev").catch(() => {});
+  // Emkay Dev opens as a page on the screen a moment later: its entry is there once it shows
+  await until(`!!document.getElementById("menu-terminal") && document.getElementById("menu-terminal").isConnected && !document.getElementById("menu-terminal").hidden`, 30, "the offer in Emkay Dev").catch(() => {});
   log(`offered: ${await js(`!document.getElementById("menu-terminal").hidden`)}`);
   await js(`document.getElementById("menu-terminal").click(); true`);
   await until(`!!document.querySelector(".menu .card-title img[src='menu/terminal.svg']")`, 20, "the offer");

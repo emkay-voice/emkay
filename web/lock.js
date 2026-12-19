@@ -41,6 +41,7 @@ export function createLock({ call, t, can }) {
   let mark = "";        // a mark of the code (lock_state); "" = no code, nothing locked
   let known = false;    // lock_state has answered at least once
   let openUntil = 0;
+  let quiet = "";       // a code being set on Emkay's own page (setCode): no second note about it
   const listeners = new Set();
 
   const locked = () => !!mark && kept() !== mark && Date.now() > openUntil;
@@ -146,6 +147,12 @@ export function createLock({ call, t, can }) {
     },
     /** Unlock by hand (the bar in a menu). */
     unlock: () => ask(),
+    /** The code typed on a page of its own (ovos-gui-web's settings): true when right, and open now. */
+    async check(code, keepIt) {
+      const right = await call("unlock", { code }).catch(() => false);
+      if (right) open(!!keepIt);
+      return !!right;
+    },
     /** Lock now (the bar in a menu), also when kept unlocked on this device. */
     lockNow() {
       openUntil = 0;
@@ -162,8 +169,27 @@ export function createLock({ call, t, can }) {
     async codeSet(first) {
       const wasKept = !!kept();
       await refresh();
-      open(wasKept);
-      if (first) tellCodeSet();
+      open(wasKept || quiet === "keep");
+      // set on Emkay's own page (setCode): it said what the code does already
+      if (first && !quiet) tellCodeSet();
+      quiet = "";
+    },
+    /** The first code, set on a page in the screen's look (ovos-gui-web settings.newCode): the panel's
+     * own request, so it is the panel's code; true when it was taken, else why not. */
+    async setCode(code, keepIt) {
+      quiet = keepIt ? "keep" : "quiet";
+      const r = await fetch("panel/api/auth/token", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ new: code }),
+      }).catch(() => null);
+      if (r && r.ok) {
+        await refresh();
+        open(keepIt);
+        quiet = "";
+        return true;
+      }
+      quiet = "";
+      const why = r ? await r.json().then((j) => j.detail).catch(() => "") : "";
+      return String(why || t("lock.wrong"));
     },
     /** fn(locked) when that changes. */
     onChange: (fn) => listeners.add(fn),

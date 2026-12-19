@@ -47,7 +47,7 @@ try {
   log(`installability errors: ${ie.length ? ie.join(", ") : "none"}`);
   await js(`document.getElementById("start").click(); true`);
   await sleep(2000);
-  await js(`document.getElementById("menu-panel").click(); true`);
+  await js(`window.emkay.panel(); true`);
   const navCount = `document.getElementById("panel-frame").contentDocument?.querySelectorAll("nav a").length`;
   await until(`(${navCount}) > 0`, 120, "the panel's page list");
   // every page is in the menu; the advanced groups start folded (hidden)

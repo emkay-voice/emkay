@@ -569,3 +569,17 @@ body:has(#gui-web .speaking-page) #caption { display: none; }
    screen's own bottom edge (its badge, a speech bubble, a page's last line) stay above it */
 body:has(#type:not([hidden])) .caption { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 58px); }
 body:has(#type:not([hidden])) #gui-web .gui1-display { --gui1-inset-bottom: 72px !important; }
+
+/* The control panel's pages on the screen (app.js panelOnScreen): parts of pages one under the other */
+.emkay-panel-pages, .cp-pages { display: flex; flex-direction: column; gap: 18px; }
+
+/* Emkay's own cards as pages on the screen (#373, cardAsPage): in the panel's pages' look – their entries as the
+   rows of ovos-gui-web's list (.cp-menu .cp-list .cp-row), the store's site filling it */
+.emkay-own-page [hidden] { display: none !important; }
+.emkay-own-page .cp-row .cp-img { width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.emkay-own-page .cp-row .cp-from { white-space: normal; }
+.emkay-own-page .cp-row:disabled { opacity: .45; cursor: default; }
+.emkay-own-page .cp-row.current { box-shadow: inset 3px 0 0 var(--accent, #22a7f0); }
+.emkay-own-page > .small { margin: 0; font-size: .85em; color: var(--muted, #8a96a8); }
+.emkay-store-page { display: flex; }
+.emkay-store-page iframe { flex: 1; width: 100%; height: min(72vh, 900px); border: 0; border-radius: 16px; background: #fff; }

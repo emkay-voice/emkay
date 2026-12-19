@@ -77,7 +77,7 @@ try {
   log(`menu: ${await js(`[...document.querySelectorAll("#menu button")].map(b => b.innerText).join(" / ")`)}`);
   // the user picks English in the control panel (what its setup page posts)
   await js(`navigator.serviceWorker.ready.then(() => true)`);
-  await js(`document.getElementById("menu-panel").click(); true`);
+  await js(`window.emkay.panel(); true`);
   const w = `document.getElementById("panel-frame").contentWindow`;
   const doc = `document.getElementById("panel-frame").contentDocument`;
   await until(`${doc}?.readyState === "complete" && ${doc}.title`, 120, "panel page");
