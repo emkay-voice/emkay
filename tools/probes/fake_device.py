@@ -7,6 +7,7 @@ OVOS at all:
   /emkay-device.json                  what the device is and which brains it offers
   /ovos-panel/api/status, api/login   the control panel's sign-in, one code: fake-code-1234
   /ovos-panel/api/nav                 a menu with no pages, the screen told to list only what it draws
+  /api/think                          which brain thinks; the house needs a phone (a link to show as a QR code)
   ws://127.0.0.1:8181/core            the bus: every message to everyone; ovos-gui's port for a GUI client's
                                       hello; "You said: …" for a question
   ws://127.0.0.1:18181/gui            ovos-gui's socket
@@ -27,6 +28,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SITE = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "build/site"
 CODE = "fake-code-1234"
+THINK = {"now": "device"}
 LOG: list[str] = []
 LOCK = threading.Lock()
 
@@ -179,7 +181,10 @@ class Handler(SimpleHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/emkay-device.json":
             return self._json({"device": "Fake device", "name": "emkay-test", "lang": "en-us",
-                               "brains": ["hivemind", "homeassistant"], "panel": "ovos-panel/"})
+                               "brains": ["hivemind", "homeassistant"], "panel": "ovos-panel/",
+                               "think": "http://127.0.0.1:8099"})
+        if path == "/api/think":
+            return self._json({"brain": THINK["now"]})
         if path == "/_fake/log":
             with LOCK:
                 return self._json(list(LOG))
@@ -200,6 +205,13 @@ class Handler(SimpleHTTPRequestHandler):
         path = self.path.split("?")[0]
         n = int(self.headers.get("content-length") or 0)
         body = json.loads(self.rfile.read(n) or b"{}") if n else {}
+        if path == "/api/think":
+            want = body.get("brain")
+            log(f"think {want}")
+            if want == "hivemind":   # the house's address is typed on a phone
+                return self._json({"ok": False, "phone": "http://127.0.0.1:8099/phone/house"})
+            THINK["now"] = want
+            return self._json({"ok": True})
         if path == "/ovos-panel/api/login":
             ok = body.get("token") == CODE
             log(f"panel login {'right' if ok else 'wrong'}")
