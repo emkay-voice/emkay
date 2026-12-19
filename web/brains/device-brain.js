@@ -189,8 +189,8 @@ export function createDeviceBrain() {
 
   return {
     kind: "device",
-    // the device's own control panel and its screen; the store, installing and the network log come later (#384)
-    can: { panel: true, store: false, install: false, netlog: false, gui: true, activity: false, speech: false },
+    // the device's own control panel and its screen, and the store: "Get" goes to the device's panel, which installs there (pip on the device); Emkay Dev (installing straight from GitHub) and the network log come later (#384)
+    can: { panel: true, store: true, install: false, netlog: false, gui: true, activity: false, speech: false },
     async call(cmd, args = {}) {
       const f = commands[cmd];
       if (!f) throw new Error(`"${cmd}" is not there with the device brain`);
