@@ -2068,7 +2068,9 @@ $("menu-store").onclick = (e) => {
     const mark = document.createComment("store");
     frame.before(mark);
     box.append(frame);
-    if (!frame.getAttribute("src")) frame.src = `${STORE_ORIGIN}/?in=emkay&lang=${encodeURIComponent(ovosLang || "")}`;
+    // bare: the page has the title, ‹ and ×, and the store has Emkay's language – no header of the store's own
+    const want = `${STORE_ORIGIN}/?in=emkay&bare=1&lang=${encodeURIComponent(ovosLang || "")}`;
+    if (frame.getAttribute("src") !== want) frame.src = want;
     $("menu").hidden = true;
     return void panelOnScreen.show("store", t("menu.store"), [], box, () => mark.replaceWith(frame));
   }
@@ -2383,7 +2385,9 @@ const panelOnScreen = (() => {
         sound.render();
         screenButtons();
       },
-      // a page the screen can't draw: the panel's own, in its frame as before
+      // a page the screen can't draw, and the whole panel: the panel's own, in a frame inside one of the screen's
+      // pages – its title, ‹ and × as every other page (ovos-gui-web frameInPage); openFrame where it can't
+      frameInPage: true,
       openFrame: (path) => openPanel(path, true),
       onTap: (send, { data } = {}) => {
         if (send !== "ovos.emkay.privacy.change") return false;
