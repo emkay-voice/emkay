@@ -2539,11 +2539,26 @@ release.then((b) => { $("boot-version").textContent = releaseLine(b); });
  * load it fresh).
  */
 const UPDATE_EVERY = 60 * 60 * 1000;
+/** The site's caches keep a file up to 10 minutes (max-age=600): right after a deploy a reload can still bring the
+ * old page, which then finds the same "new version" again. The button waits until the deploy has settled. */
+const UPDATE_SETTLE = 15 * 60 * 1000;
 async function checkUpdate() {
   if (devMode || !started) return;
   const now = await release;
-  const fresh = await fetch("build.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => null);
+  // past the caches (a new address each time), so a cache that still has the old one doesn't flip it back and forth
+  const res = await fetch(`build.json?t=${Date.now()}`, { cache: "no-store" }).catch(() => null);
+  const fresh = res?.ok ? await res.json().catch(() => null) : null;
   if (!fresh?.commit || !now?.commit || fresh.commit === now.commit) return;
+  // only a newer build (a cache with an older one is not an update) …
+  const [had, got] = [Number(now.build), Number(fresh.build)];
+  if (Number.isFinite(had) && Number.isFinite(got) && got <= had) return;
+  // … and only once it has been out long enough for every cache to have it; then it is asked again by itself
+  const deployed = Date.parse(res.headers.get("last-modified") || "");
+  if (deployed && Date.now() - deployed < UPDATE_SETTLE) {
+    clearTimeout(checkUpdate.later);
+    checkUpdate.later = setTimeout(checkUpdate, UPDATE_SETTLE - (Date.now() - deployed) + 5000);
+    return;
+  }
   $("update").hidden = false;
   const restart = async () => { await call("sync").catch(() => {}); location.reload(); };
   $("update").onclick = restart;
