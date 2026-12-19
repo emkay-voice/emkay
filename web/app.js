@@ -15,7 +15,7 @@ import { createLocalMedia } from "./localmedia.js";
 import { createBrain, chosenBrain } from "./brains/brain.js";
 import { markStarted, raiseData, dataOf } from "./marks.js";
 import { haLinkWanted, startHaDevice } from "./ha-device.js";
-import { chooseBrain, addLocalRows } from "./brains/choose.js";
+import { chooseBrain, chooseOnDevice, addLocalRows } from "./brains/choose.js";
 import { createActivity } from "./activity.js";
 import { createPrivacy } from "./privacy.js";
 import { createHappened } from "./happened.js";
@@ -71,6 +71,8 @@ const privacy = createPrivacy({ t, $, openSettings: () => openWhere(),
     back ??= () => { $("where").hidden = false; privacy.render(); };
     // where Emkay listens and speaks: Emkay's own menus, like where it thinks (#151) –
     // with the house too: in the house, here on the device, or the browser's own
+    // on a device (#384): the brains it offers, switched by the device; a touch on its screen is being in the room
+    if (kind === "think" && brain.kind === "device") return chooseOnDevice(bootInfo, back);
     if (kind === "think" || !brain.can.speech) return chooseBrain(brain.kind, back, () => lock.allow());
     chooseSpeech(kind === "hear" ? "stt" : "tts", { call, t, lock,
       browserCan: { stt: !!SpeechRecognitionAPI, tts: () => browserVoice.canSpeak(ovosLang),
@@ -449,7 +451,9 @@ async function start() {
   if (kiosk || (phoneScreen.matches && !devMode && window === window.top)) enterKiosk();
   keepAwake();
   // a kiosk (#326) listens when the microphone is tapped – no wake word heard in a public room
-  if (!bootInfo?.setup?.tap_to_talk) wake.start(bootInfo?.wake_word).catch((e) => { wake.state = `error: ${e.message || e}`; });
+  // on a device (#384) the device hears itself, with its own wake word and microphone: no ears in the page
+  if (brain.kind === "device") wake.state = "off: the device listens";
+  else if (!bootInfo?.setup?.tap_to_talk) wake.start(bootInfo?.wake_word).catch((e) => { wake.state = `error: ${e.message || e}`; });
   else wake.state = "off: tap to talk (kiosk)";
   warmingWatch();
   if (bootInfo?.confirm_listening && bootInfo.start_listening_sound) {
@@ -587,7 +591,8 @@ function offerSetup() {
   if (theSetup) first = false;  // a ready-made setup is the setup (#325)
   const remember = () => { try { localStorage.setItem(WELCOMED, "1"); } catch {} };
   $("start").onclick = () => { remember(); start(); };
-  if (!first || brain.kind !== "local") return;   // elsewhere the brain was chosen already
+  // elsewhere the brain was chosen already; on a device (#384) its own start guide asks where it thinks
+  if (!first || (brain.kind !== "local" && brain.kind !== "device")) return;
   $("start").dataset.i18n = "start.defaults";
   apply();
   $("first").hidden = false;
@@ -595,7 +600,7 @@ function offerSetup() {
   $("first-setup").onclick = () => {
     remember();
     // "here on this device" (or closing) goes on to the guide
-    chooseBrain(brain.kind, async () => {
+    (brain.kind === "device" ? (done) => chooseOnDevice(bootInfo, done) : (done) => chooseBrain(brain.kind, done))(async () => {
       await start();
       // the guide on the screen like the rest of the settings (#373); in the panel's frame where it can't be
       if (brain.can.panel && !(await panelOnScreen.guide().catch(() => false))) openPanel("setup");
@@ -870,6 +875,8 @@ const mic = {
    * speaking; without it the listener's recording_timeout_with_silence.
    */
   async listen({ quiet = false, wait = 0 } = {}) {
+    // on a device (#384) a tap asks the device to listen, with its own microphone
+    if (brain.kind === "device") { if (!this.muted) brain.emit("mycroft.mic.listen"); return; }
     if (this.busy || this.muted || !audioCtx) return;
     presenceActive();
     this.busy = true;
@@ -2055,7 +2062,7 @@ addEventListener("message", (e) => {
 function openStore() {
   $("menu").hidden = true;
   const frame = $("store-frame");
-  if (!frame.getAttribute("src")) frame.src = `${STORE_ORIGIN}/?in=emkay&lang=${encodeURIComponent(ovosLang || "")}`;
+  if (!frame.getAttribute("src")) frame.src = `${STORE_ORIGIN}/?in=emkay&app=${encodeURIComponent(location.origin)}&lang=${encodeURIComponent(ovosLang || "")}`;
   $("store").hidden = false;
 }
 $("menu-store").onclick = (e) => {
@@ -2069,7 +2076,7 @@ $("menu-store").onclick = (e) => {
     frame.before(mark);
     box.append(frame);
     // bare: the page has the title, ‹ and ×, and the store has Emkay's language – no header of the store's own
-    const want = `${STORE_ORIGIN}/?in=emkay&bare=1&lang=${encodeURIComponent(ovosLang || "")}`;
+    const want = `${STORE_ORIGIN}/?in=emkay&bare=1&app=${encodeURIComponent(location.origin)}&lang=${encodeURIComponent(ovosLang || "")}`;
     if (frame.getAttribute("src") !== want) frame.src = want;
     $("menu").hidden = true;
     return void panelOnScreen.show("store", t("menu.store"), [], box, () => mark.replaceWith(frame));
@@ -2403,7 +2410,7 @@ const panelOnScreen = (() => {
   }
   return {
     /** ovos-gui-web is the screen, it has the settings shell, and the panel is the local OVOS's. */
-    can: () => !!lib()?.createSettings && !!screenView?.display?.showPage && brain.kind === "local" && !housePanel,
+    can: () => !!lib()?.createSettings && !!screenView?.display?.showPage && (brain.kind === "local" || brain.kind === "device") && !housePanel,
     show: (...args) => settings().show(...args),
     menu: () => settings().menu(),
     settings: () => settings().open(),
