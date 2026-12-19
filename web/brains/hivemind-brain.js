@@ -270,9 +270,10 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     const port = settings.port && +settings.port !== 443 ? `:${settings.port}` : "";
     try {
       const r = await house(`https://${settings.host}${port}/api/house-info`, {}, 5000);
-      const { speech = null, panel = null } = await r.json();
-      if (JSON.stringify([speech, panel]) !== JSON.stringify([settings.speech || null, settings.panel || null])) {
-        settings = { ...settings, speech, panel };
+      const { speech = null, panel = null, panel_api = null } = await r.json();
+      if (JSON.stringify([speech, panel, panel_api])
+          !== JSON.stringify([settings.speech || null, settings.panel || null, settings.panel_api || null])) {
+        settings = { ...settings, speech, panel, panel_api };
         saveHivemindSettings(settings);
       }
     } catch { /* not an Emkay Home, or it can't say: keep what we know */ }
@@ -611,6 +612,9 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
         },
         // the house's own control panel (Emkay Home), for ⚙ → Control panel
         house_panel: settings.panel || null,
+        // ... and its API, for ⚙ to draw the house's pages on this screen, signed with this Emkay's key
+        // (emkay-home#93): only https, only an Emkay Home that says so
+        house_panel_api: settings.ssl && settings.panel_api ? { base: settings.panel_api, key: settings.key } : null,
       };
     },
     async heard({ pcm, rate }) {
