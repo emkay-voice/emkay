@@ -2027,7 +2027,9 @@ function installFromStore(pkg = params.get("install")) {
       console.warn("[emkay] store install", e);
     }
   }, { once: true });
-  openPanel("plugins");
+  // the panel's Plugins page with its search box (/plugins-all, ovos-control-panel #221: /plugins is drawn
+  // from its description now, on the screen too)
+  openPanel("plugins-all");
 }
 
 let started = false;   // the first tap has been made (start())
