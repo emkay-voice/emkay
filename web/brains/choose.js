@@ -117,4 +117,94 @@ function haLinkRow(box, allow) {
   return row;
 }
 
+/**
+ * "Where should Emkay think?" on a device (#384, the device brain): the brains the device offers
+ * (/emkay-device.json "brains"), as big buttons. A touch on the device's own screen is being in the
+ * room, so no code is asked. The device switches itself ("think": its own API); this page keeps the
+ * device brain, whoever thinks. What needs typing (an address, a login) the device asks for on a phone:
+ * its answer's "phone" link, shown here as a QR code.
+ *
+ *   GET  <think>/api/think              → {"brain": "device"}
+ *   POST <think>/api/think {"brain": x} → {"ok": true} | {"ok": false, "phone": "http://…"}
+ *
+ * @param {{brains?: string[], think?: string}} info  the device brain's boot answer
+ */
+export async function chooseOnDevice(info, onClose = () => {}) {
+  document.getElementById("brain-choice")?.remove();
+  const think = String(info?.think || "").replace(/\/$/, "");
+  const offered = ["device", ...(info?.brains || [])].filter((k, i, a) => DEVICE_OPTIONS[k] && a.indexOf(k) === i);
+  const now = await fetch(`${think}/api/think`).then((r) => r.json()).then((j) => j.brain).catch(() => "device");
+  const box = document.createElement("div");
+  box.id = "brain-choice";
+  box.className = "menu brain-choice";
+  const card = document.createElement("div");
+  card.className = "menu-card";
+  card.innerHTML = `<h2 class="card-title" data-i18n="brain.title"></h2>`;
+  const said = document.createElement("p");
+  said.className = "hint";
+  said.hidden = true;
+  for (const kind of offered) {
+    const o = DEVICE_OPTIONS[kind];
+    const b = document.createElement("button");
+    b.className = "menu-item big" + (kind === now ? " current" : "");
+    b.innerHTML = `<img src="${o.icon}" alt=""><span><b data-i18n="${o.label}"></b><small data-i18n="${o.hint}"></small></span>`;
+    b.onclick = async () => {
+      if (kind === now || !think) { box.remove(); return onClose(); }
+      for (const x of card.querySelectorAll("button")) x.disabled = true;
+      const answer = await fetch(`${think}/api/think`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brain: kind }),
+      }).then((r) => r.json()).catch(() => ({ ok: false }));
+      for (const x of card.querySelectorAll("button")) x.disabled = false;
+      if (answer.ok) { box.remove(); return onClose(); }
+      said.hidden = false;
+      said.textContent = t(answer.phone ? "brain.device.phone" : "brain.device.failed");
+      card.querySelector(".brain-qr")?.remove();
+      if (answer.phone) card.insertBefore(await qrFor(answer.phone), close);
+    };
+    card.append(b);
+  }
+  card.append(said);
+  const close = document.createElement("button");
+  close.className = "secondary";
+  close.dataset.i18n = "close";
+  close.onclick = () => { box.remove(); onClose(); };
+  card.append(close);
+  box.append(card);
+  document.body.append(box);
+  apply(box);
+}
+
+const DEVICE_OPTIONS = {
+  device: { icon: "icon.svg", label: "brain.local", hint: "brain.device.hint" },
+  hivemind: { icon: "menu/emkay-home.svg", label: "brain.hivemind", hint: "brain.hivemind.hint" },
+  homeassistant: { icon: "menu/smart-home.svg", label: "brain.homeassistant", hint: "brain.homeassistant.hint" },
+};
+
+/** A QR code for the phone, with the link under it: the control panel's own QR library (static/vendor/qrcode). */
+async function qrFor(link) {
+  const box = document.createElement("div");
+  box.className = "brain-qr";
+  try {
+    if (!window.qrcode) {
+      await new Promise((ok, fail) => {
+        const s = document.createElement("script");
+        s.src = "panel/static/vendor/qrcode/qrcode.js";
+        s.onload = ok;
+        s.onerror = fail;
+        document.head.append(s);
+      });
+    }
+    const q = window.qrcode(0, "M");
+    q.addData(link);
+    q.make();
+    box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  } catch {}
+  const a = document.createElement("a");
+  a.href = a.textContent = link;
+  a.target = "_blank";
+  a.rel = "noopener";
+  box.append(a);
+  return box;
+}
+
 export { switchTo };

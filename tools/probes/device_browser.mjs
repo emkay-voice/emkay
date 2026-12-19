@@ -6,6 +6,7 @@
 //   3. a tap on the face asks the device to listen (mycroft.mic.listen); the page has no ears
 //   4. the settings lock is the panel's own sign-in: a wrong code is refused, the right one signs in
 //   5. ⚙ opens on the screen from the device's panel
+//   and where it thinks: the brains the device offers, switched by the device (its /api/think)
 //
 //   CHROME=... node tools/probes/device_browser.mjs
 import { spawn } from "child_process";
@@ -73,6 +74,16 @@ try {
   // 3. a tap on the face
   await js(`window.emkay.mic.listen().then(() => true)`);
   check(await heard("bus mycroft.mic.listen"), "a tap asks the device to listen");
+  // where it thinks: the brains the device offers, switched by the device
+  await js(`window.emkay.privacy.openRow("think"); true`);
+  check(await until(`document.querySelectorAll("#brain-choice .menu-item").length === 3`, 15, "the brains"),
+    "where it thinks: here, the house and Home Assistant, as the device offers");
+  await js(`[...document.querySelectorAll("#brain-choice .menu-item")][1].click(); true`);
+  check(await heard("think hivemind") && await until(`!!document.querySelector("#brain-choice .brain-qr a[href*='/phone/house']")`, 15, "the QR code"),
+    "the house: finished on a phone, with a QR code");
+  await js(`[...document.querySelectorAll("#brain-choice .menu-item")][2].click(); true`);
+  check(await heard("think homeassistant") && await until(`!document.getElementById("brain-choice")`, 15, "closed"),
+    "Home Assistant: the device switches, the choice closes");
   // 4. the lock: the panel's own sign-in
   check(await js(`window.emkay.call("lock_state")`) === "device", "the settings are locked by the panel's code");
   check(await js(`window.emkay.call("unlock", {code: "wrong"})`) === false && await heard("panel login wrong"), "a wrong code is refused");
