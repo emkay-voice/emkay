@@ -100,6 +100,8 @@ emits:
   ovos.pip.install:
     when: installs newer releases of what was installed in Emkay (updates.py)
     data: '{packages}'
+  ovos.pip.uninstall:
+    when: uninstalls a skill installed in Emkay
   ovos.sync.join:
     when: joins My Emkay with the code from the pairing link
   ovos.sync.now:
@@ -109,6 +111,8 @@ emits:
   ovos.teacher.load.response:
     when: answers whether the teacher is loaded
     data: '{skill_id, status, teacher_id}'
+  recognizer_loop:record_begin:
+    when: the page started recording the question (as the listener says it)
   recognizer_loop:record_end:
     when: the page stopped recording the question (as the listener says it)
   recognizer_loop:speech.recognition.unknown:
@@ -119,6 +123,8 @@ emits:
   recognizer_loop:utterance:
     when: what was said – or a tapped answer, as if it was said
     data: '{lang, utterances}'
+  recognizer_loop:wakeword:
+    when: the wake word was heard (as the listener says it)
   speak:
     when: speaks a line itself (a tapped answer said back)
 listens:
