@@ -14,7 +14,7 @@ import { fileURLToPath } from "url";
 import path from "path";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const site = process.env.SITE || path.resolve(here, "../../build/site");
+const site = process.env.SITE || process.env.EMKAY_SITE || path.resolve(here, "../../build/site");
 const url = "http://127.0.0.1:8099/";
 const device = spawn("python3", [path.join(here, "fake_device.py"), site], { stdio: "inherit" });
 const profileDir = `/tmp/emkay-chrome-device-${Date.now()}`;
