@@ -237,7 +237,7 @@ ovos-skill-about-emkay
 ovos-skill-guardian
 # how each sentence was understood, step by step – the x-ray (docs/xray.md,
 # xray_host.py), what AI Teacher and Guardian show
-ovos-xray>=0.1.0a2
+ovos-xray>=0.1.0a3
 # find and install skills by voice, from the skill store(s) in its settings
 ovos-skill-store
 # "full screen", "keep the screen on", "install as an app" (ovos-phal-plugin-browser does it)
