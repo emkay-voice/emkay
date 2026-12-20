@@ -76,6 +76,15 @@ try {
   check(await until(`(() => { const s = window.emkay.activity.since(Date.now() - 60000);
     return s.text === "hello there" && s.outcome === "answered" && s.by?.skill === "ovos-skill-hello.openvoiceos"; })()`,
     15, "what happened"), "What happened? has the question and the skill that answered");
+  // the x-ray: the device's ovos-xray answers, and the screen shows its sentences
+  check(await heard("bus ovos.xray.ping") && await js(`!document.getElementById("activity-xray").hidden`),
+    "the x-ray: the device's ovos-xray answers, and What happened? offers it");
+  check(await heard("bus ovos.xray.screen"), "the screen tells the device it shows the x-ray");
+  await js(`window.emkay.xray.show(); true`);
+  check(await until(`!document.getElementById("xray").hidden && document.querySelectorAll(".xr-step").length === 4
+    && document.getElementById("xray").innerText.includes("hello there")`, 15, "the x-ray"),
+    "the x-ray shows the device's sentence, step by step");
+  await js(`window.emkay.xray.hide(); true`);
   // 3. a tap on the face
   await js(`window.emkay.mic.listen().then(() => true)`);
   check(await heard("bus mycroft.mic.listen"), "a tap asks the device to listen");

@@ -11,6 +11,7 @@ OVOS at all:
   ws://127.0.0.1:8181/core            the bus: every message to everyone; ovos-gui's port for a GUI client's
                                       hello; "You said: …" for a question
   ws://127.0.0.1:18181/gui            ovos-gui's socket
+  bus: ovos.xray.ping, ovos.xray.turns  ovos-xray in the device's ovos-core, with each question kept
   /_fake/log                          what the device was sent, for the probe
 
     python3 tools/probes/fake_device.py [site dir]
@@ -22,6 +23,7 @@ import socket
 import struct
 import sys
 import threading
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -123,6 +125,8 @@ def ws_server(port: int, on_open, on_text, on_close=lambda p: None) -> None:
 
 # ── the bus ───────────────────────────────────────────────────────────────────
 bus_peers: set = set()
+#: the sentences ovos-xray kept (ovos.xray.turns)
+XRAY_TURNS: list = []
 
 
 def bus_text(peer, text):
@@ -134,6 +138,12 @@ def bus_text(peer, text):
     log(f"bus {kind}")
     for p in list(bus_peers):
         p.send(text)
+    # ovos-xray in the device's ovos-core: the ping, and the sentences kept
+    if kind == "ovos.xray.ping":
+        peer.send(json.dumps({"type": "ovos.xray.ping.response", "context": {},
+                              "data": {"available": True, "depth": 2, "screen": False}}))
+    if kind == "ovos.xray.turns":
+        peer.send(json.dumps({"type": "ovos.xray.turns.response", "context": {}, "data": {"turns": XRAY_TURNS}}))
     if kind == "mycroft.gui.connected":
         peer.send(json.dumps({"type": "mycroft.gui.port", "data": {"port": 18181, "gui_id": data.get("gui_id")},
                               "context": {}}))
@@ -141,6 +151,18 @@ def bus_text(peer, text):
         said = (data.get("utterances") or [""])[0]
         log(f"asked {said}")
         skill = {"skill_id": "ovos-skill-hello.openvoiceos"}
+        # how ovos-xray saw it, kept for the x-ray screen (ovos.xray.turns)
+        win = {"stage": "ovos-padatious-pipeline-plugin-high", "plugin": "ovos-padatious-pipeline-plugin",
+               "tier": "high", "intent": "ovos-skill-hello.openvoiceos:hello.intent", "conf": 0.92, **skill}
+        XRAY_TURNS.append({"id": f"u-{len(XRAY_TURNS) + 1}", "final": True, "t0": int(time.time() * 1000),
+                           "heard": {"text": said, "alternatives": [], "normalized": [], "spoken": False,
+                                     "lang": "en-us", "stt": None},
+                           "pipeline": [win["stage"]], "not_tried": [], "winner": win,
+                           "stages": [{"id": win["stage"], "plugin": win["plugin"], "tier": "high", "lang": "en-us",
+                                       "ms": 12, "result": "match",
+                                       "match": {k: win[k] for k in ("skill_id", "intent", "conf")}}],
+                           "said": [f"You said: {said}"], "speaker": skill["skill_id"], "voice": None,
+                           "network": [], "about_xray": False, "local_only": False})
         answer = {"type": "speak", "data": {"utterance": f"You said: {said}", "lang": "en-us"}, "context": skill}
         # who answered, as ovos-core says it (What happened?), and it is spoken,
         # as a device's audio service says around the voice

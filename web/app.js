@@ -3096,7 +3096,7 @@ $("caption").onclick = () => openActivity();
 
 // The x-ray (AI Teacher, depth 1): how Emkay understood a sentence, step by
 // step (xray.js, ovos-xray). From What happened?, or when a
-// skill asks (ovos.xray.show). Only the OVOS in this browser has one.
+// skill asks (ovos.xray.show). The OVOS in this browser has one, and a device with ovos-xray.
 const xray = createXray({ call, t, $, el, privacy });
 $("activity-xray").hidden = !brain.can.xray;   // again after boot: a device says so then (start)
 $("activity-xray").onclick = () => {

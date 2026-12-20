@@ -90,6 +90,8 @@ export function createDeviceBrain() {
   // What happened to a question (activity.js): the device's own bus says it all, heard or typed,
   // as the bus echoes the page's own messages back (bus-activity.js)
   const activity = busActivity(fire);
+  /** Answers asked for on the device's bus (request()): message type -> resolvers, oldest first. */
+  const waiting = new Map();
 
   const core = socket(urls.bus, (raw) => {
     for (const fn of busListeners) fn(raw);
@@ -97,6 +99,10 @@ export function createDeviceBrain() {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     activity(m);
+    const type = String(m.type || "");
+    if (waiting.get(type)?.length) waiting.get(type).shift()(m.data || {});
+    // the x-ray's sentences, and a skill opening or closing its screen (xray.js); the rest the device does itself
+    if (type.startsWith("ovos.xray.") && !type.endsWith(".response")) fire("bus", { payload: raw });
     // ovos-gui answers a GUI client's hello with the port to connect to, as for any GUI client
     if (m.type === "mycroft.gui.port" && (!m.data?.gui_id || m.data.gui_id === "ovos-gui-web")) openGui(m.data?.port);
   });
@@ -112,6 +118,22 @@ export function createDeviceBrain() {
     core.send(JSON.stringify({ type, data, context: { source: "emkay.screen", destination: ["skills"], ...context } }));
     return Promise.resolve(true);
   };
+
+  /** Asks the device's bus, and waits for `<type>.response`: its data, or null after `ms`. */
+  function request(type, data = {}, ms = 5000) {
+    return new Promise((resolve) => {
+      const key = `${type}.response`;
+      const done = (d) => { clearTimeout(timer); resolve(d); };
+      const timer = setTimeout(() => {
+        const list = waiting.get(key) || [];
+        if (list.includes(done)) list.splice(list.indexOf(done), 1);
+        resolve(null);
+      }, ms);
+      if (!waiting.has(key)) waiting.set(key, []);
+      waiting.get(key).push(done);
+      emit(type, data);
+    });
+  }
 
   /** A question typed or tapped on the screen: to the device's OVOS, as if it was heard. */
   const ask = (text) => emit("recognizer_loop:utterance", { utterances: [text], lang });
@@ -144,6 +166,8 @@ export function createDeviceBrain() {
       urls = deviceUrls(device);
       lang = String(device.lang || navigator.language || "en-us").toLowerCase();
       await core.open();
+      // the x-ray: ovos-xray in the device's ovos-core answers (it isn't on every OVOS)
+      can.xray = !!(await request("ovos.xray.ping", {}, 1500))?.available;
       fire("status", { key: "hivemind.connected", progress: 1, vars: { node: device.name || device.device || location.hostname } });
       return {
         brain: "device", device: device.device || null, name: device.name || null, lang,
@@ -190,14 +214,25 @@ export function createDeviceBrain() {
     wakeword: () => true,
     servers_meanwhile: () => null,
     privacy_page: () => null,
+    // the x-ray screen (xray.js) asks the device's ovos-xray, as the worker asks its own
+    xray_turns: async () => (await request("ovos.xray.turns"))?.turns || [],
+    xray_code: async ({ turn, part }) => (await request("ovos.xray.code", { id: turn || "", part })) || { part, error: "gone" },
+    xray_trace: async ({ turn }) => (await request("ovos.xray.trace", { id: turn || "" })) || { error: "none" },
+    xray_record: async ({ on }) => !!(await request("ovos.xray.record", { on: !!on }))?.on,
+    xray_meaning: async ({ sentence, others, lang: l }) =>
+      (await request("ovos.xray.meaning", { sentence, others: others || null, lang: l || lang })) || { available: false },
   };
+
+  /** What this brain offers beyond the bus (brain.js): the x-ray once the device has said it has one (boot). */
+  const can = { panel: true, store: true, install: false, netlog: false, gui: true, activity: true, speech: false,
+    xray: false };
 
   return {
     kind: "device",
     // the device's own control panel and its screen, the store ("Get" goes to the device's panel, which installs
-    // there: pip on the device) and What happened?; Emkay Dev (installing straight from GitHub), the network log
-    // and the x-ray come later (#384)
-    can: { panel: true, store: true, install: false, netlog: false, gui: true, activity: true, speech: false },
+    // there: pip on the device), What happened? and the x-ray (ovos-xray on the device); Emkay Dev (installing
+    // straight from GitHub) and the network log come later (#384)
+    can,
     async call(cmd, args = {}) {
       const f = commands[cmd];
       if (!f) throw new Error(`"${cmd}" is not there with the device brain`);
