@@ -95,6 +95,11 @@ def start(js_post, user_config=None) -> str:
     _start_media_service(bus)
     _ha_music_without_link(bus)
     _attach_media_peer(bus)
+    try:   # the home's buttons once the house lends its home (house_home.py)
+        from . import house_home
+        house_home.start(bus, _pip)
+    except Exception as e:   # noqa: BLE001 – a nicety
+        print(f"[emkay] home buttons not watched: {e!r}")
     boot.report("boot.services", 0.6)
     # the phone's "hardware", also kiosk and local only (#23): the skills
     # send hardware-neutral bus messages, the plugin does the browser part
