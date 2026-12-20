@@ -66,6 +66,19 @@ PROBES = [
         r"restart button: Restart to use en-US",
         r"after restart: .*intents-en-US",
     ]),
+    # the store's "Get" (#396): one page with the store's words, the first code asked for on the screen,
+    # the panel's installer, what to say to it, and installed already when opened again
+    ("store_install_browser.mjs", {}, [URL, "ovos-skill-number-facts", "Numbers"], [
+        r"ok   Get opens one page on the screen",
+        r"ok   it says what it is: Numbers",
+        r"ok   the control panel itself is not opened",
+        r"ok   no code yet: Install asks for one first",
+        r"ok   then the install page again",
+        r"ok   Numbers is installed",
+        r"ok   it says what to say to it",
+        r"ok   the skill is loaded",
+        r"ok   opened again, it says it is installed already",
+    ]),
     ("install_browser.mjs", {}, [URL, "ovos-skill-number-facts", "tell me a fact about the number 7"], [
         r"install finished: state=done returncode=0",
         r"new: ovos-skill-number-facts\.openvoiceos",

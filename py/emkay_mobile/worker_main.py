@@ -911,6 +911,13 @@ def set_profile(name: str) -> str:
     return json.dumps({"profile": profile.apply(str(name))})
 
 
+def store_installed() -> str:
+    """JSON list of the skills and plugins installed here (not those that came with Emkay), by package name: for the
+    store shown in Emkay, so its "Get" says Installed (whole.installed_skills)."""
+    from . import whole
+    return json.dumps(whole.installed_skills())
+
+
 def gh_installed() -> str:
     """JSON list of what was installed from GitHub (github.installed)."""
     from . import github
