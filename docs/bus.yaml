@@ -95,13 +95,15 @@ emits:
   ovos.peers.borrow.update:
     when: a switch in Emkay's menu – borrow the house's home, or not
     data: '{borrow, ns}'
+  ovos.peers.get:
+    when: 'peers changed, and once after the start: does this Emkay borrow the house''s home? (house_home.py)'
   ovos.peers.house.join:
     when: joins the house with the code from the pairing link (#house=…)
   ovos.pip.install:
-    when: installs newer releases of what was installed in Emkay (updates.py)
+    when: installs newer releases of what was installed in Emkay (updates.py); ovos-skill-home-panel once the house lends its home (house_home.py)
     data: '{packages}'
   ovos.pip.uninstall:
-    when: uninstalls a skill installed in Emkay
+    when: uninstalls a skill installed in Emkay; ovos-skill-home-panel once this Emkay has left the house, if it was put in for the house (house_home.py)
   ovos.sync.join:
     when: joins My Emkay with the code from the pairing link
   ovos.sync.now:
@@ -272,6 +274,8 @@ listens:
     does: keeps the screen awake, or lets it sleep
   ovos.kiosk.status:
     does: answers whether Emkay is full screen, awake and installed
+  ovos.peers.changed:
+    does: 'a device came, went or changed its offers: installs ovos-skill-home-panel once the house lends its home, and takes it out when this Emkay has left the house (house_home.py)'
   ovos.pip.install.complete:
     does: places a newly installed pipeline plugin in the pipeline, and has ovos-core load it
   ovos.stop:
