@@ -94,8 +94,13 @@ def start(bus, pip):
         try:
             while True:
                 busy["again"] = False
-                todo = wanted(await _ask_peers(bus))
+                peers = await _ask_peers(bus)
+                todo = wanted(peers)
                 state = _state()
+                print(f"[emkay] home buttons: peers {'answered' if peers else 'did not answer'}, "
+                      f"house {'joined' if peers.get('house') else 'not joined'}, "
+                      f"home {'borrowed' if NS in (peers.get('borrowing') or {}) else 'not borrowed'}, "
+                      f"{PACKAGE} {'installed' if _installed(PACKAGE) else 'not installed'} -> {todo or 'nothing to do'}")
                 if todo == "install" and not _installed(PACKAGE):
                     answer = await pip("ovos.pip.install", {"packages": [PACKAGE]})
                     if answer.get("ok"):
