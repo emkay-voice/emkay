@@ -181,7 +181,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/emkay-device.json":
             return self._json({"device": "Fake device", "name": "emkay-test", "lang": "en-us",
-                               "brains": ["hivemind", "homeassistant"], "panel": "ovos-panel/",
+                               "brains": ["hivemind", "homeassistant"], "panel": "/ovos-panel/",
                                "think": "http://127.0.0.1:8099"})
         if path == "/api/think":
             return self._json({"brain": THINK["now"]})

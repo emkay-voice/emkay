@@ -26,7 +26,8 @@
 export function deviceUrls(device = {}) {
   const host = location.hostname || "127.0.0.1";
   const qs = new URLSearchParams(location.search);
-  const panel = String(device.panel || "ovos-panel/");
+  // "ovos-panel/" and "/panel/" both mean a path on this origin (a leading / would make "//panel/…")
+  const panel = String(device.panel || "ovos-panel/").replace(/^\/+/, "");
   return {
     bus: qs.get("bus") || device.bus || `ws://${host}:8181/core`,
     host,
