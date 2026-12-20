@@ -461,6 +461,8 @@ async function start() {
   $("boot").hidden = true;
   for (const id of ["mic", "keyboard", "menu-button"]) $(id).hidden = false;
   happened.start();
+  // this screen shows the x-ray: a skill that asks for it (AI Teacher, Guardian) knows it will be seen (ovos-xray)
+  if (brain.kind === "local") brain.emit("ovos.xray.screen", { id: "emkay", on: true }).catch(() => {});
   started = true;
   // installing as an app is offered once, a little after the face is up
   setTimeout(offerInstall, 20000);
