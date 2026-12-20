@@ -2,7 +2,8 @@
 // (tools/probes/fake_device.py: the page, /emkay-device.json, the panel's
 // sign-in and the bus, with no OVOS at all):
 //   1. Emkay starts with ?brain=device: no Pyodide, the device's bus and ovos-gui's socket
-//   2. a typed question goes to the device's bus, and its answer comes back on the screen
+//   2. a typed question goes to the device's bus, and its answer comes back on the screen,
+//      and What happened? has it from the device's bus, with the skill that answered
 //   3. a tap on the face asks the device to listen (mycroft.mic.listen); the page has no ears
 //   4. the settings lock is the panel's own sign-in: a wrong code is refused, the right one signs in
 //   5. ⚙ opens on the screen from the device's panel
@@ -71,6 +72,10 @@ try {
   await js(`window.emkay.call("say", {text: "hello there"}).then(() => true)`);
   check(await heard("asked hello there"), "the typed question reached the device");
   check(await until(`document.body.innerText.includes("You said: hello there")`, 20, "the answer"), "the device's answer is on the screen");
+  // What happened? reads the device's own bus: what was heard, who answered
+  check(await until(`(() => { const s = window.emkay.activity.since(Date.now() - 60000);
+    return s.text === "hello there" && s.outcome === "answered" && s.by?.skill === "ovos-skill-hello.openvoiceos"; })()`,
+    15, "what happened"), "What happened? has the question and the skill that answered");
   // 3. a tap on the face
   await js(`window.emkay.mic.listen().then(() => true)`);
   check(await heard("bus mycroft.mic.listen"), "a tap asks the device to listen");

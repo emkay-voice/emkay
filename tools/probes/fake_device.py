@@ -140,8 +140,14 @@ def bus_text(peer, text):
     if kind == "recognizer_loop:utterance":
         said = (data.get("utterances") or [""])[0]
         log(f"asked {said}")
-        answer = {"type": "speak", "data": {"utterance": f"You said: {said}", "lang": "en-us"}, "context": {}}
-        # and it is spoken, as a device's audio service says around the voice
+        skill = {"skill_id": "ovos-skill-hello.openvoiceos"}
+        answer = {"type": "speak", "data": {"utterance": f"You said: {said}", "lang": "en-us"}, "context": skill}
+        # who answered, as ovos-core says it (What happened?), and it is spoken,
+        # as a device's audio service says around the voice
+        for p in list(bus_peers):
+            p.send(json.dumps({"type": "ovos.intent.matched", "context": skill,
+                               "data": {**skill, "intent_name": "ovos-skill-hello.openvoiceos:hello.intent",
+                                        "pipeline_id": "padatious_high"}}))
         for kind in ("speak", "recognizer_loop:audio_output_start"):
             for p in list(bus_peers):
                 p.send(json.dumps(answer if kind == "speak" else {"type": kind, "data": {}, "context": {}}))

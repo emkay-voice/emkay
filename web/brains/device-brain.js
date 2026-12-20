@@ -22,6 +22,8 @@
 // house through emkay-house, Home Assistant through Linux Voice Assistant);
 // this page keeps talking to the local bus, whoever thinks.
 
+import { busActivity } from "./bus-activity.js";
+
 /** Where the device's bus and panel are. */
 export function deviceUrls(device = {}) {
   const host = location.hostname || "127.0.0.1";
@@ -85,16 +87,18 @@ export function createDeviceBrain() {
   let gui = null;                      // ovos-gui's socket, once it has given ovos-gui-web its port
   const guiWaiting = [];               // GUI messages before that
 
+  // What happened to a question (activity.js): the device's own bus says it all, heard or typed,
+  // as the bus echoes the page's own messages back (bus-activity.js)
+  const activity = busActivity(fire);
+
   const core = socket(urls.bus, (raw) => {
     for (const fn of busListeners) fn(raw);
     fire("core", { payload: raw });
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    activity(m);
     // ovos-gui answers a GUI client's hello with the port to connect to, as for any GUI client
-    if (raw.includes("mycroft.gui.port")) {
-      try {
-        const m = JSON.parse(raw);
-        if (m.type === "mycroft.gui.port" && (!m.data?.gui_id || m.data.gui_id === "ovos-gui-web")) openGui(m.data?.port);
-      } catch {}
-    }
+    if (m.type === "mycroft.gui.port" && (!m.data?.gui_id || m.data.gui_id === "ovos-gui-web")) openGui(m.data?.port);
   });
 
   function openGui(port) {
@@ -190,8 +194,10 @@ export function createDeviceBrain() {
 
   return {
     kind: "device",
-    // the device's own control panel and its screen, and the store: "Get" goes to the device's panel, which installs there (pip on the device); Emkay Dev (installing straight from GitHub) and the network log come later (#384)
-    can: { panel: true, store: true, install: false, netlog: false, gui: true, activity: false, speech: false },
+    // the device's own control panel and its screen, the store ("Get" goes to the device's panel, which installs
+    // there: pip on the device) and What happened?; Emkay Dev (installing straight from GitHub), the network log
+    // and the x-ray come later (#384)
+    can: { panel: true, store: true, install: false, netlog: false, gui: true, activity: true, speech: false },
     async call(cmd, args = {}) {
       const f = commands[cmd];
       if (!f) throw new Error(`"${cmd}" is not there with the device brain`);

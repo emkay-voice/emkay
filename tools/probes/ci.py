@@ -56,6 +56,7 @@ PROBES = [
         r"ok   no Pyodide on the page",
         r"ok   no ears in the page: the device listens",
         r"ok   the device's answer is on the screen",
+        r"ok   What happened\? has the question and the skill that answered",
         r"ok   a tap asks the device to listen",
         r"ok   where it thinks: here, the house and Home Assistant",
         r"ok   the house: finished on a phone, with a QR code",
