@@ -365,6 +365,7 @@ the rest from app.emkay.ai's newest build (or `--from` another), cached in
 
 ```bash
 python3 tools/fetch_gui_web.py    # once: the screen (ovos-gui-web)
+python3 tools/fetch_bus_names.py  # once: each bus message under one name (ovos-bus-names)
 python3 tools/try_branch.py       # http://127.0.0.1:8090/
 ```
 

@@ -38,6 +38,7 @@
 import { HiveMindClient } from "./hivemind.js";
 import { t } from "../i18n.js";
 import { setBrain } from "./saved.js";
+import { Mirror, both } from "../vendor/ovos-bus-names.mjs";
 
 const KEY = "emkay-hivemind";
 const BROWSER_STT = "ovos-stt-plugin-browser";
@@ -425,18 +426,19 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     }
   }
 
-  /** The sentence spoken last, and when: see fromHive. */
-  let lastSpoken = { text: null, at: 0 };
+  /** The house's messages that came under both names (ovos-bus-names): see fromHive. */
+  const mirror = new Mirror(3);
   /** The person's questions the hub refused since the last answer: see fromHive. */
   let deniedInARow = 0;
 
   /** What happened to a question (activity.js), from the house's messages – the
    *  same ones, in the same shape, as the worker sends for the OVOS in the browser
    *  (worker_main.py _ACTIVITY). */
+  //  Each under its old name and its ovos.* one: a house on any release channel.
   const ACTIVITY = new Set(["recognizer_loop:utterance", "recognizer_loop:speech.recognition.unknown",
-    "ovos.intent.matched", "complete_intent_failure", "ovos.intent.unmatched", "mycroft.skill.handler.error",
+    "ovos.intent.matched", "complete_intent_failure", "mycroft.skill.handler.error",
     "question:query", "question:query.response", "question:action", "ocp:play",
-    "ovos.common_play.skill.search_end", "mycroft.stop", "speak", "ovos.utterance.speak"]);
+    "ovos.common_play.skill.search_end", "mycroft.stop", "speak"].flatMap(both));
   function activity(type, data = {}, skillId = null) {
     const brief = {};
     for (const [k, v] of Object.entries(data || {})) {
@@ -449,6 +451,10 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
   /** What the house says. */
   async function fromHive(msg) {
     if (asDevice(msg)) return;
+    // OpenVoiceOS' specs give the old bus names new ovos.* ones, and a house
+    // on the alpha channel sends a message under both (#131): the second is a
+    // copy, for the screen, the page and the voice alike
+    if (mirror.isCopy(msg.type, msg.data, msg.context)) return;
     const raw = JSON.stringify(msg);
     for (const fn of busListeners) fn(raw);
     fire("bus", { payload: raw });
@@ -462,14 +468,9 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       if (++deniedInARow >= 2) refused();
       return;
     }
-    // hivemind-core 5 / ovos-core say it as ovos.utterance.speak (OVOS-PIPELINE-1 §9.6).
-    // While the bus names move, ovos-bus-client sends a reply under both
-    // names (#131): the same sentence within 3 s is said once, as the
-    // activity log (activity.js) shows it once.
+    // hivemind-core 5 / ovos-core say it as ovos.utterance.speak (OVOS-PIPELINE-1 §9.6),
+    // an older house as speak
     if ((msg.type === "speak" || msg.type === "ovos.utterance.speak") && msg.data?.utterance) {
-      const now = Date.now();
-      if (msg.data.utterance === lastSpoken.text && now - lastSpoken.at < 3000) return;
-      lastSpoken = { text: msg.data.utterance, at: now };
       deniedInARow = 0;
       speak(msg.data.utterance, msg.data.lang || lang);
     }

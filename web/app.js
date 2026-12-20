@@ -17,6 +17,7 @@ import { markStarted, raiseData, dataOf } from "./marks.js";
 import { haLinkWanted, startHaDevice } from "./ha-device.js";
 import { chooseBrain, addLocalRows } from "./brains/choose.js";
 import { createActivity } from "./activity.js";
+import { Mirror, legacy } from "./vendor/ovos-bus-names.mjs";
 import { createPrivacy } from "./privacy.js";
 import { createHappened } from "./happened.js";
 import { createXray } from "./xray.js";
@@ -242,7 +243,7 @@ brain.on("phal", (d) => onPhal(JSON.parse(d.payload)));
 // ovos-PHAL-plugin-peers in the worker (#191, web/peers.js)
 if (brain.kind === "local") createPeers(brain);
 brain.on("model", (d) => modelStatus.show(d.payload));   // whisper.js / piper.js downloads
-brain.on("bus", (d) => onBus(JSON.parse(d.payload), d.data));
+brain.on("bus", oneName((d) => onBus(JSON.parse(d.payload), d.data)));
 // the menus show what this brain has: the control panel, the skill store and
 // the network log belong to the OVOS in this browser
 $("menu-panel").hidden = !brain.can.panel;
@@ -493,7 +494,7 @@ function setupStarted() {
       busy: () => mic.busy || speaker.playing,
       restart: () => { caption(t("setup.kiosk.reset"), null, 3000); setTimeout(() => location.reload(), 1500); },
     });
-    brain.on("bus", (d) => { try { if (JSON.parse(d.payload)?.type === "recognizer_loop:utterance") reset.touch(); } catch {} });
+    brain.on("bus", oneName((d) => { try { if (JSON.parse(d.payload)?.type === "recognizer_loop:utterance") reset.touch(); } catch {} }));
   }
 }
 
@@ -1761,6 +1762,27 @@ function locate() {
 }
 
 // ------------------------------------------------------------- bus events
+/**
+ * A brain's bus messages and activity, each once and under its Mycroft-era
+ * name. OpenVoiceOS' specs give the old names new ovos.* ones; an OVOS on the
+ * alpha channel (the one in this browser too) sends both, a stable one only
+ * the old. So the page, which follows the old names, gets the second as a
+ * copy and drops it, and an ovos.* name as its old one (ovos-bus-names,
+ * tools/fetch_bus_names.py). The OVOS in this browser hands a message on only
+ * after its handlers ran (a sentence's whole TTS), hence the long window.
+ */
+function oneName(fn) {
+  const mirror = new Mirror(30);
+  return (d) => {
+    let msg;
+    try { msg = JSON.parse(d.payload); } catch { return fn(d); }
+    if (!msg?.type) return fn(d);
+    if (mirror.isCopy(msg.type, msg.data, msg.context)) return;
+    const type = legacy(msg.type);
+    return fn(type === msg.type ? d : { ...d, payload: JSON.stringify({ ...msg, type }) });
+  };
+}
+
 /**
  * A status event for the screen alone, not put on OVOS' bus. While Emkay
  * sings (ovos-skill-karaoke) the face is told it speaks, so it shows and
@@ -3073,7 +3095,7 @@ $("menu-share-setup").onclick = () => { $("backup").hidden = true; returnTo.dele
 // What Emkay heard, who answered, what it said and sent, live (activity.js,
 // #50); it follows the bus from the start, so the last questions are there.
 // Opened from the top left corner, or by a tap on the line under the face.
-const activity = createActivity({ on: (k, fn) => brain.on(k, fn), call, t, $, el });
+const activity = createActivity({ on: (k, fn) => brain.on(k, k === "activity" ? oneName(fn) : fn), call, t, $, el });
 function openActivity() {
   if (!brain.can.activity) return;   // the OVOS in this browser, or the house, says what happened
   for (const id of ["menu", "where"]) $(id).hidden = true;
