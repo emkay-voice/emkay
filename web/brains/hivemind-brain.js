@@ -35,6 +35,7 @@
 // leaves the browser – e.g. from a QR code; Emkay saves them and drops the
 // fragment from the address.
 
+import { busActivity } from "./bus-activity.js";
 import { HiveMindClient } from "./hivemind.js";
 import { t } from "../i18n.js";
 import { setBrain } from "./saved.js";
@@ -430,21 +431,8 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
   /** The person's questions the hub refused since the last answer: see fromHive. */
   let deniedInARow = 0;
 
-  /** What happened to a question (activity.js), from the house's messages – the
-   *  same ones, in the same shape, as the worker sends for the OVOS in the browser
-   *  (worker_main.py _ACTIVITY). */
-  const ACTIVITY = new Set(["recognizer_loop:utterance", "recognizer_loop:speech.recognition.unknown",
-    "ovos.intent.matched", "complete_intent_failure", "ovos.intent.unmatched", "mycroft.skill.handler.error",
-    "question:query", "question:query.response", "question:action", "ocp:play",
-    "ovos.common_play.skill.search_end", "mycroft.stop", "speak", "ovos.utterance.speak"]);
-  function activity(type, data = {}, skillId = null) {
-    const brief = {};
-    for (const [k, v] of Object.entries(data || {})) {
-      if (k === "session" || k === "context" || k === "__sess") continue;
-      brief[k] = typeof v === "string" && v.length > 400 ? `${v.slice(0, 400)}…` : v;
-    }
-    fire("activity", { payload: JSON.stringify({ type, data: brief, skill_id: skillId }) });
-  }
+  /** What happened to a question (activity.js), from the house's messages (bus-activity.js). */
+  const activity = busActivity(fire);
 
   /** What the house says. */
   async function fromHive(msg) {
@@ -452,8 +440,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     const raw = JSON.stringify(msg);
     for (const fn of busListeners) fn(raw);
     fire("bus", { payload: raw });
-    const fb = String(msg.type || "").startsWith("ovos.skills.fallback.") && /\.(start|response)$/.test(msg.type);
-    if (ACTIVITY.has(msg.type) || fb) activity(msg.type, msg.data, msg.context?.skill_id ?? null);
+    activity(msg);
     // The hub refused a question of the person's (hive.policy.denied,
     // HIVEMIND-POLICY-1 §6). One can be an ordinary refusal; two in a row
     // with no answer between, and it no longer accepts this Emkay (#129).
@@ -562,7 +549,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
 
   /** A question for the house. */
   async function ask_(text) {
-    activity("recognizer_loop:utterance", { utterances: [text], lang });
+    activity({ type: "recognizer_loop:utterance", data: { utterances: [text], lang } });
     await client?.emit("recognizer_loop:utterance", { utterances: [text], lang });
     return true;
   }

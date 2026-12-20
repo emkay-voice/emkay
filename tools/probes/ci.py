@@ -48,6 +48,26 @@ PROBES = [
         r"ok   the panel shows no header of its own, and keeps its menu",
         r"ok   × closes it",
     ]),
+    # the device brain (#384): Emkay on a device's own OVOS – here a make-believe one
+    # (fake_device.py: the page, /emkay-device.json, the panel's sign-in, the bus, ovos-gui)
+    ("device_browser.mjs", {}, ["-"], [
+        r"ok   the device's bus is connected",
+        r"ok   ovos-gui's socket is connected",
+        r"ok   no Pyodide on the page",
+        r"ok   no ears in the page: the device listens",
+        r"ok   the device's answer is on the screen",
+        r"ok   What happened\? has the question and the skill that answered",
+        r"ok   the x-ray: the device's ovos-xray answers",
+        r"ok   the screen tells the device it shows the x-ray",
+        r"ok   the x-ray shows the device's sentence, step by step",
+        r"ok   a tap asks the device to listen",
+        r"ok   where it thinks: here, the house and Home Assistant",
+        r"ok   the house: finished on a phone, with a QR code",
+        r"ok   Home Assistant: the device switches",
+        r"ok   a wrong code is refused",
+        r"ok   the right code signs in",
+        r"ok   ⚙ opens",
+    ]),
     ("setup_browser.mjs", {}, [], [
         r"\| Start ",                            # the first start offers setup
         r"wake step shown: false",              # browser-honest wizard

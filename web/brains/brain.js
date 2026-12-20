@@ -7,6 +7,8 @@
 //   hivemind       a hivemind-core in the house (#11)
 //   homeassistant  Home Assistant's Assist, with Emkay as a device through
 //                  the general OVOS integration (emkay-voice/ha-ovos-integration, #29)
+//   device         the OVOS that runs natively on the machine the page is
+//                  shown on – a Mark II, a Raspberry Pi, a PC (#384)
 //
 // The language between body and brain is the OVOS bus. Every brain hands
 // the page bus messages (onMessage) and takes bus messages from it (emit),
@@ -20,7 +22,7 @@
 
 /**
  * @typedef {object} Brain
- * @property {string} kind  "local" | "hivemind" | "homeassistant"
+ * @property {string} kind  "local" | "hivemind" | "homeassistant" | "device"
  * @property {{panel?: boolean, store?: boolean, install?: boolean,
  *             netlog?: boolean, gui?: boolean, activity?: boolean, speech?: boolean, xray?: boolean}} can  what it
  *             offers beyond the bus (activity: what happened to a question – activity.js;
@@ -41,11 +43,12 @@
 import { createLocalBrain } from "./local.js";
 import { createHiveMindBrain } from "./hivemind-brain.js";
 import { createHomeAssistantBrain } from "./homeassistant-brain.js";
+import { createDeviceBrain } from "./device-brain.js";
 
 import { savedBrain, setBrain } from "./saved.js";
 export { savedBrain, setBrain };
 
-export const BRAINS = ["local", "hivemind", "homeassistant"];
+export const BRAINS = ["local", "hivemind", "homeassistant", "device"];
 
 /**
  * Which brain this start uses: ?brain=… for this start, else a pairing
@@ -73,6 +76,7 @@ export function createBrain(kind) {
     case "local": return createLocalBrain();
     case "hivemind": return createHiveMindBrain();
     case "homeassistant": return createHomeAssistantBrain();
+    case "device": return createDeviceBrain();
   }
   throw new Error(`no brain "${kind}"`);
 }
