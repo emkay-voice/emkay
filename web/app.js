@@ -687,6 +687,9 @@ async function keepStorage() {
 /** The house's control panel, when this Emkay is a satellite of an Emkay Home
  * served from the house (shown in the same place as the local panel). */
 let housePanel = null;
+/** The house's control-panel API and this Emkay's key for it, when this Emkay is a satellite of an Emkay Home
+ * that has one (emkay-home#93): ⚙ then draws the house's pages on this screen. */
+let houseApi = null;
 
 // ------------------------------------------- a start that closed the page
 /**
@@ -796,10 +799,14 @@ async function deviceInfo() {
     // shown the same way as the local OVOS' own – over the face, with × –
     // when Emkay comes from the house itself (the house lets only its own
     // Emkay frame it); from elsewhere (app.emkay.ai) in a window of its own
+    if (!brain.can.panel && info.house_panel_api?.base && info.house_panel_api.key) {
+      houseApi = { ...info.house_panel_api, panel: info.house_panel };
+    }
     if (!brain.can.panel && info.house_panel) {
       $("menu-panel").hidden = false;
       housePanel = new URL(info.house_panel).hostname === location.hostname ? info.house_panel : null;
-      if (!housePanel) $("menu-panel").onclick = () => { $("menu").hidden = true; window.open(info.house_panel, "_blank", "noopener"); };
+      // without the house's API (an older Emkay Home): its panel in a window of its own
+      if (!housePanel && !houseApi) $("menu-panel").onclick = () => { $("menu").hidden = true; window.open(info.house_panel, "_blank", "noopener"); };
     }
     offerSetup();
     if (houseJoin && brain.kind === "local") {
@@ -1989,7 +1996,7 @@ function closeView(id) {
   const back = returnTo.get(id);
   returnTo.delete(id);
   // ⚙ is a page on the screen now: back to it, not to the old card
-  if (back === "menu" && panelOnScreen.can()) return void panelOnScreen.settings().then((ok) => { if (!ok) $("menu").hidden = false; });
+  if (back === "menu" && (panelOnScreen.can() || panelOnScreen.house())) return void panelOnScreen.settings().then((ok) => { if (!ok) $("menu").hidden = false; });
   if (back) $(back).hidden = false;
 }
 
@@ -2114,7 +2121,7 @@ $("panel-close").onclick = () => closeView("panel");
 
 // ------------------------------------------------------------------ menus
 $("menu-panel").onclick = () => {
-  if (!panelOnScreen.can()) return openFromMenu("panel", () => openPanel());
+  if (!panelOnScreen.can() && !panelOnScreen.house()) return openFromMenu("panel", () => openPanel());
   // the panel's menu on the screen; a page it can't draw (no controlpanel.json) opens in the panel as before
   $("menu").hidden = true;
   panelOnScreen.menu().then((ok) => { if (!ok) openPanel("", true); });
@@ -2137,8 +2144,9 @@ $("menu-house").onclick = () => {
 /** ⚙: Emkay's settings (the device, and the way on). */
 $("menu-button").onclick = async () => {
   if (!$("menu").hidden) { $("menu").hidden = true; return; }
-  // ⚙ as a page on the screen, like the rest (#373); without ovos-gui-web's panel code, the card as before
-  if (panelOnScreen.can()) {
+  // ⚙ as a page on the screen, like the rest (#373) – on a satellite the house's (emkay-home#93); without
+  // ovos-gui-web's panel code, the card as before
+  if (panelOnScreen.can() || panelOnScreen.house()) {
     $("where").hidden = true;
     if (await panelOnScreen.settings()) return;
   }
@@ -2326,7 +2334,11 @@ const panelOnScreen = (() => {
   // the same for every host. Emkay only configures it – its lock, its own tiles and cards, the panel's frame.
   let client = null, shell = null;
   const lib = () => screenView?.lib;
-  const panel = () => (client ??= lib().httpPanel("panel/"));
+  // the local OVOS's panel, in this browser – or, on a satellite of an Emkay Home, the house's, signed with this
+  // Emkay's pairing key (emkay-home#93)
+  const panel = () => (client ??= houseApi
+    ? lib().httpPanel(houseApi.base, { token: () => houseApi.key })
+    : lib().httpPanel("panel/"));
   const noCode = () => !lock.locked && !lock.unlocked;
   /** A pinned page Emkay has a tile for: its look from the old menu's tile, and opened the way that tile opens. */
   const TILES = { "browser-device": "menu-sound", "screen": "menu-screen", "emkay-privacy": "privacy",
@@ -2339,8 +2351,20 @@ const panelOnScreen = (() => {
     return { hidden: b.hidden, label: b.querySelector("b")?.textContent || "", image: b.querySelector("img")?.getAttribute("src") || "",
       hint: b.querySelector("small")?.textContent || "", open: () => b.click() };
   };
+  /** On a satellite: Emkay's own cards (the sound, the screen, where it hears and thinks, the house, About) as
+   * tiles after the house's pinned pages – the house's panel has none of this device's. */
+  const OWN = ["menu-sound", "menu-screen", "menu-house", "menu-about", "menu-emkay-dev"];
+  const ownTiles = () => [
+    { label: t("privacy.chip"), image: "menu/guardian.svg", open: () => openWhere() },
+    ...OWN.filter((id) => !$(id).hidden).map((id) => ({ label: $(id).querySelector("b")?.textContent || "",
+      image: $(id).querySelector("img")?.getAttribute("src") || undefined, open: () => $(id).click() })),
+  ];
+  /** The house's panel's own pages: in a page of the screen's look when Emkay comes from the house (the house lets
+   * only its own Emkay frame it), else in a window of their own. */
+  const housePage = (path) => new URL(String(path || "").replace(/^\//, ""), housePanel || houseApi.panel).href;
   function settings() {
     if (shell || !lib()?.createSettings) return shell;
+    if (houseApi) return (shell = houseSettings());
     shell = lib().createSettings(screenView.display, {
       panel: panel(), lang: () => ovosLang,
       words: () => ({ settings: t("menu.title"), all: t("menu.panel"), close: t("close"), back: t("back"), setup: t("guide.title"),
@@ -2403,7 +2427,31 @@ const panelOnScreen = (() => {
     });
     return shell;
   }
+  /** ⚙ on a satellite: the house's pinned pages and its whole menu, signed with this Emkay's key – which is what
+   * lets it in, so no code of this device's locks them – and Emkay's own cards after them. */
+  function houseSettings() {
+    return lib().createSettings(screenView.display, {
+      panel: panel(), lang: () => ovosLang,
+      words: () => ({ settings: t("menu.title"), all: t("menu.panel"), close: t("close"), back: t("back"), setup: t("guide.title"),
+        panel: t("menu.ovospanel") }),
+      allImage: "menu/panel.svg",
+      extraTiles: ownTiles,
+      beforeOpen: () => {
+        $("menu").hidden = true;
+        connections.render();
+        sound.render();
+        screenButtons();
+      },
+      frameInPage: !!housePanel,
+      frameUrl: (path) => housePage(path),
+      openFrame: (path) => window.open(housePage(path), "_blank", "noopener"),
+      fullscreen: (on) => { kiosk = on; if (on) enterKiosk(); else document.exitFullscreen?.().catch(() => {}); },
+      install: () => installApp(),
+    });
+  }
   return {
+    /** On a satellite of an Emkay Home with the house's panel API: ⚙ is the house's pages (emkay-home#93). */
+    house: () => !!lib()?.createSettings && !!screenView?.display?.showPage && !!houseApi,
     /** ovos-gui-web is the screen, it has the settings shell, and the panel is the local OVOS's. */
     can: () => !!lib()?.createSettings && !!screenView?.display?.showPage && brain.kind === "local" && !housePanel,
     show: (...args) => settings().show(...args),
