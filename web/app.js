@@ -268,7 +268,9 @@ let emitHappened = null;   // a question is done: to the page driving a dev Emka
 if (devMode) {
   import("./dev.js").then(({ startDev }) => startDev({
     call, ready, lock, onHappened: (fn) => { emitHappened = fn; }, ask: (text) => askTyped(text),
-    onMessage: (fn) => brain.onMessage(fn), on: (k, fn) => brain.on(k, fn),
+    // Emkay Blocks and Emkay Code: the bus as it is, without the copies under
+    // the other name; what happened under the old names, as this page has it
+    onMessage: (fn) => brain.onMessage(withoutCopies(fn)), on: (k, fn) => brain.on(k, k === "activity" ? oneName(fn) : fn),
   }));
 }
 
@@ -1780,6 +1782,18 @@ function oneName(fn) {
     if (mirror.isCopy(msg.type, msg.data, msg.context)) return;
     const type = legacy(msg.type);
     return fn(type === msg.type ? d : { ...d, payload: JSON.stringify({ ...msg, type }) });
+  };
+}
+
+/** A raw bus feed (brain.onMessage) without the copies under the other name;
+ *  the names stay as they came. */
+function withoutCopies(fn) {
+  const mirror = new Mirror(30);
+  return (raw) => {
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return fn(raw); }
+    if (msg?.type && mirror.isCopy(msg.type, msg.data, msg.context)) return;
+    return fn(raw);
   };
 }
 
