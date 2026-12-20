@@ -192,7 +192,7 @@ export function add(entry) {
 }
 
 // the last entries in memory, for the x-ray's "what left the house" per
-// sentence (py/emkay_mobile/xray.py): no file read for each sentence
+// sentence (ovos-xray): no file read for each sentence
 const LATEST = 100;
 const latest = [];
 

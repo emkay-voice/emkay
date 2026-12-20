@@ -3084,8 +3084,8 @@ $("caption").classList.toggle("tappable", !!brain.can.activity);
 $("caption").onclick = () => openActivity();
 
 // The x-ray (AI Teacher, depth 1): how Emkay understood a sentence, step by
-// step (xray.js, py/emkay_mobile/xray.py). From What happened?, or when a
-// skill asks (emkay.xray.show). Only the OVOS in this browser has one.
+// step (xray.js, ovos-xray). From What happened?, or when a
+// skill asks (ovos.xray.show). Only the OVOS in this browser has one.
 const xray = createXray({ call, t, $, el, privacy });
 $("activity-xray").hidden = brain.kind !== "local";
 $("activity-xray").onclick = () => {

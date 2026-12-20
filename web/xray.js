@@ -10,9 +10,9 @@
 //                 nothing did
 //   4 said        what Emkay said, with which voice, and where that voice is
 //
-// The facts come from the worker (py/emkay_mobile/xray.py, emkay.xray.turn),
+// The facts come from ovos-xray in the worker (ovos.xray.turn),
 // so a skill gets exactly what is shown. The screen opens from What
-// happened? (activity.js), or when a skill asks (emkay.xray.show: AI Teacher,
+// happened? (activity.js), or when a skill asks (ovos.xray.show: AI Teacher,
 // or "show me how you understood that"), and follows each new sentence while
 // it is open. It only draws; nothing is worked out twice.
 //
@@ -22,8 +22,8 @@
 // tapped (xray_code), never before.
 //
 // Depth 3, "Follow the code": with the switch on (or a skill's
-// emkay.xray.record), each sentence's skill is followed line by line while it
-// answers (py/emkay_mobile/xray_trace.py), and played back here as slowly as
+// ovos.xray.record), each sentence's skill is followed line by line while it
+// answers (ovos-xray's trace.py), and played back here as slowly as
 // wanted: the line, the variables, step by step.
 
 import { ICONS, iconOf, partLabel, speechPart, whereOf } from "./privacy.js";
@@ -101,7 +101,7 @@ export function createXray({ call, t, $, el, privacy }) {
   }
 
   // ------------------------------------------------------------ follow the code (depth 3)
-  const traces = new Map();  // utterance id -> the recording (xray_trace.py), or null while asked
+  const traces = new Map();  // utterance id -> the recording (ovos-xray's trace.py), or null while asked
   let traceOpen = "";        // the sentence whose recording is shown
   let pos = 0;               // the step shown
   let playing = null;        // the timer while it plays
@@ -326,19 +326,19 @@ export function createXray({ call, t, $, el, privacy }) {
   $("xray-prev").onclick = () => { const n = shown().length; at = Math.max(0, (at < 0 ? n - 1 : at) - 1); render(); };
   $("xray-next").onclick = () => { const n = shown().length; at = at < 0 ? -1 : at + 1; if (at >= n - 1) at = -1; render(); };
   $("xray-close").onclick = () => api.hide();
-  // depth 3: follow the code of each sentence from now on (xray_trace.py)
+  // depth 3: follow the code of each sentence from now on (ovos-xray's trace.py)
   $("xray-record").onchange = async (e) => {
     try { e.target.checked = !!(await call("xray_record", { on: e.target.checked })); }
     catch { e.target.checked = false; }
   };
 
   const api = {
-    /** emkay.xray.* from the worker. */
+    /** ovos.xray.* from the worker. */
     onBus(msg) {
-      if (msg.type === "emkay.xray.turn") { add(msg.data); return true; }
-      if (msg.type === "emkay.xray.show") { api.show(msg.data?.id, msg.data?.follow); return true; }
-      if (msg.type === "emkay.xray.hide") { api.hide(); return true; }
-      if (msg.type === "emkay.xray.recording") { $("xray-record").checked = !!msg.data?.on; return true; }
+      if (msg.type === "ovos.xray.turn") { add(msg.data); return true; }
+      if (msg.type === "ovos.xray.show") { api.show(msg.data?.id, msg.data?.follow); return true; }
+      if (msg.type === "ovos.xray.hide") { api.hide(); return true; }
+      if (msg.type === "ovos.xray.recording") { $("xray-record").checked = !!msg.data?.on; return true; }
       return false;
     },
     /** The local OVOS' speech settings (speech_route), to know which plugin is in use now. */

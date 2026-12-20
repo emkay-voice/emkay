@@ -1,6 +1,6 @@
 // The x-ray (AI Teacher, depth 1) in a real (headless) Chromium: ask a few
-// things, read each sentence step by step from the worker (xray.py), then
-// open the screen the way a skill does (emkay.xray.show on the bus) and read
+// things, read each sentence step by step from the worker (ovos-xray), then
+// open the screen the way a skill does (ovos.xray.show on the bus) and read
 // what it shows: heard, each pipeline stage with how sure it was, what left
 // the house, and what was said with which voice.
 //
@@ -66,7 +66,7 @@ try {
     log(`asked "${q}"`);
     await sleep(14000);
   }
-  // each sentence step by step, as a skill gets it (emkay.xray.turn)
+  // each sentence step by step, as a skill gets it (ovos.xray.turn)
   const turns = await js(`window.emkay.call("xray_turns")`);
   log(`turns: ${turns.length}`);
   for (const x of turns) {
@@ -101,7 +101,7 @@ try {
   const n = await js(`window.emkay.call("xray_meaning", {sentence: "what time is it"})`);
   log(`nearest ${(n.nearest || []).slice(0, 3).map((o) => `${o.intent}=${o.score}`).join(" ")}`);
   // a skill opens the screen (AI Teacher, or "show me how you understood that")
-  await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "emkay.xray.show", data: {}, context: {}})}); true`);
+  await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "ovos.xray.show", data: {}, context: {}})}); true`);
   await until(`!document.getElementById("xray").hidden && document.querySelectorAll(".xr-step").length === 4`, 20, "the x-ray screen");
   await sleep(1000);
   log(`screen: ${await js(`[...document.querySelectorAll(".xr-step")].map((s) => s.innerText.replace(/\\n+/g, " | ")).join(" || ")`)}`);
@@ -135,7 +135,7 @@ try {
     `p.querySelector(".xr-line.mark").innerText.replace(/\\s+/g, " ").trim(), ` +
     `[...p.querySelectorAll(".xr-vars tr")].map((r) => r.innerText.replace(/\\s+/g, "=")).join(" ")].join(" | "); })()`)}`);
   await screenshot(shot && shot.replace(/\.png$/, "-trace.png"));
-  await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "emkay.xray.hide", data: {}, context: {}})}); true`);
+  await js(`window.emkay.call("core_send", {raw: JSON.stringify({type: "ovos.xray.hide", data: {}, context: {}})}); true`);
   await until(`document.getElementById("xray").hidden`, 10, "the screen to close");
   log("closed by the bus");
 } catch (e) {
