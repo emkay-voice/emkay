@@ -23,9 +23,16 @@ It opens from *What happened?* (the top left corner), or when a skill asks
 for it on the bus. Only the OVOS in the browser has one; with the house or
 Home Assistant as the brain the button isn't shown.
 
+The x-ray itself is [ovos-xray](https://github.com/emkay-voice/ovos-xray), a
+package any OpenVoiceOS can have: installed next to ovos-core it follows
+every sentence there too, and anything on the bus can ask for it. Emkay
+switches it on in the worker (`py/emkay_mobile/xray_host.py`) and tells it
+what only Emkay knows: its network log, where its speech plugins run and
+their code, and how to wait on the worker's event loop.
+
 ## How it knows
 
-`py/emkay_mobile/xray.py` wraps a few methods of ovos-core's IntentService
+ovos-xray wraps a few methods of ovos-core's IntentService
 (the stage calls, and where a round starts and ends) and reads the best
 guess where padatious (`calc_intent`), m2v (`_match`) and adapt
 (`match_intent`, from its own cache) compute it anyway. Nothing is matched
@@ -37,17 +44,17 @@ the sentence before. The screen is `web/xray.js`.
 
 | Message | |
 |---|---|
-| `emkay.xray.turn` | one sentence (below). Sent when it is handled, and again a moment later with `"final": true`, once the voice has spoken and the network log has caught up |
-| `emkay.xray.show` | open the screen, on the newest sentence that wasn't about the x-ray itself; it follows each new sentence while open. With `{"id": <utterance_id>}`, on that sentence – a skill showing the question it answered, after "yes, show me". With `"follow": true` too, its recording opens in the player |
-| `emkay.xray.hide` | close it |
-| `emkay.xray.ping` | answered with `.response` `{"available": true, "depth": 3, "recording": false, "meaning": true}` – on an OVOS without the x-ray nothing answers |
-| `emkay.xray.last` | answered with `.response` `{"turn": …}`: the newest sentence that wasn't about the x-ray. From a skill's handler that is the one before the sentence being answered |
-| `emkay.xray.code` | `{"id": <utterance_id>, "part": …}`, answered with `.response`: the code behind one step (below). Without `id`, the newest sentence that wasn't about the x-ray |
-| `emkay.xray.record` | `{"on": true}` or `false`, answered with `.response` `{"on": …}`: follow the code of each sentence from now on (depth 3). `emkay.xray.recording` `{"on"}` tells everyone, and the screen's switch follows it |
-| `emkay.xray.trace` | `{"id": <utterance_id>}`, answered with `.response`: that sentence's recording (below), or `{"error": "none"}` |
-| `emkay.xray.meaning` | `{"sentence", "others"?: […]}`, answered with `.response`: how alike m2v finds sentences (below) |
+| `ovos.xray.turn` | one sentence (below). Sent when it is handled, and again a moment later with `"final": true`, once the voice has spoken and the network log has caught up |
+| `ovos.xray.show` | open the screen, on the newest sentence that wasn't about the x-ray itself; it follows each new sentence while open. With `{"id": <utterance_id>}`, on that sentence – a skill showing the question it answered, after "yes, show me". With `"follow": true` too, its recording opens in the player |
+| `ovos.xray.hide` | close it |
+| `ovos.xray.ping` | answered with `.response` `{"available": true, "depth": 3, "recording": false, "meaning": true}` – on an OVOS without the x-ray nothing answers |
+| `ovos.xray.last` | answered with `.response` `{"turn": …}`: the newest sentence that wasn't about the x-ray. From a skill's handler that is the one before the sentence being answered |
+| `ovos.xray.code` | `{"id": <utterance_id>, "part": …}`, answered with `.response`: the code behind one step (below). Without `id`, the newest sentence that wasn't about the x-ray |
+| `ovos.xray.record` | `{"on": true}` or `false`, answered with `.response` `{"on": …}`: follow the code of each sentence from now on (depth 3). `ovos.xray.recording` `{"on"}` tells everyone, and the screen's switch follows it |
+| `ovos.xray.trace` | `{"id": <utterance_id>}`, answered with `.response`: that sentence's recording (below), or `{"error": "none"}` |
+| `ovos.xray.meaning` | `{"sentence", "others"?: […]}`, answered with `.response`: how alike m2v finds sentences (below) |
 
-A skill that sends `emkay.xray.show` while it answers marks that sentence as
+A skill that sends `ovos.xray.show` while it answers marks that sentence as
 "about the x-ray" (`"about_xray": true`), so the screen shows the sentence
 before it.
 
@@ -128,7 +135,7 @@ sentence no longer kept.
 ## Follow the code (depth 3)
 
 With **Follow the code of each sentence** on – the switch under the x-ray, or
-`emkay.xray.record` from a skill (AI Teacher) – each sentence is recorded:
+`ovos.xray.record` from a skill (AI Teacher) – each sentence is recorded:
 once the pipeline has chosen a skill, the skill's own files (its folder) are
 followed with `sys.monitoring` (PEP 669) until the sentence is handled –
 which function starts, each line, the function's simple local variables
@@ -136,7 +143,7 @@ which function starts, each line, the function's simple local variables
 own code is seen once per function and left alone, so Emkay answers at its
 usual speed; the playback afterwards goes as slowly as the one learning
 wants. At most 500 steps are kept per sentence (`more` counts the rest).
-`py/emkay_mobile/xray_trace.py` has its own monitoring tool id, apart from
+ovos-xray's `trace.py` has its own monitoring tool id, apart from
 Emkay Code's debugger (`debugger.py`). It is off unless asked for.
 
 A sentence with a recording has `"recorded": true`, and the screen has
@@ -162,7 +169,7 @@ most 2000 lines each).
 ## How alike are two sentences? (m2v)
 
 m2v understands sentences it has never heard by turning each into a list of
-numbers – an embedding – and comparing them. `emkay.xray.meaning` lets a
+numbers – an embedding – and comparing them. `ovos.xray.meaning` lets a
 skill (AI Teacher's "which sentence means the same?") ask the m2v that is
 running, without matching or running anything:
 

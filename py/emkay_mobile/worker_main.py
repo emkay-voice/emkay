@@ -23,7 +23,7 @@ import time
 # Emkay's own modules first: importing boot runs browser.install(), which
 # puts the stand-ins for native packages (shims/: pexpect, psutil, ...) on
 # the path; ovos-utils' security module imports pexpect
-from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, privacy_page, speech, xray
+from . import boot, browser, gui, listener, local_media, netlog, panel, privacy, privacy_page, speech, xray_host
 
 import ovos_phal_plugin_browser as phal   # the browser tab as the device
 
@@ -126,8 +126,8 @@ def start(js_post, user_config=None) -> str:
     terminal.after_start(_post, Configuration().get("lang", "en-us"))
     info["speech_blocked"] = speech.blocked_parts()   # no JSPI: app.js says so at once
     bus.on("message", _watch)
-    # how each sentence was understood, for the x-ray (xray.py, web/xray.js)
-    xray.install(bus, _net_recent)
+    # how each sentence was understood, for the x-ray (ovos-xray, xray_host.py, web/xray.js)
+    xray_host.install(bus)
     # a pipeline plugin installed in the panel is placed in the pipeline
     # and loaded at once (pipeline_place.py)
     from . import pipeline_place
@@ -143,43 +143,37 @@ def start(js_post, user_config=None) -> str:
     return json.dumps(info)
 
 
-def _net_recent(since_ms: int) -> list:
-    """The network log's entries since `since_ms` (web/netlog.js, recent)."""
-    try:
-        import js
-        return js.emkayNet.recent(since_ms).to_py()
-    except Exception:   # outside the browser (tests)
-        return []
-
-
 def xray_turns() -> str:
-    """The last sentences, step by step, for the x-ray screen (xray.py)."""
-    return xray.turns()
+    """The last sentences, step by step, for the x-ray screen (ovos-xray)."""
+    import ovos_xray
+    return ovos_xray.turns()
 
 
 def xray_code(turn_id: str, part: str) -> str:
-    """The code behind one step of a sentence, for "Show the code" (xray.py, code())."""
-    return xray.code(turn_id, part)
+    """The code behind one step of a sentence, for "Show the code" (ovos-xray, code())."""
+    import ovos_xray
+    return ovos_xray.code(turn_id, part)
 
 
 def xray_trace(turn_id: str) -> str:
-    """A sentence's recorded code, for "Follow the code" (xray_trace.py)."""
-    from . import xray_trace as trace
+    """A sentence's recorded code, for "Follow the code" (ovos-xray's trace)."""
+    from ovos_xray import trace
     return trace.as_json(turn_id)
 
 
 def xray_record(on: bool) -> bool:
     """Follow the code of each sentence from now on (or stop) – the x-ray screen's switch."""
-    from . import xray_trace as trace
+    from ovos_xray import trace
     return trace.record(on)
 
 
 def xray_meaning(sentence: str, others=None, lang: str = None) -> str:
-    """How alike m2v finds sentences, or the intents nearest one (xray.py, meaning())."""
+    """How alike m2v finds sentences, or the intents nearest one (ovos-xray, meaning())."""
     import json
+    import ovos_xray
     if others is not None and hasattr(others, "to_py"):
         others = others.to_py()
-    return json.dumps(xray.meaning(sentence, list(others) if others else None, lang))
+    return json.dumps(ovos_xray.meaning(sentence, list(others) if others else None, lang))
 
 
 _media_service = None
@@ -296,9 +290,9 @@ _STATE_TOPICS = {
     # page listens on without the wake word; a skill becoming active (a
     # conversation) keeps hybrid listening open
     "emkay.listen_mode", "intent.service.skills.activated",
-    # the x-ray (xray.py, web/xray.js): each sentence step by step, and a
+    # the x-ray (ovos-xray, web/xray.js): each sentence step by step, and a
     # skill opening or closing the screen
-    "emkay.xray.turn", "emkay.xray.show", "emkay.xray.hide", "emkay.xray.recording",
+    "ovos.xray.turn", "ovos.xray.show", "ovos.xray.hide", "ovos.xray.recording",
 }
 
 
@@ -920,6 +914,13 @@ def set_profile(name: str) -> str:
     #210): JSON {profile}. The page starts again for it to take effect."""
     from . import profile
     return json.dumps({"profile": profile.apply(str(name))})
+
+
+def store_installed() -> str:
+    """JSON list of the skills and plugins installed here (not those that came with Emkay), by package name: for the
+    store shown in Emkay, so its "Get" says Installed (whole.installed_skills)."""
+    from . import whole
+    return json.dumps(whole.installed_skills())
 
 
 def gh_installed() -> str:

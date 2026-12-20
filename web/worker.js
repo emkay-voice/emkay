@@ -502,7 +502,7 @@ const commands = {
   net_clear: () => netlog.clear(),
   /** How Emkay hears and speaks now, for "What's happening?" (activity.js). */
   activity_setup: () => JSON.parse(main.activity_setup()),
-  /** The last sentences step by step, for the x-ray (xray.js, py/emkay_mobile/xray.py). */
+  /** The last sentences step by step, for the x-ray (xray.js, ovos-xray). */
   xray_turns: () => JSON.parse(main.xray_turns()),
   /** The code behind one step of a sentence ("Show the code", depth 2). */
   xray_code: ({ turn, part }) => JSON.parse(main.xray_code(turn || "", part)),
@@ -567,6 +567,8 @@ const commands = {
   },
   // skills from GitHub (?install=github:owner/repo, app.js; py/emkay_mobile/github.py)
   gh_installed: () => JSON.parse(main.gh_installed()),
+  // what is installed here, for the store shown in Emkay (app.js storeTold)
+  store_installed: () => JSON.parse(main.store_installed()),
   /** What GitHub says about a repo, for the page to show before installing (in the network log, as all this worker fetches). */
   gh_info: async ({ owner, repo }) => {
     const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,

@@ -13,6 +13,7 @@ import { onRequest as deviceRequest, startDevice, setPresenceHooks, presenceActi
 import { createMediaPlayer } from "./media.js";
 import { createLocalMedia } from "./localmedia.js";
 import { createBrain, chosenBrain } from "./brains/brain.js";
+import { hivemindSettings } from "./brains/hivemind-brain.js";
 import { markStarted, raiseData, dataOf } from "./marks.js";
 import { haLinkWanted, startHaDevice } from "./ha-device.js";
 import { chooseBrain, addLocalRows } from "./brains/choose.js";
@@ -461,6 +462,10 @@ async function start() {
   $("boot").hidden = true;
   for (const id of ["mic", "keyboard", "menu-button"]) $(id).hidden = false;
   happened.start();
+  // the x-ray: shown where the brain has one, and a skill that asks for it (AI Teacher, Guardian) knows this screen
+  // will show it (ovos-xray)
+  $("activity-xray").hidden = !brain.can.xray;
+  if (brain.can.xray) brain.emit("ovos.xray.screen", { id: "emkay", on: true }).catch(() => {});
   started = true;
   // installing as an app is offered once, a little after the face is up
   setTimeout(offerInstall, 20000);
@@ -801,6 +806,7 @@ async function deviceInfo() {
     // Emkay frame it); from elsewhere (app.emkay.ai) in a window of its own
     if (!brain.can.panel && info.house_panel_api?.base && info.house_panel_api.key) {
       houseApi = { ...info.house_panel_api, panel: info.house_panel };
+      $("menu-store").hidden = false;   // the store's skills go into the house (installFromStore)
     }
     if (!brain.can.panel && info.house_panel) {
       $("menu-panel").hidden = false;
@@ -2001,13 +2007,13 @@ function closeView(id) {
 }
 
 /**
- * A skill handed over by the store (store.emkay.ai "Get" opens
- * app.emkay.ai/?install=<package>): open the control panel's Plugins page
- * searched for that package, where the panel's own Install button (and its
- * own "are you sure?") installs it with ovos-core's installer. Emkay itself
- * installs nothing on a link's say-so.
+ * A skill handed over by the store (store.emkay.ai "Get" opens app.emkay.ai/?install=<package>, or the store in
+ * Emkay posts it): one page on the screen (ovos-gui-web installPackage, #396) with what the store says about it –
+ * name, picture, a line, things to say – and Install. With a house too (an Emkay Home this Emkay is paired with),
+ * it asks here or in the house. The tap runs the control panel's own installer (its check first), the lock as
+ * everywhere else; Emkay itself installs nothing on a link's say-so.
  */
-function installFromStore(pkg = params.get("install")) {
+async function installFromStore(pkg = params.get("install"), { fromStore = false } = {}) {
   if (params.get("install")) {
     const url = new URL(location);
     url.searchParams.delete("install");   // a reload must not ask again
@@ -2023,21 +2029,98 @@ function installFromStore(pkg = params.get("install")) {
   }
   if (!pkg || !PACKAGE_NAME.test(pkg)) return;
   $("store").hidden = true;
-  if (returnTo.has("store")) { returnTo.set("panel", returnTo.get("store")); returnTo.delete("store"); }   // closing the panel goes back to the menu
-  const frame = $("panel-frame");
-  frame.addEventListener("load", () => {
-    try {
-      const doc = frame.contentDocument;
-      doc.getElementById("q").value = pkg;
-      doc.getElementById("go").click();
-    } catch (e) {
-      console.warn("[emkay] store install", e);
-    }
-  }, { once: true });
-  // the panel's Plugins page with its search box (/plugins-all, ovos-control-panel #221: /plugins is drawn
-  // from its description now, on the screen too)
-  openPanel("plugins-all");
+  $("menu").hidden = true;
+  const lib = screenView?.lib;
+  const entry = await storeEntry(pkg);
+  const asked = { code: false };   // the first code is being set on a page of its own: it comes back here after
+  const targets = lib?.installPackage ? installTargets(pkg, entry, fromStore, asked) : [];
+  if (!targets.length) return void caption(t("store.install.nowhere"), null, 9000);
+  const texts = storeTexts(entry);
+  const done = await lib.installPackage(screenView.display, {
+    info: { package: pkg, title: texts.name, text: texts.description, image: entry?.icon || undefined, examples: texts.examples },
+    targets, words: installWords(),
+  });
+  // Get in the store inside Emkay: back to the store, which says Installed now
+  if (fromStore && !asked.code) $("menu-store").click();
+  else if (done) void storeTold();
 }
+
+/** The store's catalogue (store.emkay.ai/data/skills.json), fetched once when it is needed. */
+let storeCatalog = null;
+function storeEntry(pkg) {
+  storeCatalog ??= fetch(`${STORE_ORIGIN}/data/skills.json`, { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : []))
+    .then((all) => new Map(all.map((s) => [String(s.package).toLowerCase(), s])))
+    .catch(() => { storeCatalog = null; return new Map(); });
+  return storeCatalog.then((m) => m.get(String(pkg).toLowerCase()) || null);
+}
+/** The store's texts for it in Emkay's language (else English). */
+function storeTexts(entry) {
+  const all = entry?.texts || {};
+  const key = matchLang(ovosLang || "en-us", Object.keys(all)) || "en-us";
+  return all[key] || all["en-us"] || {};
+}
+
+/** The house this Emkay can install in: the one it thinks in (a satellite), or the one it is paired with (its
+ * key and the house's panel API, kept since it was connected). null when there is none. */
+function installHouse() {
+  if (houseApi?.base && houseApi.key) return { base: houseApi.base, key: houseApi.key };
+  const s = hivemindSettings();
+  return s?.ssl && s.key && s.panel_api ? { base: s.panel_api, key: s.key } : null;
+}
+
+/** Where a package from the store can go: this Emkay (an OVOS in this browser) and the house. A place the store
+ * says it doesn't belong or doesn't work is greyed out with why; one it hasn't tested says so. */
+function installTargets(pkg, entry, fromStore, asked) {
+  const lib = screenView.lib;
+  const status = (place) => (entry ? entry.status_by_where?.[place] ?? null : null);
+  const why = (place) => (entry && !(entry.where || []).includes(place) ? t(`store.install.only_${place === "home" ? "emkay" : "home"}`)
+    : status(place) === "broken" ? t("store.install.broken") : "");
+  const hint = (place, plain) => (status(place) === "untested" ? t("store.install.untested") : plain);
+  // the settings lock (lock.js) as on ⚙'s pages: unlock first – or, with no code yet, set one, then this page again
+  const locked = {
+    canChange: () => lock.unlocked,
+    unlock: async () => {
+      if (lock.locked) { await lock.unlock(); return lock.unlocked; }
+      asked.code = true;
+      if (await panelOnScreen.newCode()) setTimeout(() => void installFromStore(pkg, { fromStore }), 0);
+      else if (fromStore) $("menu-store").click();
+      return false;
+    },
+  };
+  const out = [];
+  if (brain.can.install) {
+    out.push({ id: "here", label: t("store.install.here"), hint: hint("emkay", t("store.install.here_hint")),
+      unavailable: why("emkay"), panel: panelOnScreen.local(), ...locked });
+  }
+  const house = installHouse();
+  if (house) {
+    out.push({ id: "house", label: t("store.install.house"), hint: hint("home", t("store.install.house_hint")),
+      unavailable: why("home"), panel: lib.httpPanel(house.base, { token: () => house.key }),
+      // a satellite has no settings of its own to lock: its key is what lets it into the house (as on its ⚙)
+      ...(brain.can.panel ? locked : {}) });
+  }
+  return out;
+}
+
+/** The install page's words, in Emkay's language. */
+function installWords() {
+  const k = { title: "title", close: "close", where: "where", install: "install", notNow: "not_now", installed: "installed",
+    checking: "checking", downgrades: "downgrades", anyway: "anyway", wouldFail: "would_fail", cancel: "cancel",
+    running: "running", done: "done", say: "say", failed: "failed", again: "again", details: "details", busy: "busy",
+    locked: "locked", unknown: "unknown" };
+  return Object.fromEntries(Object.entries(k).map(([w, key]) => [w, key === "close" ? t("close") : t(`store.install.${key}`, { name: "{name}" })]));
+}
+
+/** Tell the store shown in Emkay what is installed here and whether there is a house, so its "Get" can say
+ * Installed, and offer what belongs in the house (emkay-voice/store#21). Only package names go there. */
+async function storeTold() {
+  const frame = $("store-frame");
+  if (!frame?.contentWindow || !frame.getAttribute("src")) return;
+  const installed = brain.can.install ? await call("store_installed").catch(() => []) : [];
+  frame.contentWindow.postMessage({ emkayHas: { installed, house: !!installHouse(), here: !!brain.can.install } }, STORE_ORIGIN);
+}
+$("store-frame").addEventListener("load", () => void storeTold());
 
 let started = false;   // the first tap has been made (start())
 
@@ -2046,8 +2129,8 @@ let started = false;   // the first tap has been made (start())
  * store shown inside Emkay (a message from its frame): offered in the
  * panel once Emkay is started, as for ?install.
  */
-function receiveInstall(pkg) {
-  if (started) installFromStore(pkg);
+function receiveInstall(pkg, fromStore = false) {
+  if (started) installFromStore(pkg, { fromStore });
   else pendingInstall = pkg;
 }
 
@@ -2056,8 +2139,9 @@ function receiveInstall(pkg) {
 addEventListener("message", (e) => {
   if (e.origin !== STORE_ORIGIN) return;
   if (e.data?.emkayClose) { closeView("store"); return; }   // its "Back to Emkay"
+  if (e.data?.emkayAsk) { void storeTold(); return; }        // the store, ready, asks what is installed
   const pkg = e.data?.emkayInstall;
-  if (typeof pkg === "string" && PACKAGE_NAME.test(pkg)) receiveInstall(pkg);
+  if (typeof pkg === "string" && PACKAGE_NAME.test(pkg)) receiveInstall(pkg, true);
 });
 
 /** Show the skill store over the face, in a frame, so "Get" stays in this Emkay. */
@@ -2070,7 +2154,7 @@ function openStore() {
 $("menu-store").onclick = (e) => {
   e.preventDefault();
   // the store's site in a page on the screen, the face as the badge and ‹ back to ⚙, as every other page
-  if (panelOnScreen.can()) {
+  if (panelOnScreen.can() || panelOnScreen.house()) {
     const frame = $("store-frame");
     const box = document.createElement("div");
     box.className = "emkay-store-page";
@@ -2353,7 +2437,7 @@ const panelOnScreen = (() => {
   };
   /** On a satellite: Emkay's own cards (the sound, the screen, where it hears and thinks, the house, About) as
    * tiles after the house's pinned pages – the house's panel has none of this device's. */
-  const OWN = ["menu-sound", "menu-screen", "menu-house", "menu-about", "menu-emkay-dev"];
+  const OWN = ["menu-sound", "menu-screen", "menu-store", "menu-house", "menu-about", "menu-emkay-dev"];
   const ownTiles = () => [
     { label: t("privacy.chip"), image: "menu/guardian.svg", open: () => openWhere() },
     ...OWN.filter((id) => !$(id).hidden).map((id) => ({ label: $(id).querySelector("b")?.textContent || "",
@@ -2449,7 +2533,12 @@ const panelOnScreen = (() => {
       install: () => installApp(),
     });
   }
+  let localClient = null;
   return {
+    /** The control panel of the OVOS in this browser, whatever ⚙ shows. */
+    local: () => (localClient ??= lib().httpPanel("panel/")),
+    /** No code yet: the first one, on a page of the screen's look (ovos-gui-web settings.newCode); true once set. */
+    newCode: async () => !!settings()?.newCode && settings().newCode(),
     /** On a satellite of an Emkay Home with the house's panel API: ⚙ is the house's pages (emkay-home#93). */
     house: () => !!lib()?.createSettings && !!screenView?.display?.showPage && !!houseApi,
     /** ovos-gui-web is the screen, it has the settings shell, and the panel is the local OVOS's. */
@@ -3084,17 +3173,17 @@ $("caption").classList.toggle("tappable", !!brain.can.activity);
 $("caption").onclick = () => openActivity();
 
 // The x-ray (AI Teacher, depth 1): how Emkay understood a sentence, step by
-// step (xray.js, py/emkay_mobile/xray.py). From What happened?, or when a
-// skill asks (emkay.xray.show). Only the OVOS in this browser has one.
+// step (xray.js, ovos-xray). From What happened?, or when a
+// skill asks (ovos.xray.show). Only the OVOS in this browser has one.
 const xray = createXray({ call, t, $, el, privacy });
-$("activity-xray").hidden = brain.kind !== "local";
+$("activity-xray").hidden = !brain.can.xray;   // again after boot: a device says so then (start)
 $("activity-xray").onclick = () => {
   activity.hide();
   $("activity").hidden = true;
   xray.show();
 };
 
-window.emkay = { whole: wholeEmkay, lock, setUpLike, call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
+window.emkay = { whole: wholeEmkay, installFromStore, lock, setUpLike, call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
   stt: () => sttModule,
   // the whole control panel in its frame, as "All settings" opens it (the probes; ⚙ draws the menu on the screen)
   panel: (page = "") => openPanel(page) };
