@@ -66,19 +66,21 @@ try {
   check(await until(`document.querySelectorAll(".cp-code input[type=password]").length === 2`, 30, "the code page"),
     "no code yet: Install asks for one first");
   await js(`(() => { const [a, b] = document.querySelectorAll(".cp-code input[type=password]");
-    for (const i of [a, b]) { i.value = "4321"; i.dispatchEvent(new Event("input")); }
+    for (const i of [a, b]) { i.value = "emkay-test-code"; i.dispatchEvent(new Event("input")); }
     document.querySelector(".cp-code form").requestSubmit(); return true; })()`);
-  check(await until(`!!${card} && !document.querySelector(".cp-code")`, 60, "the page again"), "then the install page again");
+  const again = await until(`!!${card} && !document.querySelector(".cp-code")`, 60, "the page again");
+  if (!again) log(`code page says: ${await js(`document.querySelector(".cp-code .cp-msg")?.textContent || ""`)}`);
+  check(again, "then the install page again");
   // 3. the install
   const before = await loaded();
   await until(`[...${card}.querySelectorAll("button")].some((b) => b.textContent === "Install" && !b.hidden)`, 30, "Install");
   await tap("Install");
-  check(await until(`/^Installing /.test(${card}.querySelector(".cp-msg")?.textContent || "") || /is installed/.test(${card}.querySelector(".cp-msg")?.textContent || "")`, 120, "installing"),
+  check(await until(`/^Installing |is installed/.test(${card}?.querySelector(".cp-msg")?.textContent || "")`, 120, "installing") === true,
     "Install runs the installer and says so");
-  const done = await until(`/is installed|could not|can't/.test(${card}.querySelector(".cp-msg")?.textContent || "")`, 600, "the end");
+  const done = await until(`/is installed|could not|can't/.test(${card}?.querySelector(".cp-msg")?.textContent || "")`, 600, "the end");
   log(`said: ${await msg()}`);
   check(done && /is installed/.test(await msg()), `${name} is installed`);
-  check(await js(`!${card}.querySelector(".cp-say").hidden && ${card}.querySelectorAll(".cp-examples li").length > 0`), "it says what to say to it");
+  check(await js(`!!${card} && !${card}.querySelector(".cp-say").hidden && ${card}.querySelectorAll(".cp-examples li").length > 0`) === true, "it says what to say to it");
   log(`examples: ${await js(`[...${card}.querySelectorAll(".cp-examples li")].map((l) => l.textContent).join(" | ")`)}`);
   await sleep(5000);
   const after = await loaded();
