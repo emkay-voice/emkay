@@ -2009,7 +2009,7 @@ function closeView(id) {
  * it asks here or in the house. The tap runs the control panel's own installer (its check first), the lock as
  * everywhere else; Emkay itself installs nothing on a link's say-so.
  */
-async function installFromStore(pkg = params.get("install")) {
+async function installFromStore(pkg = params.get("install"), { fromStore = false } = {}) {
   if (params.get("install")) {
     const url = new URL(location);
     url.searchParams.delete("install");   // a reload must not ask again
@@ -2028,14 +2028,16 @@ async function installFromStore(pkg = params.get("install")) {
   $("menu").hidden = true;
   const lib = screenView?.lib;
   const entry = await storeEntry(pkg);
-  const targets = lib?.installPackage ? installTargets(pkg, entry) : [];
+  const targets = lib?.installPackage ? installTargets(pkg, entry, fromStore) : [];
   if (!targets.length) return void caption(t("store.install.nowhere"), null, 9000);
   const texts = storeTexts(entry);
   const done = await lib.installPackage(screenView.display, {
     info: { package: pkg, title: texts.name, text: texts.description, image: entry?.icon || undefined, examples: texts.examples },
     targets, words: installWords(),
   });
-  if (done) storeTold();   // the store in Emkay says Installed now
+  // Get in the store inside Emkay: back to the store, which says Installed now
+  if (fromStore) $("menu-store").click();
+  else if (done) void storeTold();
 }
 
 /** The store's catalogue (store.emkay.ai/data/skills.json), fetched once when it is needed. */
@@ -2064,7 +2066,7 @@ function installHouse() {
 
 /** Where a package from the store can go: this Emkay (an OVOS in this browser) and the house. A place the store
  * says it doesn't belong or doesn't work is greyed out with why; one it hasn't tested says so. */
-function installTargets(pkg, entry) {
+function installTargets(pkg, entry, fromStore) {
   const lib = screenView.lib;
   const status = (place) => (entry ? entry.status_by_where?.[place] ?? null : null);
   const why = (place) => (entry && !(entry.where || []).includes(place) ? t(`store.install.only_${place === "home" ? "emkay" : "home"}`)
@@ -2075,7 +2077,7 @@ function installTargets(pkg, entry) {
     canChange: () => lock.unlocked,
     unlock: async () => {
       if (lock.locked) { await lock.unlock(); return lock.unlocked; }
-      if (await panelOnScreen.newCode()) setTimeout(() => void installFromStore(pkg), 0);
+      if (await panelOnScreen.newCode()) setTimeout(() => void installFromStore(pkg, { fromStore }), 0);
       return false;
     },
   };
@@ -2120,8 +2122,8 @@ let started = false;   // the first tap has been made (start())
  * store shown inside Emkay (a message from its frame): offered in the
  * panel once Emkay is started, as for ?install.
  */
-function receiveInstall(pkg) {
-  if (started) installFromStore(pkg);
+function receiveInstall(pkg, fromStore = false) {
+  if (started) installFromStore(pkg, { fromStore });
   else pendingInstall = pkg;
 }
 
@@ -2132,7 +2134,7 @@ addEventListener("message", (e) => {
   if (e.data?.emkayClose) { closeView("store"); return; }   // its "Back to Emkay"
   if (e.data?.emkayAsk) { void storeTold(); return; }        // the store, ready, asks what is installed
   const pkg = e.data?.emkayInstall;
-  if (typeof pkg === "string" && PACKAGE_NAME.test(pkg)) receiveInstall(pkg);
+  if (typeof pkg === "string" && PACKAGE_NAME.test(pkg)) receiveInstall(pkg, true);
 });
 
 /** Show the skill store over the face, in a frame, so "Get" stays in this Emkay. */
