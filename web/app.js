@@ -2028,7 +2028,8 @@ async function installFromStore(pkg = params.get("install"), { fromStore = false
   $("menu").hidden = true;
   const lib = screenView?.lib;
   const entry = await storeEntry(pkg);
-  const targets = lib?.installPackage ? installTargets(pkg, entry, fromStore) : [];
+  const asked = { code: false };   // the first code is being set on a page of its own: it comes back here after
+  const targets = lib?.installPackage ? installTargets(pkg, entry, fromStore, asked) : [];
   if (!targets.length) return void caption(t("store.install.nowhere"), null, 9000);
   const texts = storeTexts(entry);
   const done = await lib.installPackage(screenView.display, {
@@ -2036,7 +2037,7 @@ async function installFromStore(pkg = params.get("install"), { fromStore = false
     targets, words: installWords(),
   });
   // Get in the store inside Emkay: back to the store, which says Installed now
-  if (fromStore) $("menu-store").click();
+  if (fromStore && !asked.code) $("menu-store").click();
   else if (done) void storeTold();
 }
 
@@ -2066,7 +2067,7 @@ function installHouse() {
 
 /** Where a package from the store can go: this Emkay (an OVOS in this browser) and the house. A place the store
  * says it doesn't belong or doesn't work is greyed out with why; one it hasn't tested says so. */
-function installTargets(pkg, entry, fromStore) {
+function installTargets(pkg, entry, fromStore, asked) {
   const lib = screenView.lib;
   const status = (place) => (entry ? entry.status_by_where?.[place] ?? null : null);
   const why = (place) => (entry && !(entry.where || []).includes(place) ? t(`store.install.only_${place === "home" ? "emkay" : "home"}`)
@@ -2077,7 +2078,9 @@ function installTargets(pkg, entry, fromStore) {
     canChange: () => lock.unlocked,
     unlock: async () => {
       if (lock.locked) { await lock.unlock(); return lock.unlocked; }
+      asked.code = true;
       if (await panelOnScreen.newCode()) setTimeout(() => void installFromStore(pkg, { fromStore }), 0);
+      else if (fromStore) $("menu-store").click();
       return false;
     },
   };
