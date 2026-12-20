@@ -24,26 +24,6 @@ emits:
   emkay.speech.waiting:
     when: the device's own speech isn't ready yet – the page says so and offers the servers for the moment
     data: '{error, lang, reason, utterance, what}'
-  emkay.xray.code.response:
-    when: answers emkay.xray.code
-  emkay.xray.last.response:
-    when: answers emkay.xray.last
-    data: '{turn}'
-  emkay.xray.meaning.response:
-    when: answers emkay.xray.meaning
-  emkay.xray.ping.response:
-    when: answers emkay.xray.ping
-    data: '{available, depth, meaning, recording}'
-  emkay.xray.record.response:
-    when: answers emkay.xray.record
-    data: '{on}'
-  emkay.xray.recording:
-    when: 'x-ray: following each sentence''s code was turned on or off'
-    data: '{on}'
-  emkay.xray.trace.response:
-    when: answers emkay.xray.trace
-  emkay.xray.turn:
-    when: 'x-ray: one sentence – what was heard, which pipeline stage took it, what went out, which voice answered'
   enclosure.mouth.viseme_list:
     when: the page started playing speech – the face's mouth moves with it
     data: '{start, visemes}'
@@ -144,20 +124,14 @@ listens:
     does: a choice tapped for a skill's question – answered as if said
   emkay.speech.interim:
     does: shows which plugin speaks or listens while a model loads
-  emkay.xray.code:
-    does: 'x-ray: answers with the code behind one step of a sentence'
-  emkay.xray.last:
-    does: 'x-ray: answers with the newest sentence that wasn''t about the x-ray'
-  emkay.xray.meaning:
-    does: 'x-ray: answers how alike m2v finds sentences'
-  emkay.xray.ping:
-    does: 'x-ray: answers that it is there, how deep it goes, and whether it records'
-  emkay.xray.record:
-    does: 'x-ray: turns following each sentence''s code on or off'
-  emkay.xray.show:
-    does: 'x-ray: opens the x-ray screen on the newest sentence'
-  emkay.xray.trace:
-    does: 'x-ray: answers with one sentence''s recorded code'
+  ovos.xray.turn:
+    does: 'x-ray: draws the sentence on the x-ray screen (ovos-xray sends it)'
+  ovos.xray.show:
+    does: 'x-ray: opens the x-ray screen on the newest sentence, or the one in id'
+  ovos.xray.hide:
+    does: 'x-ray: closes the x-ray screen'
+  ovos.xray.recording:
+    does: 'x-ray: sets the screen''s "Follow the code" switch'
   mycroft.audio.play_sound:
     does: plays a sound at once (as ovos-audio)
   mycroft.audio.queue:

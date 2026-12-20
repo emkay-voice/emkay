@@ -502,7 +502,7 @@ const commands = {
   net_clear: () => netlog.clear(),
   /** How Emkay hears and speaks now, for "What's happening?" (activity.js). */
   activity_setup: () => JSON.parse(main.activity_setup()),
-  /** The last sentences step by step, for the x-ray (xray.js, py/emkay_mobile/xray.py). */
+  /** The last sentences step by step, for the x-ray (xray.js, ovos-xray). */
   xray_turns: () => JSON.parse(main.xray_turns()),
   /** The code behind one step of a sentence ("Show the code", depth 2). */
   xray_code: ({ turn, part }) => JSON.parse(main.xray_code(turn || "", part)),

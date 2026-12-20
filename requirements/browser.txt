@@ -158,7 +158,7 @@ ovos-skill-jamband>=0.3.6
 # fetch it, also after Wikipedia answered a question a teacher can go deeper
 # on. Pure Python and light; the teachers themselves are in the store, and
 # load when first needed (lazy_teachers.py, #275)
-ovos-teacher-core>=0.1.0a45
+ovos-teacher-core>=0.1.0a56
 
 # exercises at home, with moving pictures, counted in time with the jam band
 # playing along (chair, standing, band, light weights, balance, stretching,
@@ -234,7 +234,10 @@ ovos-skill-hygge>=0.2.0
 ovos-skill-about-emkay
 # what went out and who hears you, from Emkay's network log (docs/network-log.md),
 # and "go offline" (docs/local-only.md)
-ovos-skill-guardian
+ovos-skill-guardian>=0.1.5
+# how each sentence was understood, step by step – the x-ray (docs/xray.md,
+# xray_host.py), what AI Teacher and Guardian show
+ovos-xray>=0.1.0a3
 # find and install skills by voice, from the skill store(s) in its settings
 ovos-skill-store
 # "full screen", "keep the screen on", "install as an app" (ovos-phal-plugin-browser does it)

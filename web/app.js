@@ -461,6 +461,10 @@ async function start() {
   $("boot").hidden = true;
   for (const id of ["mic", "keyboard", "menu-button"]) $(id).hidden = false;
   happened.start();
+  // the x-ray: shown where the brain has one, and a skill that asks for it (AI Teacher, Guardian) knows this screen
+  // will show it (ovos-xray)
+  $("activity-xray").hidden = !brain.can.xray;
+  if (brain.can.xray) brain.emit("ovos.xray.screen", { id: "emkay", on: true }).catch(() => {});
   started = true;
   // installing as an app is offered once, a little after the face is up
   setTimeout(offerInstall, 20000);
@@ -3084,10 +3088,10 @@ $("caption").classList.toggle("tappable", !!brain.can.activity);
 $("caption").onclick = () => openActivity();
 
 // The x-ray (AI Teacher, depth 1): how Emkay understood a sentence, step by
-// step (xray.js, py/emkay_mobile/xray.py). From What happened?, or when a
-// skill asks (emkay.xray.show). Only the OVOS in this browser has one.
+// step (xray.js, ovos-xray). From What happened?, or when a
+// skill asks (ovos.xray.show). Only the OVOS in this browser has one.
 const xray = createXray({ call, t, $, el, privacy });
-$("activity-xray").hidden = brain.kind !== "local";
+$("activity-xray").hidden = !brain.can.xray;   // again after boot: a device says so then (start)
 $("activity-xray").onclick = () => {
   activity.hide();
   $("activity").hidden = true;

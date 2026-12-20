@@ -692,7 +692,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
   return {
     kind: "hivemind",
     // what happened: from the house's answers (fromHive), as the worker gives it for the OVOS here
-    can: { panel: false, store: false, install: false, netlog: false, gui: false, activity: true, speech: true },
+    can: { panel: false, store: false, install: false, netlog: false, gui: false, activity: true, speech: true, xray: false },
     async call(cmd, args = {}) {
       const f = commands[cmd];
       if (!f) throw new Error(`"${cmd}" is not there with a HiveMind brain`);
