@@ -54,15 +54,8 @@
   </div>
   <form id="type" class="type" hidden><input id="type-text" data-i18n-placeholder="type" autocomplete="off"></form>
   <button id="keyboard" class="keyboard" data-i18n-aria="keyboard" hidden>⌨</button>
-  <!-- The three corners (#149), one job each, all alike: faint at rest,
-       opening up with a short word when something happens, and a tap opens
-       what the icon is about. Left: what just happened. Right: where Emkay
-       hears, speaks and thinks – and ⚙, Emkay's settings. -->
-  <!-- what Emkay heard last, and how it went (happened.js) -->
-  <button id="happened" class="corner happened" hidden></button>
-  <button id="menu-button" class="corner menu-button" data-i18n-aria="menu" hidden>⚙</button>
-  <!-- where Emkay hears, speaks and thinks; "local only" is its green shield (privacy.js) -->
-  <button id="privacy-chip" class="corner privacy-chip" hidden></button>
+  <!-- The three corners (#149) are ovos-gui-web's: What happened?, where Emkay hears, speaks and thinks, and ⚙
+       (app.js corners). -->
   <!-- passing messages, one place under the corners: a model download, the
        device's speech not ready yet (app.js modelStatus, speechWait) -->
   <div id="notices" class="notices">

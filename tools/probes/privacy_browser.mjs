@@ -60,7 +60,7 @@ try {
   await sleep(3000);
   const rest = await chip();
   log(`at rest: ${rest}`);
-  check(/privacy-chip device(?! open)/.test(rest), "at rest: on this device, closed");
+  check(/listen device(?! open)/.test(rest), "at rest: on this device, closed");
   await shot("1-rest");
 
   // speaking: the chip opens while the sentence plays
@@ -97,33 +97,37 @@ try {
 
   // speech on a server: amber, and it says where
   await js(`window.emkay.privacy.route({ stt: { module: "ovos-stt-plugin-server", hosts: ["https://stt.openvoiceos.org"] },
-    tts: { module: "ovos-tts-plugin-piper-browser", hosts: [] } }); window.emkay.privacy.active("hear", true); true`);
+    tts: { module: "ovos-tts-plugin-piper-browser", hosts: [] } });
+    window.emkay.toScreen("ovos.listener.record.started"); true`);
   const ext = await chip();
   log(`listening, server STT: ${ext}`);
   check(/external open/.test(ext) && /stt\.openvoiceos\.org/.test(ext), "server STT: amber, names the host");
   await shot("3-external");
-  await js(`window.emkay.privacy.active("hear", false); true`);
+  await js(`window.emkay.toScreen("ovos.listener.record.ended"); true`);
   await sleep(3000);
   const extRest = await chip();
   log(`at rest, server STT: ${extRest}`);
-  check(/privacy-chip external(?! open)/.test(extRest), "at rest it still shows the furthest place (amber icon)");
+  check(/listen external(?! open)/.test(extRest), "at rest it still shows the furthest place (amber icon)");
 
   // a fallback while a model downloads, then the model is ready
   await js(`window.emkay.privacy.route({ stt: { module: "ovos-stt-plugin-whisper-browser", hosts: [] },
     stt_fallback: { module: "ovos-stt-plugin-server", hosts: [] },
     tts: { module: "ovos-tts-plugin-piper-browser", hosts: [] } }); true`);
-  check(/privacy-chip device/.test(await chip()), "back on the device");
+  check(/listen device/.test(await chip()), "back on the device");
   await js(`window.emkay.privacy.interim({ what: "stt", using: "fallback", module: "ovos-stt-plugin-server" }); true`);
   const fb = await chip();
   log(`fallback: ${fb}`);
   check(/external/.test(fb), "fallback to the public servers shows");
   await js(`window.emkay.privacy.ready("stt"); true`);
-  check(/privacy-chip device/.test(await chip()), "model ready: on the device again");
+  check(/listen device/.test(await chip()), "model ready: on the device again");
 
-  // a tap: "Where does Emkay hear, speak and think?" with the three lines (#149)
+  // a tap: "Where does Emkay hear, speak and think?" with the three lines (#149) – the control panel's page on
+  // the screen (py/emkay_privacy), or Emkay's own card where the screen can't draw it
   await js(`document.getElementById("privacy-chip").click(); true`);
-  await until(`!document.getElementById("where").hidden && !!document.getElementById("privacy").offsetParent`, 5, "the three lines");
-  const rows = await js(`document.getElementById("privacy").innerText.replace(/\\n+/g, " | ")`);
+  const shown = `(!document.getElementById("where").hidden && document.getElementById("privacy").innerText)
+    || [...document.querySelectorAll(".gui1-display .page-area")].map((e) => e.innerText).find((x) => /Hears/.test(x))`;
+  await until(`!!(${shown})`, 15, "the three lines");
+  const rows = await js(`String(${shown}).replace(/\\n+/g, " | ")`);
   log(`settings: ${rows}`);
   check(/Hears/.test(rows) && /Speaks/.test(rows) && /Thinks/.test(rows), "Settings shows hears/speaks/thinks");
   await sleep(400);

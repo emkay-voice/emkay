@@ -44,26 +44,6 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .type input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 14px; border-radius: 20px;
   border: 1px solid #333; background: #111; color: #fff; }
 
-/* the three corners (#149), all alike: faint at rest, opening up with a
-   short word when something happens; left what happened, right where and ⚙ */
-.corner { position: fixed; top: max(10px, env(safe-area-inset-top)); z-index: 30;
-  height: 44px; min-width: 44px; box-sizing: border-box; padding: 0 9px; border-radius: 22px;
-  border: 1px solid transparent; background: #ffffff1f; color: #ddd; opacity: .55;
-  display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;
-  transition: opacity .25s, background .25s; }
-.corner[hidden] { display: none; }
-.corner svg { width: 26px; height: 26px; flex: none; }
-.corner.open { opacity: 1; background: #000c; }
-.menu-button { right: 12px; width: 44px; padding: 0; justify-content: center; font-size: 24px; }
-.privacy-chip { right: 64px; }
-.happened { left: 12px; }
-.happened .happened-mark { display: none; font-weight: 700; }
-.happened .happened-label { display: none; white-space: nowrap; max-width: calc(var(--ew, 100vw) * 0.46); overflow: hidden;
-  text-overflow: ellipsis; }
-.happened.open .happened-mark, .happened.open .happened-label { display: inline; }
-.happened.answered .happened-mark { color: #7ee0a0; }
-.happened.unmatched.open { color: #f0b429; border-color: #f0b42966; }
-.happened.error.open { color: #f08a8a; border-color: #f08a8a66; }
 
 /* the menus: a card over the screen */
 .menu { position: fixed; inset: 0; z-index: 60; background: #000c; display: flex;
@@ -392,16 +372,6 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   .xr-big { font-size: 22px; }
 }
 
-/* the privacy chip (privacy.js): left of ⚙, faint at rest, open while
-   Emkay listens or speaks; amber when that goes elsewhere */
-.privacy-chip .listen-label { display: none; white-space: nowrap; max-width: calc(var(--ew, 100vw) * 0.52); overflow: hidden; text-overflow: ellipsis; }
-.privacy-chip.open .listen-label { display: inline; }
-.privacy-chip.external { color: #f0b429; border-color: #f0b42966; opacity: .85; }
-.privacy-chip.external.open { border-color: #f0b429; }
-/* local only: a small green shield by the eyes, the word in green when switched */
-.privacy-chip.local { color: #7d7; opacity: .8; }
-.privacy-chip .listen-shield { width: 14px; height: 14px; margin-left: -12px; margin-top: 16px; color: #7d7; }
-
 /* the same three lines at the top of ⚙ */
 .privacy { background: #0c1016; border: 1px solid #1d2430; border-radius: 14px; padding: 10px 12px;
   display: flex; flex-direction: column; gap: 8px; }
@@ -419,9 +389,6 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .privacy-row.external, .privacy-row.external small { color: #f0b429; }
 .privacy-wake { margin: 2px 0 0; color: #789; }
 .privacy-room { margin: 2px 0 0; color: #789; }
-/* audio transformers listen to the room: a small dot by the eyes */
-.privacy-chip.room::after { content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px;
-  border-radius: 50%; background: currentColor; opacity: .7; }
 
 /* the device's speech isn't ready yet (app.js speechWait): under the
    download line, with the choice of OpenVoiceOS' servers for now */
