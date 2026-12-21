@@ -3147,6 +3147,18 @@ $("github-close").onclick = () => { ghOffered = null; closeView("github"); };
 // Emkay Terminal (terminal.js, #305): a shell into the Emkay that's running,
 // for developers too, so under Emkay Dev; behind the settings lock, turned on once
 const terminal = createTerminal({ call, on: (k, fn) => brain.on(k, fn), t, lock, can: !!brain.can.install });
+// Emkay Dev → "This Emkay on the map": OVOS Atlas' map with only what is installed here – the atlas'
+// #only=, #title= and &bare=1. The list is after the #, so it is never sent to a server.
+const ATLAS_MAP = "https://emkay.ai/atlas/";
+$("menu-atlas").onclick = async () => {
+  const names = await call("atlas_names").catch(() => []);
+  const hash = new URLSearchParams({ only: names.join(","), title: t("atlas.mine"), bare: "1" });
+  if (ovosLang) hash.set("lang", ovosLang);
+  $("atlas-frame").src = `${ATLAS_MAP}#${hash}`;
+  $("emkay-dev").hidden = true; returnTo.delete("emkay-dev");     // as the log and the terminal do
+  $("atlas").hidden = false;
+};
+$("atlas-close").onclick = () => { $("atlas").hidden = true; $("atlas-frame").removeAttribute("src"); };
 $("menu-terminal").onclick = () => terminal.start(() => { $("emkay-dev").hidden = true; returnTo.delete("emkay-dev"); });
 $("menu-save-whole").onclick = () => { $("backup").hidden = true; returnTo.delete("backup");
   wholeEmkay.save({ call, t, lock, say: (s) => caption(s, null, 9000) }).catch((e) => console.warn("[emkay] save whole", e)); };
