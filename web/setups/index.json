@@ -177,20 +177,17 @@
    "skills": []
   },
   {
-   "id": "test-bricks-build-buddy",
+   "id": "test-bricks",
    "group": "review",
    "icon": "🧱",
-   "name": "Test – Bricks and Build Buddy",
-   "description": "For testing Bricks (find LEGO bricks, the brick list, the order slip, what can I build?) and Build Buddy with its IKEA and LEGO sources – the terminal beside Emkay, and scripts that say what is tested and what should happen.",
+   "name": "Test – Bricks",
+   "description": "For testing Bricks: find LEGO bricks by voice, pictures to choose from, the brick list and the order slip, and \"what can I build?\" – the terminal beside Emkay, and scripts that say what is tested and what should happen.",
    "base": "full",
    "persist": "once",
    "age": null,
    "terminal": true,
    "skills": [
-    "ovos-skill-bricks",
-    "ovos-skill-build-buddy",
-    "ovos-build-buddy-plugin-ikea",
-    "ovos-build-buddy-plugin-lego"
+    "ovos-skill-bricks"
    ]
   },
   {
