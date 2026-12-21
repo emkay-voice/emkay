@@ -99,7 +99,7 @@ PROBES = [
     # went; heard, understood with skill and pipeline, answered, and who
     # answered in words, from the bus as it happens
     ("activity_browser.mjs", {}, [], [
-        r"corner: corner happened .*(unmatched|answered)",
+        r"corner: gui-chip happened .*(unmatched|answered)",
         r"setup: Hears with: \S+ – ",
         r"understood: Date time: what_time_is_it \[via ovos-",
         r"understood: Geography: capital_of",

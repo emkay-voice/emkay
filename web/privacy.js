@@ -35,13 +35,14 @@
 // on the device not downloaded yet – the chip shows that fallback until the
 // model is ready (emkay.speech.interim, as the model status line does).
 
-// The chip itself – its icons, how it opens and closes, the local-only
-// shield – is ovos-gui-web's listening chip (ovos-gui-web#13), the same on
-// every screen with ovos-gui-web (a Mark II with emkay-bootable too); Emkay
-// tells it where things are, from what only Emkay knows.
+// The chip is ovos-gui-web's listening chip (ovos-gui-web#13), placed in the
+// corner as any distribution places it (gui-web.js: the corners' spec). It
+// sees listening and speaking on the bus itself; this says on the bus what
+// only Emkay knows – where its speech plugins run, the browser's voice, the
+// fallback models, local only and the room – as ovos.gui-web.where.
 
 import { place } from "./activity.js";
-import { LISTEN_ICONS as ICONS, createListenChip, iconOf, isHomeHost, partLabel, whereOf }
+import { LISTEN_ICONS as ICONS, iconOf, isHomeHost, partLabel, whereOf }
   from "./gui-web/ovos-gui-web.js";
 
 export { ICONS, iconOf, isHomeHost, partLabel, whereOf };
@@ -77,13 +78,13 @@ export function speechPart(p) {
  * @param {object} o
  * @param {(key: string, vars?: object) => string} o.t
  * @param {(id: string) => HTMLElement} o.$
- * @param {() => void} o.openSettings   opens "Where does Emkay hear, speak and think?"
+ * @param {(type: string, data: object) => void} o.tell   says something to the screen (the bus it hears)
  * @param {(kind: "hear"|"voice"|"think") => void} o.openRow   opens where that is changed
  * @param {() => boolean} [o.isLocked]   the settings are locked (lock.js): a lock instead of ›
  * @param {(now: object) => void} [o.onRender]   how things stand, in words, after each change
  *   ({hear, voice, think, room, local_only}: the control panel's page, emkay_privacy)
  */
-export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => false, onRender = () => {} }) {
+export function createPrivacy({ t, $, tell, openRow, isLocked = () => false, onRender = () => {} }) {
   const rows = $("privacy-rows");
   let parts = { hear: { what: "device" }, voice: { what: "device" }, think: { what: "device" } };
   let route = null;              // the local OVOS' speech_route
@@ -91,6 +92,7 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
   let roomListeners = [];        // audio transformers listening to the room (on this device)
   let voiceNet = false;          // the browser's voice in use is on the net (#152)
   let hearLocal = false;         // the browser recognises on the device (processLocally, #158)
+  let localOnly = false;         // nothing leaves this device (ovos.local_only)
 
   const label = (part) => partLabel(t, part);
 
@@ -117,13 +119,13 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
       className: "small privacy-room", textContent: t("privacy.room") })] : []));
   }
 
-  // ovos-gui-web's listening chip, in Emkay's corner element and look (emkay.css .corner, .privacy-chip)
-  const chip = createListenChip({ t, el: $("privacy-chip"), base: "corner privacy-chip", onOpen: () => openSettings(),
-    onRender: (state) => { drawRows(); onRender(state); } });
-
-  /** Tells the chip what is in use now, and draws it and the lines again. */
+  /** Tells the screen how things stand now (its listening chip), and draws the lines and the panel's page again. */
   function render() {
-    chip.set({ hear: now("hear"), voice: now("voice"), think: now("think") });
+    const now_ = { hear: now("hear"), voice: now("voice"), think: now("think") };
+    tell("ovos.gui-web.where", { ...now_, room: roomListeners.length > 0, local_only: localOnly });
+    drawRows();
+    onRender({ hear: label(now_.hear), voice: label(now_.voice), think: label(now_.think),
+      room: roomListeners.length > 0, local_only: localOnly });
   }
 
   return {
@@ -132,7 +134,6 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
       if (info.privacy) parts = { ...parts, ...info.privacy };
       if (info.speech_route) this.route(info.speech_route);
       else render();
-      chip.start();
     },
     /** The local OVOS' speech settings, at boot and after a change in the panel. */
     route(r) {
@@ -152,7 +153,6 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
     /** The audio transformers listening to the room (listener.py), at boot and after a change. */
     room(names) {
       roomListeners = names || [];
-      chip.room(roomListeners.length > 0);
       render();
     },
     /** emkay.speech.interim: a fallback plugin listens or speaks meanwhile. */
@@ -176,15 +176,18 @@ export function createPrivacy({ t, $, openSettings, openRow, isLocked = () => fa
       if (route) parts = { ...parts, voice: voicePart(route.tts) || parts.voice };
       render();
     },
-    /** Local only on or off (ovos.local_only, answered by the PHAL plugin). */
-    localOnly: (on) => chip.localOnly(on),
-    get isLocalOnly() { return chip.isLocalOnly; },
+    /** Local only on or off (ovos.local_only, answered by the PHAL plugin): the chip shows "Local only" a moment. */
+    localOnly(on) {
+      if (on === localOnly) return;
+      localOnly = on;
+      tell("ovos.local_only.changed", { enabled: on });
+      render();
+    },
+    get isLocalOnly() { return localOnly; },
     /** Opens where `kind` (hear, voice, think) is changed; `back` when it closes. */
     openRow: (kind, back) => openRow(kind, back),
     /** Where Emkay hears ("hear") or speaks ("voice") right now, as a part (the x-ray, xray.js). */
     part: (kind) => now(kind),
-    /** Listening ("hear") or speaking ("voice") starts (true) or ends (false). */
-    active: (kind, on) => chip.active(kind, on),
     render,
   };
 }

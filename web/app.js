@@ -19,7 +19,6 @@ import { haLinkWanted, startHaDevice } from "./ha-device.js";
 import { chooseBrain, addLocalRows } from "./brains/choose.js";
 import { createActivity } from "./activity.js";
 import { createPrivacy } from "./privacy.js";
-import { createHappened } from "./happened.js";
 import { createXray } from "./xray.js";
 import { createSound, micAudio } from "./sound.js";
 import { createAttention } from "./attention.js";
@@ -50,12 +49,14 @@ apply();                    // the phone's language until OVOS is up
 $("boot-text").textContent = t("boot.loading");   // bootStatus' own line from here on
 onLangChange(() => { apply(); bootStatus(lastStatus.key, undefined, lastStatus.vars); });
 /**
- * The three corners (#149). Right: the listening icon (privacy.js) opens
- * "Where does Emkay hear, speak and think?", each line opening where it is
- * changed; ⚙ is Emkay's settings. Left: what just happened (happened.js).
+ * The three corners (#149) are ovos-gui-web's, placed as any distribution
+ * places them (corners, showScreen). Right: the listening chip opens "Where
+ * does Emkay hear, speak and think?", each line opening where it is changed;
+ * ⚙ is Emkay's settings. Left: What happened?. privacy.js says on the bus
+ * what only Emkay knows about where things go.
  */
 let privacyTold = "";
-const privacy = createPrivacy({ t, $, openSettings: () => openWhere(),
+const privacy = createPrivacy({ t, $, tell: (type, data) => toScreen(type, data),
   isLocked: () => { try { return lock.locked; } catch { return false; } },   // lock: made with the brain, below
   // how things stand, for the control panel's page (py/emkay_privacy): told when it changes
   onRender: (now) => {
@@ -81,9 +82,7 @@ const privacy = createPrivacy({ t, $, openSettings: () => openWhere(),
       more: brain.can.panel ? () => openFromMenu("panel", () => openPanel("voice-all"), "where") : null,
       onClose: back });
   } });
-onLangChange(() => privacy.render());
-const happened = createHappened({ t, $, open: () => openActivity() });
-onLangChange(() => happened.render());
+onLangChange(() => { privacy.render(); screenView?.corners?.render(); });
 const params = new URLSearchParams(location.search);
 let kiosk = params.has("kiosk");
 
@@ -314,10 +313,23 @@ function showScreen() {
           speech: guiWebSpeech() !== "off", savers: guiWebSaversFull(), sleep: bed.on, sleep_from: bed.from, sleep_to: bed.to };
       },
       set: (changes) => onScreenSet(changes),
-    } })
-    .then((g) => { screenView = g; g.mapOnline(!privacy.isLocalOnly); faceMenu(); })
+    },
+    // the corners, as any distribution places them
+    corners: corners(), t, lang: () => ovosLang })
+    .then((g) => { screenView = g; g.mapOnline(!privacy.isLocalOnly); faceMenu(); privacy.render(); })
     .catch((err) => console.error("[emkay] the screen (ovos-gui-web) could not start", err));
 }
+
+/**
+ * Emkay's corners, said as any distribution says them (ovos-gui-web's corners' spec, #13): What happened? on the
+ * left, the listening chip and ⚙ on the right – each opening Emkay's own page. The ids are the ones the probes and
+ * the menus know.
+ */
+const corners = () => [
+  { name: "activity", id: "happened", open: () => openActivity() },
+  { name: "listen", id: "privacy-chip", open: () => openWhere() },
+  { name: "settings", id: "menu-button", label: t("menu"), open: () => openSettingsMenu() },
+];
 
 /** The screen (gui-web.js) once it is up, else null. */
 let screenView = null;
@@ -460,8 +472,7 @@ async function start() {
       .catch((e) => console.warn("[emkay] start listening sound", e));
   }
   $("boot").hidden = true;
-  for (const id of ["mic", "keyboard", "menu-button"]) $(id).hidden = false;
-  happened.start();
+  for (const id of ["mic", "keyboard"]) $(id).hidden = false;
   // the x-ray: shown where the brain has one, and a skill that asks for it (AI Teacher, Guardian) knows this screen
   // will show it (ovos-xray)
   $("activity-xray").hidden = !brain.can.xray;
@@ -888,7 +899,6 @@ const mic = {
     this.busy = true;
     let failed = false;
     questionsAsked++;
-    privacy.active("hear", true);
     $("mic").className = "mic listening";
     caption(t("mic.listening"), 0);
     // OVOS' confirm-listening sound, before the recording (so it is not in it).
@@ -945,7 +955,6 @@ const mic = {
       failed = true;
     } finally {
       $("mic").className = this.muted ? "mic muted" : "mic";
-      privacy.active("hear", false);
       this.busy = false;
       if (!failed) listenOn();
     }
@@ -996,7 +1005,6 @@ const recording = {
     }
     mic.busy = true;
     this.stop = false;
-    privacy.active("hear", true);
     $("mic").className = "mic listening";
     caption("♪ " + t("mic.listening"), 0);
     call("record_begin");
@@ -1009,7 +1017,6 @@ const recording = {
     } finally {
       $("mic").className = mic.muted ? "mic muted" : "mic";
       $("caption").hidden = true;
-      privacy.active("hear", false);
       mic.busy = false;
     }
     const buf = pcm ? pcm.buffer : new ArrayBuffer(0);
@@ -1051,8 +1058,8 @@ async function unanswered(before, handledBefore = utterancesHandled - 1) {
 }
 
 /**
- * A question is done: the top left corner says what was heard and how it
- * went (happened.js), and a page driving a dev Emkay gets it too (dev.js).
+ * A question is done: a page driving a dev Emkay gets what was heard and how
+ * it went (dev.js). The top left corner reads it from the bus itself.
  * The local OVOS says how it went (activity.js); any other brain: answered
  * or not, by whether something was said.
  */
@@ -1060,7 +1067,6 @@ async function afterQuestion(text, before, handled, asked) {
   const silent = await unanswered(before, handled);
   const s = brain.can.activity ? activity.since(asked - 1000) : {};
   const outcome = s.outcome || (silent ? "unmatched" : "answered");
-  happened.show({ text: s.text || text, outcome });
   emitHappened?.({ text: s.text || text, outcome, by: s.by || null, by_text: activity.byLine(s.by),
     seconds: s.seconds ?? null });
 }
@@ -1491,7 +1497,7 @@ const speaker = {
   },
   async next() {
     const item = this.queue.shift();
-    if (!item) { this.playing = false; privacy.active("voice", false); return; }
+    if (!item) { this.playing = false; return; }
     if (!audioCtx) {
       // nothing may sound before the first tap (browser rule): skip it, but
       // tell OVOS it is done, so its speech state does not hang
@@ -1500,7 +1506,6 @@ const speaker = {
     }
     this.playing = true;
     presenceActive();   // Emkay speaks: the screen wakes
-    privacy.active("voice", true);
     if (item.meta.in_page) return this.speakInPage(item);
     try {
       const buf = await audioCtx.decodeAudioData(item.wav);
@@ -2225,8 +2230,8 @@ $("menu-house").onclick = () => {
   $("menu").hidden = true;
   panelOnScreen.show("house", t("menu.house"), [{ id: "peers" }]);
 };
-/** ⚙: Emkay's settings (the device, and the way on). */
-$("menu-button").onclick = async () => {
+/** ⚙: Emkay's settings (the device, and the way on) – the corner's ⚙ (corners). */
+async function openSettingsMenu() {
   if (!$("menu").hidden) { $("menu").hidden = true; return; }
   // ⚙ as a page on the screen, like the rest (#373) – on a satellite the house's (emkay-home#93); without
   // ovos-gui-web's panel code, the card as before
@@ -2240,7 +2245,7 @@ $("menu-button").onclick = async () => {
   connections.render();
   sound.render();
   screenButtons();
-};
+}
 $("menu-close").onclick = () => { $("menu").hidden = true; };
 
 /** The browser's voice in use is on the net (#152): the listening icon says so. */
@@ -3212,7 +3217,7 @@ $("activity-xray").onclick = () => {
   xray.show();
 };
 
-window.emkay = { whole: wholeEmkay, installFromStore, lock, setUpLike, call, mic, speaker, media, localMedia, wake, room, activity, privacy, happened, xray, terminal, sound, releaseMic,
+window.emkay = { whole: wholeEmkay, installFromStore, lock, setUpLike, call, mic, speaker, media, localMedia, wake, room, activity, privacy, toScreen, xray, terminal, sound, releaseMic,
   stt: () => sttModule,
   // the whole control panel in its frame, as "All settings" opens it (the probes; ⚙ draws the menu on the screen)
   panel: (page = "") => openPanel(page) };

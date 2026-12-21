@@ -45,8 +45,7 @@ export function guiWebSpeech() {
 }
 
 /** Where Emkay's own buttons go in ovos-gui-web's shell, in order. */
-const SHELL_PLACES = [["happened", "top-left"], ["privacy-chip", "top-right"], ["menu-button", "top-right"],
-  ["mic", "bottom"], ["keyboard", "bottom-right"]];
+const SHELL_PLACES = [["mic", "bottom"], ["keyboard", "bottom-right"]];
 
 /** The faces ovos-gui-web brings, for ⚙ → Screen. */
 export const GUI_WEB_FACES = [["emkay", "Emkay"], ["visage", "Visage"], ["mark1", "Mark 1"],
@@ -108,7 +107,7 @@ function webPages(host) {
 }
 
 /** `host` is window.emkayScreen. Resolves to the display (its setFace switches the face). */
-export async function showGuiWeb(host, { light = false, onFacePicker, screen } = {}) {
+export async function showGuiWeb(host, { light = false, onFacePicker, screen, corners = null, t, lang } = {}) {
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = "gui-web/ovos-gui-web.css";
@@ -196,7 +195,7 @@ export async function showGuiWeb(host, { light = false, onFacePicker, screen } =
     motion: light ? "cut" : "full",
     onFault: (m) => console.warn("[gui-web]", m),
   });
-  // Emkay's corners and buttons go into ovos-gui-web's shell places (#1): the page then measures the room they
+  // Emkay's own buttons (the microphone, the keyboard) go into ovos-gui-web's shell places (#1): the page then measures the room they
   // take, instead of the fixed edges Emkay used to give it.
   for (const [id, slot] of SHELL_PLACES) {
     const el = document.getElementById(id);
@@ -204,8 +203,12 @@ export async function showGuiWeb(host, { light = false, onFacePicker, screen } =
     el.classList.add("in-shell");
     display.shell.place(slot, el);
   }
+  // the corners, as any distribution says them (ovos-gui-web's corners' spec, #13): chips and ⚙ in Emkay's words
+  const cornersOn = corners ? lib.mountCorners(display, corners, { t, lang: lang?.() }) : null;
   return {
     display,
+    /** The corners (ovos-gui-web mountCorners): `render()` draws them again in a new language. */
+    corners: cornersOn,
     /** ovos-gui-web's library: the control panel's pages and menu drawn on the screen (app.js, panelOnScreen). */
     lib,
     setFace(name) {
