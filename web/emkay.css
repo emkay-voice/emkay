@@ -394,13 +394,13 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 
 /* the privacy chip (privacy.js): left of ⚙, faint at rest, open while
    Emkay listens or speaks; amber when that goes elsewhere */
-.privacy-chip .privacy-label { display: none; white-space: nowrap; max-width: calc(var(--ew, 100vw) * 0.52); overflow: hidden; text-overflow: ellipsis; }
-.privacy-chip.open .privacy-label { display: inline; }
+.privacy-chip .listen-label { display: none; white-space: nowrap; max-width: calc(var(--ew, 100vw) * 0.52); overflow: hidden; text-overflow: ellipsis; }
+.privacy-chip.open .listen-label { display: inline; }
 .privacy-chip.external { color: #f0b429; border-color: #f0b42966; opacity: .85; }
 .privacy-chip.external.open { border-color: #f0b429; }
 /* local only: a small green shield by the eyes, the word in green when switched */
 .privacy-chip.local { color: #7d7; opacity: .8; }
-.privacy-chip .privacy-shield { width: 14px; height: 14px; margin-left: -12px; margin-top: 16px; color: #7d7; }
+.privacy-chip .listen-shield { width: 14px; height: 14px; margin-left: -12px; margin-top: 16px; color: #7d7; }
 
 /* the same three lines at the top of ⚙ */
 .privacy { background: #0c1016; border: 1px solid #1d2430; border-radius: 14px; padding: 10px 12px;
