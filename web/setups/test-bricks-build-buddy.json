@@ -11,9 +11,9 @@
  "skills": {
   "add": [
    "ovos-skill-bricks",
-   "github:emkay-voice/ovos-skill-build-buddy@main",
-   "github:emkay-voice/ovos-build-buddy-plugin-ikea@main",
-   "github:emkay-voice/ovos-build-buddy-plugin-lego@main"
+   "ovos-skill-build-buddy",
+   "ovos-build-buddy-plugin-ikea",
+   "ovos-build-buddy-plugin-lego"
   ]
  },
  "scripts": {
