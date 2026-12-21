@@ -240,6 +240,10 @@ ovos-skill-guardian>=0.1.5
 ovos-xray>=0.1.0a3
 # find and install skills by voice, from the skill store(s) in its settings
 ovos-skill-store
+# OpenVoiceOS itself, by voice: which skill would take a sentence, which OVOS
+# channel this is on, how a skill is doing, what is new – from OVOS Atlas and
+# Klondike, kept on the device, quiet under local only
+ovos-skill-prospector
 # "full screen", "keep the screen on", "install as an app" (ovos-phal-plugin-browser does it)
 ovos-skill-kiosk
 # Home Assistant's Assist in the intent pipeline ("turn off the light on the
