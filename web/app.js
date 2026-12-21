@@ -3147,6 +3147,35 @@ $("github-close").onclick = () => { ghOffered = null; closeView("github"); };
 // Emkay Terminal (terminal.js, #305): a shell into the Emkay that's running,
 // for developers too, so under Emkay Dev; behind the settings lock, turned on once
 const terminal = createTerminal({ call, on: (k, fn) => brain.on(k, fn), t, lock, can: !!brain.can.install });
+// Emkay Dev → "This Emkay on the map": OVOS Atlas' map with only what is installed here – the atlas'
+// #only=, #title= and &bare=1. The list is after the #, so it is never sent to a server.
+const ATLAS_MAP = "https://emkay.ai/atlas/";
+async function openAtlas(turn = null) {
+  const names = await call("atlas_names").catch(() => []);
+  const hash = new URLSearchParams({ only: names.join(","), title: t("atlas.mine"), bare: "1" });
+  if (ovosLang) hash.set("lang", ovosLang);
+  if (turn) hash.set("turn", atlasTurn(turn));
+  $("atlas-frame").src = `${ATLAS_MAP}#${hash}`;
+  $("atlas").hidden = false;
+}
+/** A sentence from the x-ray (ovos.xray.turn), for the atlas' #turn=: only what the map draws, as base64url. */
+function atlasTurn(x) {
+  const keep = {
+    heard: { text: x.heard?.text || "", lang: x.heard?.lang || ovosLang || "" },
+    pipeline: x.pipeline || [],
+    stages: (x.stages || []).map((s) => ({ id: s.id, result: s.result,
+      ...(s.match ? { match: { skill_id: s.match.skill_id, intent: s.match.intent, conf: s.match.conf } } : {}) })),
+    winner: x.winner || null,
+    said: (x.said || []).map((s) => String(s).replace(/<[^>]*>/g, "")).slice(0, 2),
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(keep));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+$("menu-atlas").onclick = () => {
+  $("emkay-dev").hidden = true; returnTo.delete("emkay-dev");     // as the log and the terminal do
+  void openAtlas();
+};
+$("atlas-close").onclick = () => { $("atlas").hidden = true; $("atlas-frame").removeAttribute("src"); };
 $("menu-terminal").onclick = () => terminal.start(() => { $("emkay-dev").hidden = true; returnTo.delete("emkay-dev"); });
 $("menu-save-whole").onclick = () => { $("backup").hidden = true; returnTo.delete("backup");
   wholeEmkay.save({ call, t, lock, say: (s) => caption(s, null, 9000) }).catch((e) => console.warn("[emkay] save whole", e)); };
@@ -3175,7 +3204,7 @@ $("caption").onclick = () => openActivity();
 // The x-ray (AI Teacher, depth 1): how Emkay understood a sentence, step by
 // step (xray.js, ovos-xray). From What happened?, or when a
 // skill asks (ovos.xray.show). Only the OVOS in this browser has one.
-const xray = createXray({ call, t, $, el, privacy });
+const xray = createXray({ call, t, $, el, privacy, map: (x) => void openAtlas(x) });
 $("activity-xray").hidden = !brain.can.xray;   // again after boot: a device says so then (start)
 $("activity-xray").onclick = () => {
   activity.hide();

@@ -270,6 +270,11 @@
         <img src="menu/terminal.svg" alt="">
         <span><b data-i18n="menu.terminal"></b><small data-i18n="menu.terminal.hint"></small></span>
       </button>
+      <!-- OVOS Atlas' map of what is installed here (emkay-voice/atlas: #only=, #title=, &bare=1) -->
+      <button id="menu-atlas" class="menu-item">
+        <img src="menu/atlas.svg" alt="">
+        <span><b data-i18n="menu.atlas"></b><small data-i18n="menu.atlas.hint"></small></span>
+      </button>
       <!-- the log on the screen (screenlog.js), for a device without a console -->
       <button id="menu-log" class="menu-item">
         <img src="menu/activity.svg" alt="">
@@ -365,6 +370,12 @@
   <!-- the skill store (store.emkay.ai) inside Emkay: "Get" posts the
        package here (app.js), so it installs in this Emkay; its own
        "Back to Emkay" button closes it -->
+  <!-- OVOS Atlas' map of this Emkay, over the face (app.js, Emkay Dev → This Emkay on the map) -->
+  <div id="atlas" class="panel" hidden>
+    <iframe id="atlas-frame" title="OVOS Atlas"></iframe>
+    <button id="atlas-close" class="panel-close" data-i18n-aria="close">×</button>
+  </div>
+
   <div id="store" class="panel" hidden>
     <iframe id="store-frame" title="Emkay skill store"></iframe>
   </div>

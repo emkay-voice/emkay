@@ -124,6 +124,7 @@ try {
   // its card, or the same buttons in its page on the screen (with ovos-gui-web's settings)
   check(await js(`(!document.getElementById("emkay-dev").hidden || !!document.querySelector(".emkay-own-page #menu-github"))
     && !document.getElementById("menu-github").hidden && !document.getElementById("menu-log").hidden`), "Emkay Dev has GitHub and the log");
+  check(await js(`!document.getElementById("menu-atlas").hidden`), "Emkay Dev has this Emkay on the map");
   await js(`(document.querySelector(".host-page .host-x") || document.getElementById("emkay-dev-close")).click(); true`);
   await sleep(300);
   // 4. off again, and kept so after a reload

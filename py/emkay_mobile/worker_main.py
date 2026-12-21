@@ -923,6 +923,18 @@ def store_installed() -> str:
     return json.dumps(whole.installed_skills())
 
 
+def atlas_names() -> str:
+    """JSON list of the packages here that OVOS Atlas may know – OVOS' own, Emkay's, every skill and plugin, those
+    that came with Emkay too – by package name: for Emkay Dev's "This Emkay on the map" (the atlas' #only=)."""
+    import importlib.metadata as md
+    out = set()
+    for d in md.distributions():
+        name = str(d.metadata.get("Name") or "").replace("_", "-").lower()
+        if name.startswith(("ovos", "skill-", "emkay", "neon-", "hivemind")) or "-plugin" in name or "-skill" in name:
+            out.add(name)
+    return json.dumps(sorted(out))
+
+
 def gh_installed() -> str:
     """JSON list of what was installed from GitHub (github.installed)."""
     from . import github

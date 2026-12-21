@@ -48,7 +48,7 @@ const KEEP = 10;
  * @param {Function} o.el   element maker (app.js)
  * @param {{part: (kind: string) => object}} o.privacy   where Emkay hears and speaks now (privacy.js)
  */
-export function createXray({ call, t, $, el, privacy }) {
+export function createXray({ call, t, $, el, privacy, map }) {
   let turns = [];       // newest last
   let at = -1;          // the sentence shown (index), -1: the newest
   let open = false;
@@ -312,7 +312,10 @@ export function createXray({ call, t, $, el, privacy }) {
     $("xray-prev").disabled = i === 0;
     $("xray-next").disabled = i === list.length - 1;
     $("xray-when").textContent = new Date(x.t0).toLocaleTimeString();
-    box.replaceChildren(heard(x), understood(x), left(x), said(x));
+    // the same sentence on OVOS Atlas' map, as this Emkay did it (app.js: the atlas' #turn=)
+    const onMap = map && x.final !== false && x.heard?.text
+      ? el("button", { className: "link xr-code-btn xr-map-btn", type: "button", textContent: t("xray.map"), onclick: () => map(x) }) : "";
+    box.replaceChildren(heard(x), understood(x), left(x), said(x), onMap);
   }
 
   /** A sentence from the worker: new, or the same one again, final. */
