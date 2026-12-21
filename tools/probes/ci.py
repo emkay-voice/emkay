@@ -77,6 +77,7 @@ PROBES = [
         r"ok   Numbers is installed",
         r"ok   it says what to say to it",
         r"ok   the skill is loaded",
+        r"ok   the control panel sees that something was installed",
         r"ok   opened again, it says it is installed already",
     ]),
     ("install_browser.mjs", {}, [URL, "ovos-skill-number-facts", "tell me a fact about the number 7"], [

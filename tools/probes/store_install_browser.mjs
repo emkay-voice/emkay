@@ -47,6 +47,7 @@ const card = `document.querySelector(".cp-install")`;
 const msg = () => js(`${card}?.querySelector(".cp-msg")?.textContent || ""`);
 const tap = (text) => js(`(() => { const b = [...(${card}?.querySelectorAll("button") || [])].find((b) => b.textContent === ${JSON.stringify(text)} && !b.hidden);
   if (b) b.click(); return !!b; })()`);
+const window_py = (code) => js(`window.emkay.call("python", {code: ${JSON.stringify(code)}})`);
 const loaded = () => js(`window.emkay.call("python", {code: "import json; from emkay_mobile import boot; json.dumps(sorted(boot._manager.plugin_skills))"}).then(JSON.parse)`);
 
 try {
@@ -73,6 +74,10 @@ try {
   check(again, "then the install page again");
   // 3. the install
   const before = await loaded();
+  // the control panel notices a package installed while it runs by the folders' times (ovos-control-panel#227):
+  // they must change here too, in the browser's file system
+  const mark = () => window_py("from ovos_webui import pages; repr(pages.installed_mark())");
+  const markBefore = await mark();
   await until(`[...${card}.querySelectorAll("button")].some((b) => b.textContent === "Install" && !b.hidden)`, 30, "Install");
   await tap("Install");
   check(await until(`/^Installing |is installed/.test(${card}?.querySelector(".cp-msg")?.textContent || "")`, 120, "installing") === true,
@@ -87,6 +92,7 @@ try {
   const added = after.filter((s) => !before.includes(s));
   log(`new skills: ${added.join(", ")}`);
   check(added.some((s) => s.startsWith(pkg)), "the skill is loaded");
+  check((await mark()) !== markBefore, "the control panel sees that something was installed");
   // 4. the same Get again: installed already
   await js(`document.querySelector(".host-page .host-x")?.click(); true`);
   await js(`window.emkay.installFromStore(${JSON.stringify(pkg)}); true`);
