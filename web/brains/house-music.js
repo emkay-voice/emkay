@@ -110,7 +110,12 @@ export function createHouseMusic({ toPage, toHouse, secure = globalThis.location
       if (d.state === "playing" && state !== PLAYING) tell(PLAYING);
       else if (d.state === "paused" && state !== PAUSED) tell(PAUSED);
       else if (d.state === "ended") stop();
-      else if (d.state === "error") { console.warn("[emkay] music from the house:", d.error); failed(); }
+      else if (d.state === "error") {
+        console.warn("[emkay] music from the house:", d.error);
+        // a moment later: media.js forgets the address right after it has said so
+        const was = now;
+        setTimeout(() => { if (now === was) failed(); }, 0);
+      }
       return true;
     },
     /** Lower while Emkay speaks or listens. */
