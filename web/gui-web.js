@@ -205,8 +205,21 @@ export async function showGuiWeb(host, { light = false, onFacePicker, screen, co
   }
   // the corners, as any distribution says them (ovos-gui-web's corners' spec, #13): chips and ⚙ in Emkay's words
   const cornersOn = corners ? lib.mountCorners(display, corners, { t, lang: lang?.() }) : null;
+  // whether what Emkay says is seen in its speech bubble now: bubbles on, and no page in the way of them
+  const surface = root.querySelector(".gui1-display");
+  const bubbling = () => guiWebSpeech() !== "off" && !!surface && !(surface.classList.contains("content") && !surface.classList.contains("speaking-page"));
+  let bubbles = bubbling(), bubblesListener = null;
+  const bubblesNow = () => {
+    if (bubbling() === bubbles) return;
+    bubbles = !bubbles;
+    bubblesListener?.(bubbles);
+  };
+  if (surface) new MutationObserver(bubblesNow).observe(surface, { attributes: true, attributeFilter: ["class"] });
   return {
     display,
+    /** Whether what is said shows in a speech bubble now, and a listener for when that changes (dev.js: Emkay Blocks). */
+    get bubbles() { return bubbles; },
+    onBubbles(fn) { bubblesListener = fn; },
     /** The corners (ovos-gui-web mountCorners): `render()` draws them again in a new language. */
     corners: cornersOn,
     /** ovos-gui-web's library: the control panel's pages and menu drawn on the screen (app.js, panelOnScreen). */
@@ -219,6 +232,7 @@ export async function showGuiWeb(host, { light = false, onFacePicker, screen, co
     setSpeech(mode) {
       try { localStorage.setItem(SPEECH_KEY, mode); } catch {}
       display.setSpeech(mode);
+      bubblesNow();
     },
     /** The map's tiles come from OpenStreetMap; kept off the internet ("only on this device"), a map is its place's name. */
     mapOnline(on) {

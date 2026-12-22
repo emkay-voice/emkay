@@ -263,11 +263,13 @@ $("storage-state").hidden = true;   // shown as a dot on Backup now (keepStorage
 let ovosReady;
 const ready = new Promise((r) => (ovosReady = r));
 
+let emitBubbles = null;    // speech bubbles come or go: to the page driving a dev Emkay
 let emitHappened = null;   // a question is done: to the page driving a dev Emkay (afterQuestion)
 if (devMode) {
   import("./dev.js").then(({ startDev }) => startDev({
     call, ready, lock, onHappened: (fn) => { emitHappened = fn; }, ask: (text) => askTyped(text),
     onMessage: (fn) => brain.onMessage(fn), on: (k, fn) => brain.on(k, fn),
+    bubbles: () => !!screenView?.bubbles, onBubbles: (fn) => { emitBubbles = fn; },
   }));
 }
 
@@ -316,7 +318,11 @@ function showScreen() {
     },
     // the corners, as any distribution places them
     corners: corners(), t, lang: () => ovosLang })
-    .then((g) => { screenView = g; g.mapOnline(!privacy.isLocalOnly); faceMenu(); privacy.render(); })
+    .then((g) => {
+      screenView = g; g.mapOnline(!privacy.isLocalOnly); faceMenu(); privacy.render();
+      g.onBubbles((on) => emitBubbles?.(on));
+      emitBubbles?.(g.bubbles);
+    })
     .catch((err) => console.error("[emkay] the screen (ovos-gui-web) could not start", err));
 }
 
