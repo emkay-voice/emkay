@@ -176,7 +176,7 @@ ovos-skill-autovolume
 # Inside Voice: how loud are we, and could we keep it down a little? Its
 # noise-level plugin does one small sum for each piece of sound (AUDIO_TRANSFORMERS)
 ovos-audio-transformer-plugin-noise-level>=0.1.0
-ovos-skill-inside-voice>=0.1.0
+ovos-skill-inside-voice>=0.1.1
 
 # My Emkay: your Emkays as one - the skills' settings, language and place,
 # and what skills remember, shared with your other Emkays through a place you
