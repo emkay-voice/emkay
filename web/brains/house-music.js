@@ -18,6 +18,7 @@ const NS = "ovos.common_play.";
 const PLAYER = "ovos.audio.browser.";
 const STOPPED = 0, PLAYING = 1, PAUSED = 2;      // OVOS' PlayerState
 const TRIES = 4;
+const OTHERS_MS = 1500;      // the other results come right after the one to play
 
 /**
  * @param {{toPage: (type: string, data?: object) => void, toHouse: (type: string, data: object) => void,
@@ -59,7 +60,9 @@ export function createHouseMusic({ toPage, toHouse, secure = globalThis.location
 
   function failed() {
     const next = tries++ < TRIES ? another(true) : null;
-    if (next) start(next); else stop();
+    if (next) start(next);
+    else if (!queue.length && !waiting) waiting = setTimeout(failed, OTHERS_MS);
+    else stop();
   }
 
   function handle(what, d = {}) {
@@ -68,11 +71,12 @@ export function createHouseMusic({ toPage, toHouse, secure = globalThis.location
         // sent twice, by an OCP that also asks the old audio service
         if (!d.media?.uri || (now?.uri === d.media.uri && state === PLAYING)) return;
         clearTimeout(waiting);
+        waiting = null;
         queue = (d.playlist || []).filter((t) => t?.uri);
         tries = 0;
         if (playable(d.media)) return start(d.media);
         now = d.media;
-        waiting = setTimeout(failed, 1500);        // the other results come right after
+        failed();
         return;
       }
       case "search.populate": {
