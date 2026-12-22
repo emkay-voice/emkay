@@ -126,9 +126,13 @@ try {
   // "Follow the code": open the player and step through it
   await js(`document.querySelector(".xr-trace-btn").click(); true`);
   await until(`!!document.querySelector(".xr-trace, .xr-understood .xr-code-at p")`, 20, "the player");
+  // three steps on: each click waits for its step to show, so a click made while the player is busy isn't lost
+  const step = `(Number((document.querySelector(".xr-trace .xr-trace-bar .xr-sub")?.textContent.match(/Step (\\d+)/) || [])[1]) || 0)`;
+  await until(`${step} > 0`, 10, "the first step");
   for (let i = 0; i < 3; i++) {
+    const at = await js(step);
     await js(`[...document.querySelectorAll(".xr-trace-ctl")][3].click(); true`);
-    await sleep(200);
+    await until(`${step} > ${at}`, 10, `step ${at + 1}`);
   }
   log(`player: ${await js(`(() => { const p = document.querySelector(".xr-trace"); if (!p) return "none"; ` +
     `return [p.querySelector(".xr-trace-bar .xr-sub").textContent, p.querySelector(".xr-trace-what").textContent, ` +
