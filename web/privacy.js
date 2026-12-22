@@ -1,45 +1,30 @@
-// Emkay – the privacy chip: where Emkay hears, speaks and thinks, in the
-// corner by ⚙, with an Emkay-style icon (its eyes in the place they are):
+// Emkay – where Emkay hears, speaks and thinks (#149, #158).
 //
-//   on this device   the eyes in a phone/capsule   (Emkay's default)
-//   in your home     the eyes in a house           (an Emkay Home, Home
-//                                                   Assistant, or a server
-//                                                   of your own on the LAN)
-//   elsewhere        the eyes in a cloud, amber    (a server on the
-//                                                   internet)
-//   the browser      the eyes in a browser window  (the browser's own
-//                                                   recognition or voice:
-//                                                   normal on the device,
-//                                                   amber on the net, #158)
+// The listening chip in the corner is ovos-gui-web's (ovos-gui-web#13),
+// placed as any distribution places it (app.js corners). It sees listening
+// and speaking on the bus itself; this works out what only Emkay knows and
+// says it on the bus as ovos.gui-web.where:
 //
-// The browser counts as on the device only when it promises it: a voice
-// with localService, recognition with processLocally and the language
-// installed. Anything else – and unknown – is outside the house.
-//
-// At rest it is only the icon, faint: the place everything goes to, the
-// "furthest" of the three. While Emkay listens (after the wake word) or
-// speaks it opens up with a word on where that goes; when that is
-// elsewhere it is amber and stays a moment longer. The wake word itself is
-// always on the device and gets no marker of its own.
-//
-// A tap opens "Where does Emkay hear, speak and think?" (#149): the same
-// three lines, each opening where it is changed (where Emkay thinks, the
-// control panel's voice pages), the "local only" switch and what was sent
-// out. Local only (ovos.local_only, ovos-skill-guardian) is a small green
-// shield on the icon, and "Local only" shows a moment when it is switched.
+//   on this device   a speech plugin on the device (Emkay's default)
+//   in your home     an Emkay Home, Home Assistant, or a server of your own
+//                    on the LAN
+//   elsewhere        a server on the internet
+//   the browser      the browser's own recognition or voice: on the device
+//                    only when it promises it (a voice with localService,
+//                    recognition with processLocally and the language
+//                    installed), else outside the house (#152, #158)
 //
 // Where things go comes from the brain: the local OVOS says which speech
 // plugins it uses and their servers (py/emkay_mobile/privacy.py,
 // `speech_route`), a house brain says it itself (`privacy` in its boot
 // info). When the local speech falls back to its fallback plugin – a model
-// on the device not downloaded yet – the chip shows that fallback until the
-// model is ready (emkay.speech.interim, as the model status line does).
-
-// The chip is ovos-gui-web's listening chip (ovos-gui-web#13), placed in the
-// corner as any distribution places it (gui-web.js: the corners' spec). It
-// sees listening and speaking on the bus itself; this says on the bus what
-// only Emkay knows – where its speech plugins run, the browser's voice, the
-// fallback models, local only and the room – as ovos.gui-web.where.
+// on the device not downloaded yet – that fallback shows until the model is
+// ready (emkay.speech.interim). Local only (ovos.local_only) and the audio
+// plugins listening to the room go along.
+//
+// It also draws the three lines of "Where does Emkay hear, speak and
+// think?" (each opening where it is changed) and tells the control panel's
+// page (py/emkay_privacy) how things stand.
 
 import { place } from "./activity.js";
 import { LISTEN_ICONS as ICONS, iconOf, isHomeHost, partLabel, whereOf }

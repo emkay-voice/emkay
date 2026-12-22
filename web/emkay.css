@@ -270,7 +270,6 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
 .gh-link button { padding: 12px 14px; }
 
 /* What happened? (activity.js, #50, #149): one box per question, newest first */
-.activity-card { max-width: 560px; max-height: 92vh; }
 .act-head { display: flex; flex-direction: column; gap: 2px; }
 .act-head b { color: #fff; font-size: 16px; font-weight: 600; word-break: break-word; }
 .act-by { color: #9ab; font-size: 13px; }

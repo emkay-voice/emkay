@@ -69,8 +69,8 @@ const privacy = createPrivacy({ t, $, tell: (type, data) => toScreen(type, data)
   },
   /** Where `kind` is changed: Emkay's own choosers; `back` when they close (the page, or the old card). */
   openRow: (kind, back = null) => {
-    $("where").hidden = true;
-    back ??= () => { $("where").hidden = false; privacy.render(); };
+    screenView?.display?.closePage();
+    back ??= () => openWhere();
     // where Emkay listens and speaks: Emkay's own menus, like where it thinks (#151) –
     // with the house too: in the house, here on the device, or the browser's own
     if (kind === "think" || !brain.can.speech) return chooseBrain(brain.kind, back, () => lock.allow());
@@ -2007,7 +2007,8 @@ function closeView(id) {
   const back = returnTo.get(id);
   returnTo.delete(id);
   // ⚙ is a page on the screen now: back to it, not to the old card
-  if (back === "menu" && (panelOnScreen.can() || panelOnScreen.house())) return void panelOnScreen.settings().then((ok) => { if (!ok) $("menu").hidden = false; });
+  if (back === "menu" && (panelOnScreen.can() || panelOnScreen.house())) return void panelOnScreen.settings().then((ok) => { if (!ok) settingsWhenReady(); });
+  if (back === "where") return openWhere();
   if (back) $(back).hidden = false;
 }
 
@@ -2236,10 +2237,10 @@ async function openSettingsMenu() {
   // ⚙ as a page on the screen, like the rest (#373) – on a satellite the house's (emkay-home#93); without
   // ovos-gui-web's panel code, the card as before
   if (panelOnScreen.can() || panelOnScreen.house()) {
-    $("where").hidden = true;
     if (await panelOnScreen.settings()) return;
+    // the panel can't be read yet (OVOS still starting): ⚙ on the screen once it can – not the old card
+    return void settingsWhenReady();
   }
-  $("where").hidden = true;
   $("menu").hidden = false;
   lock.refresh().then(lockBars);
   connections.render();
@@ -2247,6 +2248,29 @@ async function openSettingsMenu() {
   screenButtons();
 }
 $("menu-close").onclick = () => { $("menu").hidden = true; };
+
+/**
+ * ⚙ while the control panel can't be read yet (OVOS still starting): a page on the screen saying the settings are
+ * getting ready, replaced by ⚙ as soon as the panel answers; after two minutes it says to try again later.
+ */
+let panelWait = null;
+function settingsWhenReady() {
+  if (panelWait || !screenView?.display) return;
+  const note = el("p", { className: "small", textContent: t("menu.waiting") });
+  const box = el("div", { className: "cp-menu emkay-own-page" }, note);
+  const stop = () => { clearInterval(panelWait?.timer); panelWait = null; };
+  screenView.display.showPage(box, { id: "settings-wait", title: t("menu.title"), closeLabel: t("close"), onClose: stop });
+  const started = Date.now();
+  panelWait = { busy: false, timer: setInterval(async () => {
+    if (!panelWait || panelWait.busy) return;
+    panelWait.busy = true;
+    const ok = await panelOnScreen.settings().catch(() => false);
+    if (!panelWait) return;
+    panelWait.busy = false;
+    if (ok) return stop();
+    if (Date.now() - started > 120000) { note.textContent = t("menu.notready"); stop(); }
+  }, 2000) };
+}
 
 /** The browser's voice in use is on the net (#152): the listening icon says so. */
 function browserVoiceWhere() {
@@ -2263,9 +2287,10 @@ function openWhere() {
     privacy.render();
     return void panelOnScreen.show("privacy", t("privacy.title"), [{ id: "emkay-privacy" }]);
   }
+  // with the house or Home Assistant (no panel of its own here): Emkay's own card, as a page on the screen
   localOnlySwitch();
   profileSwitch();
-  $("where").hidden = false;
+  cardAsPage("where", t("privacy.title"), "where", { own: true });
   lock.refresh().then(() => { lockBars(); privacy.render(); });
 }
 
@@ -2297,7 +2322,6 @@ for (const id of ["menu-lock", "where-lock"]) {
 }
 onLangChange(lockBars);
 lock.onChange(() => { lockBars(); privacy.render(); });
-$("where-close").onclick = () => { $("where").hidden = true; };
 
 /** From the privacy chip's page (py/emkay_mobile/privacy_page.py): Emkay Light changed – start again –
  * or the network log was cleared (what is not written yet goes too). */
@@ -2485,6 +2509,14 @@ const panelOnScreen = (() => {
       // Emkay Dev, switched on in About: a tile like the rest, after them
       extraTiles: () => ($("menu-emkay-dev").hidden ? [] : [{ label: $("menu-emkay-dev").querySelector("b").textContent,
         image: $("menu-emkay-dev").querySelector("img").getAttribute("src"), open: () => $("menu-emkay-dev").click() }]),
+      // what is never locked (lock.js): where Emkay hears and thinks, the sound and the screen – under the code when
+      // the settings are locked, so ⚙ is never just a lock
+      openTiles: () => [
+        { label: t("privacy.chip"), image: "menu/guardian.svg", open: () => openWhere() },
+        ...["menu-sound", "menu-screen"].filter((id) => !$(id).hidden).map((id) => ({
+          label: $(id).querySelector("b")?.textContent || "", image: $(id).querySelector("img")?.getAttribute("src") || undefined,
+          open: () => $(id).click() })),
+      ],
       // the lock bar and the storage line come along from the old menu, and go back when ⚙ closes
       around: () => {
         const top = $("menu-lock"), bottom = $("storage-state");
@@ -2705,7 +2737,7 @@ async function checkUpdate() {
   const restart = async () => { await call("sync").catch(() => {}); location.reload(); };
   $("update").onclick = restart;
   const night = new Date().getHours() >= 3 && new Date().getHours() < 5;
-  const busy = mic.busy || speaker.playing || !$("menu").hidden || !$("where").hidden || !$("panel").hidden;
+  const busy = mic.busy || speaker.playing || !$("menu").hidden || !$("panel").hidden;
   if (night && !busy && (kiosk || installed())) restart();
 }
 setInterval(checkUpdate, UPDATE_EVERY);
@@ -2899,7 +2931,7 @@ function download(name, type, text) {
 let networkEntries = [];
 $("menu-network").onclick = async () => {
   returnTo.set("network", "where");
-  $("where").hidden = true;
+  screenView?.display?.closePage();   // from where Emkay hears and thinks: back to it when closed
   $("network").hidden = false;
   networkEntries = await call("net_log").catch(() => []);
   renderNetwork(networkEntries);
@@ -3086,12 +3118,13 @@ showEmkayDev();
 $("about-dev").onchange = () => setEmkayDev($("about-dev").checked);
 /**
  * One of Emkay's own cards as a page on the screen (#373), like the panel's: its entries move into the page while
- * it is shown and back when it closes. For what only Emkay has – the whole Emkay in this browser, its developer
- * tools, the store's site – and no control panel page could do.
+ * it is shown and back when it closes; the card itself is never shown. For what only Emkay has – the whole Emkay in
+ * this browser, its developer tools, What happened?, where it hears – and no control panel page could do.
+ * Under ⚙ (‹ back to it) by default; `own`, a page of its own (from a corner).
  */
-function cardAsPage(id, title, card, extra = []) {
+function cardAsPage(id, title, card, { extra = [], own = false, closed = null } = {}) {
   const nodes = [...$(card).querySelector(".menu-card").children]
-    .filter((n) => !n.matches(".card-x, .card-title, .card-head"));
+    .filter((n) => !n.matches(".card-x, .card-title, .card-head, h2"));
   const marks = nodes.map((n) => { const m = document.createComment(id); n.before(m); return m; });
   // in the look of the panel's pages (ovos-gui-web's list rows): the card's entries dressed as rows while they are
   // here, as they were when they go back
@@ -3120,10 +3153,13 @@ function cardAsPage(id, title, card, extra = []) {
   if (list.childElementCount) box.append(list);
   box.append(...rest, ...extra);
   $("menu").hidden = true;
-  panelOnScreen.show(id, title, [], box, () => {
+  const back = () => {
+    closed?.();
     undo.forEach((f) => f());
     nodes.forEach((n, i) => marks[i].replaceWith(n));
-  });
+  };
+  if (own) screenView.display.showPage(box, { id, title, closeLabel: t("close"), onClose: back });
+  else panelOnScreen.show(id, title, [], box, back);
 }
 
 $("menu-emkay-dev").onclick = () => {
@@ -3194,15 +3230,11 @@ $("menu-share-setup").onclick = () => { $("backup").hidden = true; returnTo.dele
 // Opened from the top left corner, or by a tap on the line under the face.
 const activity = createActivity({ on: (k, fn) => brain.on(k, fn), call, t, $, el });
 function openActivity() {
-  if (!brain.can.activity) return;   // the OVOS in this browser, or the house, says what happened
-  for (const id of ["menu", "where"]) $(id).hidden = true;
-  $("activity").hidden = false;
+  // the OVOS in this browser, or the house, says what happened; a page on the screen, as Emkay's other pages are
+  if (!brain.can.activity || !screenView?.display) return;
+  cardAsPage("activity", t("act.title"), "activity", { own: true, closed: () => activity.hide() });
   activity.show();
 }
-$("activity-close").onclick = () => {
-  activity.hide();
-  $("activity").hidden = true;
-};
 $("caption").classList.toggle("tappable", !!brain.can.activity);
 $("caption").onclick = () => openActivity();
 
@@ -3212,8 +3244,7 @@ $("caption").onclick = () => openActivity();
 const xray = createXray({ call, t, $, el, privacy, map: (x) => void openAtlas(x) });
 $("activity-xray").hidden = !brain.can.xray;   // again after boot: a device says so then (start)
 $("activity-xray").onclick = () => {
-  activity.hide();
-  $("activity").hidden = true;
+  screenView?.display?.closePage();   // What happened? goes (its close hides the view), the x-ray comes
   xray.show();
 };
 
