@@ -181,9 +181,9 @@
    "group": "review",
    "icon": "🧱",
    "name": "Test – Bricks",
-   "description": "For testing Bricks: find LEGO bricks by voice, pictures to choose from, the brick list and the order slip, and \"what can I build?\" – the terminal beside Emkay, and scripts that say what is tested and what should happen.",
+   "description": "For testing Bricks: find LEGO bricks by voice, pictures to choose from, the brick list and the order slip, and \"what can I build?\" – the terminal beside Emkay, and scripts that say what is tested and what should happen. Starts fresh every time.",
    "base": "full",
-   "persist": "once",
+   "persist": "never",
    "age": null,
    "terminal": true,
    "skills": [
