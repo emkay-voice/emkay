@@ -449,7 +449,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
 
   /** What the house says. */
   async function fromHive(msg) {
-    if (asDevice(msg)) return;
+    if (asDevice(msg) || music.onHouse(msg)) return;
     const raw = JSON.stringify(msg);
     for (const fn of busListeners) fn(raw);
     fire("bus", { payload: raw });
@@ -572,6 +572,9 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     }
   }
 
+  // music the house found, played here (house-music.js, emkay-home#89)
+  const music = createHouseMusic({ toPage: (type, data) => local(type, data), toHouse: (type, data) => toHouse(type, data) });
+
   /** A question for the house. */
   async function ask_(text) {
     activity("recognizer_loop:utterance", { utterances: [text], lang });
@@ -639,6 +642,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
         const whisper = await import("../whisper.js");
         text = await whisper.transcribe(new Uint8Array(pcm), rate, lang, sttModelFor(lang));
       }
+      music.duck(false);
       local("recognizer_loop:record_end");
       if (text) await ask_(text);
       return text;
@@ -665,16 +669,17 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       }
       return true;
     },
-    heard_text: ({ text }) => { local("recognizer_loop:record_end"); return ask_(text); },
+    heard_text: ({ text }) => { music.duck(false); local("recognizer_loop:record_end"); return ask_(text); },
     say: ({ text }) => ask_(text),
-    record_begin: () => local("recognizer_loop:record_begin"),
+    record_begin: () => { music.duck(true); local("recognizer_loop:record_begin"); },
     wakeword: ({ name }) => local("recognizer_loop:wakeword", { hotword: name }),
     playback_started: ({ visemes }) => {
+      music.duck(true);
       local("recognizer_loop:audio_output_start");
       // the face's mouth, as the local OVOS does it (speech.py playback_started)
       if (visemes?.length) local("enclosure.mouth.viseme_list", { start: Date.now() / 1000, visemes });
     },
-    playback_ended: () => local("recognizer_loop:audio_output_end"),
+    playback_ended: () => { music.duck(false); local("recognizer_loop:audio_output_end"); },
     // the screen's bus socket: what it says goes to the house
     core_open: () => null,
     core_send: ({ raw }) => {
@@ -714,9 +719,9 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       if (!handlers.has(kind)) handlers.set(kind, new Set());
       handlers.get(kind).add(fn);
     },
-    emit: (type, data = {}, context = {}) => client?.emit(type, data, context),
+    emit: (type, data = {}, context = {}) => (music.onPlayer(type, data) ? undefined : client?.emit(type, data, context)),
     onMessage(fn) { busListeners.add(fn); },
     offMessage(fn) { busListeners.delete(fn); },
-    stop() { client?.close(); },
+    stop() { music.onHouse({ type: "mycroft.stop" }); client?.close(); },
   };
 }
