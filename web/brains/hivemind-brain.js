@@ -38,6 +38,7 @@
 import { HiveMindClient } from "./hivemind.js";
 import { t } from "../i18n.js";
 import { setBrain } from "./saved.js";
+import { chime, CHIME_MS } from "../chime.js";
 
 const KEY = "emkay-hivemind";
 const BROWSER_STT = "ovos-stt-plugin-browser";
@@ -471,6 +472,11 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       if (msg.data.utterance === lastSpoken.text && now - lastSpoken.at < 3000) return;
       lastSpoken = { text: msg.data.utterance, at: now };
       deniedInARow = 0;
+      // the house says it by itself – a timer, a reminder: a chime first, as nobody is waiting for it
+      if (msg.data.chime) {
+        fire("audio", { payload: { sound: true }, data: chime() });
+        await sleep(CHIME_MS);
+      }
       speak(msg.data.utterance, msg.data.lang || lang);
     }
   }
@@ -521,6 +527,12 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       case "mycroft.volume.mute":
       case "mycroft.volume.unmute":
         setLevel({ muted: msg.type.endsWith(".mute") });
+        return true;
+      // a skill in the house needs you now (attention.js, emkay-home#50): a notification while Emkay is hidden
+      case "ovos.attention":
+      case "ovos.attention.clear":
+      case "ovos.attention.status":
+        fire("phal", { payload: JSON.stringify({ request: "attention", message: { type: msg.type, data: d } }) });
         return true;
       case "mycroft.mic.get_status":
         toHouse("mycroft.mic.get_status.response", { muted: micMuted });
