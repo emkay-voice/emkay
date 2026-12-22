@@ -20,7 +20,8 @@ import re
 
 
 def _words(text) -> list:
-    return re.findall(r"\w+", str(text).lower())
+    """Words and single digits: Padatious gives "p3" back as "p 3"."""
+    return re.findall(r"[^\W\d_]+|\d", str(text).lower())
 
 
 def knows_it(utterance: str, match) -> bool:
