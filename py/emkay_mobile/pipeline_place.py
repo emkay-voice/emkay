@@ -201,6 +201,8 @@ def reload_media_providers():
     _providers_seen = now
     if first:
         providers_are_media_skills()
+        from . import media_gives_way
+        media_gives_way.install()      # "start karaoke" is karaoke's (#433)
         return   # OCP loaded these at boot
     from . import boot
     service = getattr(getattr(boot, "_manager", None), "intents", None)   # IntentService
