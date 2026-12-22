@@ -142,7 +142,6 @@
        left this device (privacy.js). Each line opens where it is changed. -->
   <div id="where" class="menu" hidden>
     <div class="menu-card">
-      <button id="where-close" class="card-x" data-i18n-aria="close">×</button>
       <h2 class="card-title" data-i18n="privacy.title"></h2>
       <!-- locked: what is chosen shows; going offline and online never needs the code -->
       <p id="where-lock" class="lock-bar" hidden><span></span>
@@ -302,8 +301,7 @@
   <!-- What happened? (activity.js, #50, #149): one card per question – what
        was heard, who answered, what was said, what left this device – live -->
   <div id="activity" class="menu" hidden>
-    <div class="menu-card activity-card">
-      <button id="activity-close" class="card-x" data-i18n-aria="close">×</button>
+    <div class="menu-card">
       <h2 class="with-icon"><img src="menu/activity.svg" alt=""><span data-i18n="act.title"></span></h2>
       <p class="small" data-i18n="act.intro"></p>
       <div id="activity-list" class="activity-list" aria-live="polite"></div>
