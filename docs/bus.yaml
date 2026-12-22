@@ -70,6 +70,8 @@ emits:
     when: asks ovos-media what plays now, for the now-playing screen
   ovos.emkay.local_media.status.response:
     when: answers ovos.emkay.local_media.status
+  ovos.homepanel.show:
+    when: "the screen's ⌂ button is tapped – the house's buttons come up (web/app.js)"
   ovos.local_only:
     when: the local-only switch in Emkay's menu
   ovos.peers.borrow.update:
@@ -126,6 +128,8 @@ listens:
     does: a choice tapped for a skill's question – answered as if said
   emkay.speech.interim:
     does: shows which plugin speaks or listens while a model loads
+  ovos.homepanel.available:
+    does: "shows the screen's ⌂ button for the house's buttons (bottom left) while ovos-skill-home-panel says there is a home with things to show, and takes it away when not (web/app.js)"
   ovos.xray.turn:
     does: 'x-ray: draws the sentence on the x-ray screen (ovos-xray sends it)'
   ovos.xray.show:

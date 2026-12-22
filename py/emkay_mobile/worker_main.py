@@ -297,6 +297,8 @@ _STATE_TOPICS = {
     # the x-ray (ovos-xray, web/xray.js): each sentence step by step, and a
     # skill opening or closing the screen
     "ovos.xray.turn", "ovos.xray.show", "ovos.xray.hide", "ovos.xray.recording",
+    # ovos-skill-home-panel: whether there is a home with things to show – the screen's ⌂ button comes and goes
+    "ovos.homepanel.available",
 }
 
 

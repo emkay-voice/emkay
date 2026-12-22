@@ -82,7 +82,7 @@ const privacy = createPrivacy({ t, $, tell: (type, data) => toScreen(type, data)
       more: brain.can.panel ? () => openFromMenu("panel", () => openPanel("voice-all"), "where") : null,
       onClose: back });
   } });
-onLangChange(() => { privacy.render(); screenView?.corners?.render(); });
+onLangChange(() => { privacy.render(); screenView?.corners?.render(); if (homeWanted) homeButton(); });
 const params = new URLSearchParams(location.search);
 let kiosk = params.has("kiosk");
 
@@ -319,7 +319,7 @@ function showScreen() {
     // the corners, as any distribution places them
     corners: corners(), t, lang: () => ovosLang })
     .then((g) => {
-      screenView = g; g.mapOnline(!privacy.isLocalOnly); faceMenu(); privacy.render();
+      screenView = g; g.mapOnline(!privacy.isLocalOnly); faceMenu(); privacy.render(); homeButton();
       g.onBubbles((on) => emitBubbles?.(on));
       emitBubbles?.(g.bubbles);
     })
@@ -339,6 +339,20 @@ const corners = () => [
 
 /** The screen (gui-web.js) once it is up, else null. */
 let screenView = null;
+
+/**
+ * The house's buttons one tap away, bottom left – a word can be misheard. Only while ovos-skill-home-panel says there
+ * is a home with things to show (ovos.homepanel.available): Emkay in a house that lends it its home, not an Emkay on
+ * its own. Kept until the screen is up, and drawn again in a new language.
+ */
+let homeWanted = false, homeCorner = null;
+function homeButton(on = homeWanted) {
+  homeWanted = on;
+  if (homeCorner) { homeCorner(); homeCorner = null; }
+  if (!on || !screenView?.lib?.mountCorners) return;
+  homeCorner = screenView.lib.mountCorners(screenView.display, [{ name: "home", id: "home-buttons", slot: "bottom-left",
+    icon: "⌂", label: t("home.buttons"), open: () => brain.emit("ovos.homepanel.show", {}) }], { t, lang: ovosLang });
+}
 
 // ------------------------------------------------------------------ boot
 let lastStatus = { key: "boot.loading" };
@@ -1796,6 +1810,7 @@ function onBus(msg, data) {
   if (localMedia.onBus(msg)) return;
   if (msg.type === "emkay.privacy") return void onPrivacyPage(msg.data || {}); // the privacy chip's page
   if (msg.type === "ovos.midi.pcm") return midiOut.play(msg.data);
+  if (msg.type === "ovos.homepanel.available") return homeButton(!!msg.data?.available);   // the house's buttons
   // ovos-skill-karaoke: while Emkay sings, the words go under the face (in
   // karaoke mode the skill's own screen shows them)
   if (msg.type === "ovos.karaoke.lyrics") {
