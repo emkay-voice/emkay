@@ -2075,6 +2075,37 @@ function installHouse() {
   return s?.ssl && s.key && s.panel_api ? { base: s.panel_api, key: s.key } : null;
 }
 
+/** Installing in the house, for the install page: a phone's key doesn't install there, it asks. */
+function houseAsks(house) {
+  const url = new URL("/api/skill-ask", house.base);
+  const ask = async (query, body) => {
+    const u = new URL(url);
+    for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
+    const r = await fetch(u, { method: body ? "POST" : "GET", cache: "no-store",
+      headers: { Authorization: `Bearer ${house.key}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body && JSON.stringify(body) });
+    return { status: r.status, ...(await r.json().catch(() => ({}))) };
+  };
+  const NO = { unfit: "unfit", looking: "looking", many: "many", installed: "installed" };
+  const failed = (key) => ({ id: "", state: "failed", lines: [], next: 0, note: t(`store.install.${key}`) });
+  const job = (a) => (a.status === 200
+    ? { ...a, state: a.state === "waiting" ? "running" : a.state === "refused" ? "failed" : a.state,
+      note: a.state === "waiting" ? t("store.install.asked") : a.state === "refused" ? t("store.install.refused") : undefined }
+    : a.status === 404 ? failed("house_old")          // a house from before it could be asked
+    : NO[a.why] ? failed(NO[a.why])
+    : { id: "", state: "failed", lines: [], next: 0 });
+  return {
+    installed: (pkg) => ask({ package: pkg }).then((a) => (a.status === 200 ? !!a.installed : null)).catch(() => null),
+    check: async () => ({ checked: true, downgrades: [] }),     // the house says itself whether it fits
+    install: async (pkg) => job(await ask({}, { package: pkg })),
+    // a moment without the house (its network, a restart) is not an answer
+    job: async (id, since) => {
+      const a = await ask({ id, since }).catch(() => null);
+      return a && a.status < 500 ? job(a) : { id, state: "running", lines: [], next: since, note: t("store.install.asked") };
+    },
+  };
+}
+
 /** Where a package from the store can go: this Emkay (an OVOS in this browser) and the house. A place the store
  * says it doesn't belong or doesn't work is greyed out with why; one it hasn't tested says so. */
 function installTargets(pkg, entry, fromStore, asked) {
@@ -2101,10 +2132,11 @@ function installTargets(pkg, entry, fromStore, asked) {
   }
   const house = installHouse();
   if (house) {
+    // it asks: someone signed in on the house's page says yes, and the house installs it (emkay-home's asks.py) –
+    // so nothing of this Emkay's to unlock
     out.push({ id: "house", label: t("store.install.house"), hint: hint("home", t("store.install.house_hint")),
-      unavailable: why("home"), panel: lib.httpPanel(house.base, { token: () => house.key }),
-      // a satellite has no settings of its own to lock: its key is what lets it into the house (as on its ⚙)
-      ...(brain.can.panel ? locked : {}) });
+      unavailable: why("home"), action: t("store.install.ask_house"),
+      panel: { ...lib.httpPanel(house.base, { token: () => house.key }), installer: houseAsks(house) } });
   }
   return out;
 }
