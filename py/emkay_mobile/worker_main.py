@@ -94,7 +94,7 @@ def start(js_post, user_config=None) -> str:
     privacy_page.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     _start_media_service(bus)
     _ha_music_without_link(bus)
-    _attach_media_peer(bus)
+    _attach_media_bus(bus)
     try:   # the home's buttons once the house lends its home (house_home.py)
         from . import house_home
         house_home.start(bus, _pip)
@@ -205,18 +205,22 @@ def _ha_music_without_link(bus):
         bus.on(f"ovos.ha.music.{kind}", lambda m, k=kind: answer(m, k))
 
 
-def _attach_media_peer(bus):
+def _attach_media_bus(bus):
     """ovos-media-provider-peer (the house's music, #208) asks peers over the
-    bus. Given none, it makes its own client of OVOS' messagebus - which a
+    bus, and ovos-media-provider-my-radio ("spil radio") hears what is played
+    and answers the control panel's page. Given none, it makes its own client of OVOS' messagebus - which a
     browser doesn't have: every "play ..." then waited 10 s for it to
     connect and more for answers that never came (~40 s before a song
     played, longer than media_browser waits on CI). Its attach() takes the
-    bus a host has at hand: Emkay's."""
-    try:
-        import ovos_media_provider_peer
-    except ImportError:
-        return
-    ovos_media_provider_peer.attach(bus)
+    bus a host has at hand: Emkay's. Both take it the same way."""
+    for name in ("ovos_media_provider_peer",
+                 # "spil radio": hears what is played, and the control panel's page
+                 "ovos_media_provider_my_radio"):
+        try:
+            module = __import__(name)
+        except ImportError:
+            continue
+        module.attach(bus)
 
 
 def _start_media_service(bus):
