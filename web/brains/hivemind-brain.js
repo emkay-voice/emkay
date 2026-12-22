@@ -398,7 +398,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
   /** A client for the house; the keys a Noise handshake leaves are saved
    * with it, so the next connect skips argon2id and the hub knows us. */
   function newClient() {
-    const c = new HiveMindClient({ ...settings, lang, siteId: settings.siteId || "emkay" });
+    const c = new HiveMindClient({ ...settings, lang, siteId: settings.siteId || "" });
     c.addEventListener("keys", (e) => {
       settings = { ...settings, ...e.keys };
       saveHivemindSettings(settings);
