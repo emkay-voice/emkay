@@ -2238,6 +2238,8 @@ async function openSettingsMenu() {
   if (panelOnScreen.can() || panelOnScreen.house()) {
     $("where").hidden = true;
     if (await panelOnScreen.settings()) return;
+    // the panel can't be read yet (OVOS still starting): ⚙ on the screen once it can – not the old card
+    return void settingsWhenReady();
   }
   $("where").hidden = true;
   $("menu").hidden = false;
@@ -2247,6 +2249,29 @@ async function openSettingsMenu() {
   screenButtons();
 }
 $("menu-close").onclick = () => { $("menu").hidden = true; };
+
+/**
+ * ⚙ while the control panel can't be read yet (OVOS still starting): a page on the screen saying the settings are
+ * getting ready, replaced by ⚙ as soon as the panel answers; after two minutes it says to try again later.
+ */
+let panelWait = null;
+function settingsWhenReady() {
+  if (panelWait || !screenView?.display) return;
+  const note = el("p", { className: "small", textContent: t("menu.waiting") });
+  const box = el("div", { className: "cp-menu emkay-own-page" }, note);
+  const stop = () => { clearInterval(panelWait?.timer); panelWait = null; };
+  screenView.display.showPage(box, { id: "settings-wait", title: t("menu.title"), closeLabel: t("close"), onClose: stop });
+  const started = Date.now();
+  panelWait = { busy: false, timer: setInterval(async () => {
+    if (!panelWait || panelWait.busy) return;
+    panelWait.busy = true;
+    const ok = await panelOnScreen.settings().catch(() => false);
+    if (!panelWait) return;
+    panelWait.busy = false;
+    if (ok) return stop();
+    if (Date.now() - started > 120000) { note.textContent = t("menu.notready"); stop(); }
+  }, 2000) };
+}
 
 /** The browser's voice in use is on the net (#152): the listening icon says so. */
 function browserVoiceWhere() {
@@ -2485,6 +2510,14 @@ const panelOnScreen = (() => {
       // Emkay Dev, switched on in About: a tile like the rest, after them
       extraTiles: () => ($("menu-emkay-dev").hidden ? [] : [{ label: $("menu-emkay-dev").querySelector("b").textContent,
         image: $("menu-emkay-dev").querySelector("img").getAttribute("src"), open: () => $("menu-emkay-dev").click() }]),
+      // what is never locked (lock.js): where Emkay hears and thinks, the sound and the screen – under the code when
+      // the settings are locked, so ⚙ is never just a lock
+      openTiles: () => [
+        { label: t("privacy.chip"), image: "menu/guardian.svg", open: () => openWhere() },
+        ...["menu-sound", "menu-screen"].filter((id) => !$(id).hidden).map((id) => ({
+          label: $(id).querySelector("b")?.textContent || "", image: $(id).querySelector("img")?.getAttribute("src") || undefined,
+          open: () => $(id).click() })),
+      ],
       // the lock bar and the storage line come along from the old menu, and go back when ⚙ closes
       around: () => {
         const top = $("menu-lock"), bottom = $("storage-state");
@@ -3196,8 +3229,23 @@ const activity = createActivity({ on: (k, fn) => brain.on(k, fn), call, t, $, el
 function openActivity() {
   if (!brain.can.activity) return;   // the OVOS in this browser, or the house, says what happened
   for (const id of ["menu", "where"]) $(id).hidden = true;
-  $("activity").hidden = false;
+  // a page on the screen, as the rest of Emkay's pages are; the old card only where there is no screen
+  if (screenView?.display) cardOnScreen("activity", t("act.title"), "activity", () => activity.hide());
+  else $("activity").hidden = false;
   activity.show();
+}
+/**
+ * One of Emkay's own cards as a page on the screen, without the control panel: its entries move into the page while
+ * it is shown and back when it closes (as cardAsPage, for what isn't in the settings).
+ */
+function cardOnScreen(id, title, card, closed) {
+  const nodes = [...$(card).querySelector(".menu-card").children]
+    .filter((n) => !n.matches(".card-x, .card-title, .card-head, h2"));
+  const marks = nodes.map((n) => { const m = document.createComment(id); n.before(m); return m; });
+  const box = el("div", { className: "cp-menu emkay-own-page" });
+  box.append(...nodes);
+  screenView.display.showPage(box, { id, title, closeLabel: t("close"),
+    onClose: () => { closed?.(); nodes.forEach((n, i) => marks[i].replaceWith(n)); } });
 }
 $("activity-close").onclick = () => {
   activity.hide();
@@ -3214,6 +3262,7 @@ $("activity-xray").hidden = !brain.can.xray;   // again after boot: a device say
 $("activity-xray").onclick = () => {
   activity.hide();
   $("activity").hidden = true;
+  if (screenView?.display?.hostPage === "activity") screenView.display.closePage();
   xray.show();
 };
 
