@@ -11,8 +11,9 @@
  *
  * An https page can't play an http:// stream. OCP sends its other results
  * too (search.populate), so then one with the same title over https is
- * played – the house lends its music over https – and the next one when a
- * stream doesn't work.
+ * played – the house lends its music over https – or else the same address
+ * over https, as many radio stations answer there too. When a stream doesn't
+ * work, the next result is played.
  */
 const NS = "ovos.common_play.";
 const PLAYER = "ovos.audio.browser.";
@@ -44,7 +45,7 @@ export function createHouseMusic({ toPage, toHouse, secure = globalThis.location
 
   /** The result after this one – first those with the same title, when it didn't work. */
   function another(sameFirst) {
-    const at = queue.findIndex((t) => t.uri === now?.uri);
+    const at = queue.findIndex((t) => t.uri === (now?.asked || now?.uri));
     const after = queue.slice(at + 1).filter(playable);
     return (sameFirst && after.find((t) => t.title === now?.title)) || after[0] || null;
   }
@@ -59,7 +60,9 @@ export function createHouseMusic({ toPage, toHouse, secure = globalThis.location
   }
 
   function failed() {
-    const next = tries++ < TRIES ? another(true) : null;
+    let next = tries++ < TRIES ? another(true) : null;
+    if (queue.length && next?.title !== now?.title && secure && now?.uri?.startsWith("http:"))
+      next = { ...now, asked: now.uri, uri: now.uri.replace(/^http:/, "https:") };
     if (next) start(next);
     else if (!queue.length && !waiting) waiting = setTimeout(failed, OTHERS_MS);
     else stop();
@@ -89,7 +92,7 @@ export function createHouseMusic({ toPage, toHouse, secure = globalThis.location
       case "resume": if (now) toPage(PLAYER + "resume"); return;
       case "next": { const next = another(false); if (next) { tries = 0; start(next); } return; }
       case "previous": {
-        const before = queue.slice(0, Math.max(0, queue.findIndex((t) => t.uri === now?.uri))).filter(playable).pop();
+        const before = queue.slice(0, Math.max(0, queue.findIndex((t) => t.uri === (now?.asked || now?.uri)))).filter(playable).pop();
         if (before) { tries = 0; start(before); }
         return;
       }
