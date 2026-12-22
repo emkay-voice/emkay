@@ -622,6 +622,10 @@ def on_speak(message):
     if not utterance or _post_audio is None:
         return
     message.context = message.context or {}
+    # asked in Home Assistant's Assist (ha-ovos-integration#25): it is answered there. ovos-audio
+    # says only what is in the device's own session
+    if str((message.context.get("session") or {}).get("session_id") or "").startswith("ha-assist-"):
+        return
     lang = message.data.get("lang") or _config().get("lang", "en-US")
     ident = message.context.get("ident") or f"{time.time():.6f}"
     t = time.time()
