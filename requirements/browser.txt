@@ -173,11 +173,15 @@ ovos-skill-exercise-coach
 # listening to the room, on the device, nothing kept or sent (boot.py,
 # AUDIO_TRANSFORMERS, on by default): good manners about swearing overheard
 # (with ovos-good-manners-pipeline-plugin, first in the pipeline, GOOD_MANNERS),
-# and auto volume, with its voice skill
+# auto volume with its voice skill, and how loud it is for Inside Voice
 # ovos-audio-transformer-plugin-overheard-manners and
 # ovos-good-manners-pipeline-plugin: browser-nodeps.txt
 ovos-audio-transformer-plugin-autovolume>=0.1.0   # works without threads (Pyodide)
 ovos-skill-autovolume
+# Inside Voice: how loud are we, and could we keep it down a little? Its
+# noise-level plugin does one small sum for each piece of sound (AUDIO_TRANSFORMERS)
+ovos-audio-transformer-plugin-noise-level>=0.1.0
+ovos-skill-inside-voice>=0.1.1
 
 # My Emkay: your Emkays as one - the skills' settings, language and place,
 # and what skills remember, shared with your other Emkays through a place you

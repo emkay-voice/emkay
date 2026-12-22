@@ -33,7 +33,8 @@ HEAVY_SKILLS = ("ovos-skill-wiki-offline.emkay-voice",)
 HYGGE = "ovos-skill-hygge.emkay-voice"
 #: audio transformers that work between wake words, all the time
 ROOM_LISTENERS = ("ovos-audio-transformer-plugin-overheard-manners",
-                  "ovos-audio-transformer-plugin-autovolume")
+                  "ovos-audio-transformer-plugin-autovolume",
+                  "ovos-audio-transformer-plugin-noise-level")
 #: the browser's own voices (speechSynthesis, #152)
 BROWSER_TTS = "ovos-tts-plugin-browser"
 

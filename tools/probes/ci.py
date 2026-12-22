@@ -192,6 +192,16 @@ PROBES = [
     ]),
     # taps (#279): the face and pages that only show something listen; a
     # page with controls of its own keeps its taps
+    # Inside Voice: a room that is quiet, then loud, then quiet – decibels, the
+    # meter on the screen, the face, "shh" – and the measuring costs next to nothing
+    ("noise_browser.mjs", {}, [], [
+        r'"how loud are we": said \["About [0-9]+ decibels',
+        r"the meter is on the screen",
+        r"too loud: \[\('ovos\.noise\.loud', [67][0-9]\)",
+        r"shh: \[\('mycroft\.audio\.play_sound', 'shh\.wav'\)",
+        r"calm again: ",
+        r"cost: [0-2]\.[0-9]+ ms for 0\.32 s of sound",
+    ]),
     ("taps_browser.mjs", {}, [], [
         r"resting: taps=1",
         r"text page: taps=2",
