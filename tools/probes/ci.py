@@ -201,8 +201,9 @@ PROBES = [
         r"cost: [0-2]\.[0-9]+ ms for 0\.32 s of sound",
     ]),
     # the media player gives way to a skill that has the sentence, and keeps
-    # the music though a skill has an open "play {something}" (#433)
-    ("py_browser.mjs", {"PY": """
+    # the music though a skill has an open "play {something}" (#433) – once
+    # Padatious has its intents, some seconds after the boot
+    ("py_browser.mjs", {"SLEEP_MS": "20000", "PY": """
 from emkay_mobile import boot
 ocp = boot._manager.intents.pipeline_plugins["ovos-ocp-pipeline-plugin"]
 said = ("start karaoke", "start some breathing exercises", "play some jazz", "start the radio", "play the news", "play p3")
