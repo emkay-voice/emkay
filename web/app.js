@@ -345,13 +345,15 @@ let screenView = null;
  * is a home with things to show (ovos.homepanel.available): Emkay in a house that lends it its home, not an Emkay on
  * its own. Kept until the screen is up, and drawn again in a new language.
  */
-let homeWanted = false, homeCorner = null;
+let homeWanted = false, homeCorner = null, homeShown = false;
 function homeButton(on = homeWanted) {
   homeWanted = on;
   if (homeCorner) { homeCorner(); homeCorner = null; }
   if (!on || !screenView?.lib?.mountCorners) return;
+  // while they are shown the same button takes them away again (ovos.homepanel.shown / hidden)
   homeCorner = screenView.lib.mountCorners(screenView.display, [{ name: "home", id: "home-buttons", slot: "bottom-left",
-    icon: "⌂", label: t("home.buttons"), open: () => brain.emit("ovos.homepanel.show", {}) }], { t, lang: ovosLang });
+    icon: homeShown ? "✕" : "⌂", label: t(homeShown ? "home.buttons.close" : "home.buttons"),
+    open: () => brain.emit(homeShown ? "ovos.homepanel.hide" : "ovos.homepanel.show", {}) }], { t, lang: ovosLang });
 }
 
 // ------------------------------------------------------------------ boot
@@ -1811,6 +1813,10 @@ function onBus(msg, data) {
   if (msg.type === "emkay.privacy") return void onPrivacyPage(msg.data || {}); // the privacy chip's page
   if (msg.type === "ovos.midi.pcm") return midiOut.play(msg.data);
   if (msg.type === "ovos.homepanel.available") return homeButton(!!msg.data?.available);   // the house's buttons
+  if (msg.type === "ovos.homepanel.shown" || msg.type === "ovos.homepanel.hidden") {
+    homeShown = msg.type === "ovos.homepanel.shown";
+    return homeButton();
+  }
   // ovos-skill-karaoke: while Emkay sings, the words go under the face (in
   // karaoke mode the skill's own screen shows them)
   if (msg.type === "ovos.karaoke.lyrics") {

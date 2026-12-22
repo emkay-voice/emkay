@@ -298,7 +298,7 @@ _STATE_TOPICS = {
     # skill opening or closing the screen
     "ovos.xray.turn", "ovos.xray.show", "ovos.xray.hide", "ovos.xray.recording",
     # ovos-skill-home-panel: whether there is a home with things to show – the screen's ⌂ button comes and goes
-    "ovos.homepanel.available",
+    "ovos.homepanel.available", "ovos.homepanel.shown", "ovos.homepanel.hidden",
 }
 
 

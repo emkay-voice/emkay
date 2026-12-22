@@ -70,6 +70,8 @@ emits:
     when: asks ovos-media what plays now, for the now-playing screen
   ovos.emkay.local_media.status.response:
     when: answers ovos.emkay.local_media.status
+  ovos.homepanel.hide:
+    when: "the screen's ✕ button is tapped while the house's buttons are shown – they go away again (web/app.js)"
   ovos.homepanel.show:
     when: "the screen's ⌂ button is tapped – the house's buttons come up (web/app.js)"
   ovos.local_only:
@@ -130,6 +132,10 @@ listens:
     does: shows which plugin speaks or listens while a model loads
   ovos.homepanel.available:
     does: "shows the screen's ⌂ button for the house's buttons (bottom left) while ovos-skill-home-panel says there is a home with things to show, and takes it away when not (web/app.js)"
+  ovos.homepanel.hidden:
+    does: "the screen's ✕ button turns back into ⌂ (web/app.js)"
+  ovos.homepanel.shown:
+    does: "the screen's ⌂ button turns into ✕, which takes the house's buttons away again (web/app.js)"
   ovos.xray.turn:
     does: 'x-ray: draws the sentence on the x-ray screen (ovos-xray sends it)'
   ovos.xray.show:
