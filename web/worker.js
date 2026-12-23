@@ -567,6 +567,10 @@ const commands = {
   },
   // skills from GitHub (?install=github:owner/repo, app.js; py/emkay_mobile/github.py)
   gh_installed: () => JSON.parse(main.gh_installed()),
+  // what is installed here, for the store shown in Emkay (app.js storeTold)
+  store_installed: () => JSON.parse(main.store_installed()),
+  // what OVOS Atlas may know of all that is installed here (app.js, Emkay Dev → This Emkay on the map)
+  atlas_names: () => JSON.parse(main.atlas_names()),
   /** What GitHub says about a repo, for the page to show before installing (in the network log, as all this worker fetches). */
   gh_info: async ({ owner, repo }) => {
     const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,

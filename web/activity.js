@@ -11,6 +11,11 @@
 // _ACTIVITY) as they happen, so the last questions are here when the view
 // opens; the network log (netlog.js) is read while it is open.
 
+// How a question went, and a skill's name, are read as ovos-gui-web's "What happened?" chip reads them
+// (ovos-gui-web#13): one reading for Emkay's view, its corner and every other screen.
+import { skillName, summarize } from "./gui-web/ovos-gui-web.js";
+export { skillName, summarize };
+
 /** Where a speech or wake word plugin runs, by its name. */
 const PLACES = [
   // the browser's own speech recognition (Web Speech API): Chrome sends the
@@ -23,59 +28,6 @@ export const place = (module) => (module ? PLACES.find(([re]) => re.test(module)
 
 const MAX = 400;           // events kept
 const TURN_GAP = 20000;    // ms of quiet that ends a question
-const FALLBACK = "ovos.skills.fallback.";
-
-/** A skill's id as a name: "ovos-skill-weather.openvoiceos" → "Weather". */
-export function skillName(id) {
-  const s = String(id || "").replace(/\.[^.]+$/, "").replace(/^(ovos-skill-|skill-|ovos-)/, "").replace(/[-_]+/g, " ").trim();
-  return s ? s[0].toUpperCase() + s.slice(1) : "";
-}
-
-/** The kind of answer, from the intent's pipeline stage (ovos-core's pipeline ids). */
-function kindOf(pipeline) {
-  const p = String(pipeline || "");
-  if (/common.?query/.test(p)) return "query";
-  if (/persona/.test(p)) return "persona";
-  if (/fallback/.test(p)) return "fallback";
-  if (/ocp|common.?play/.test(p)) return "media";
-  if (/converse/.test(p)) return "converse";
-  if (/stop/.test(p)) return "stop";
-  if (/assist|homeassistant/.test(p)) return "ha";
-  return "skill";
-}
-
-/**
- * One question's events ([{t, msg}]) in short: what was heard, how it went,
- * who answered ({kind, skill}) and how long the answer took (s).
- */
-export function summarize(list) {
-  const heard = list.find((e) => e.msg.type === "recognizer_loop:utterance");
-  const said = list.find((e) => e.msg.type === "speak");
-  const has = (re) => list.some((e) => re.test(e.msg.type));
-  const error = has(/^mycroft\.skill\.handler\.error$/);
-  const outcome = said ? "answered" : error ? "error" : has(/^(complete_intent_failure|ovos\.intent\.unmatched)$/)
-    ? "unmatched" : null;
-  const msgs = list.map((e) => e.msg);
-  const won = msgs.find((m) => m.type === "question:action");
-  const fallback = msgs.find((m) => m.type.startsWith(FALLBACK) && m.type.endsWith(".response") && m.data?.result);
-  const matched = msgs.find((m) => m.type === "ovos.intent.matched" && !m.data?.intent_name?.startsWith?.(FALLBACK));
-  const speaker = said && (said.msg.data?.meta?.skill || said.msg.skill_id);
-  // a fallback that tried and the one that spoke: the last resort answered
-  const tried = new Set(msgs.filter((m) => m.type.startsWith(FALLBACK) && m.type.endsWith(".start"))
-    .map((m) => m.type.slice(FALLBACK.length).replace(/\.start$/, "")));
-  const by = won ? { kind: "query", skill: won.data?.skill_id }
-    : fallback ? { kind: "fallback", skill: fallback.type.slice(FALLBACK.length).replace(/\.response$/, "") }
-    : speaker && tried.has(speaker) ? { kind: "fallback", skill: speaker }
-    : matched ? { kind: kindOf(matched.data?.pipeline_id), skill: matched.data?.skill_id || speaker }
-    : speaker ? { kind: "skill", skill: speaker } : null;
-  // "I don't know what that means" (ovos-skill-fallback-unknown) is said, but nobody understood it
-  const unknown = by?.kind === "fallback" && /fallback[-_.]unknown/.test(by.skill || "");
-  return {
-    text: heard ? (heard.msg.data?.utterances || [""])[0] : "",
-    outcome: unknown ? "unmatched" : outcome, by,
-    seconds: heard && said ? Math.max(0, (said.t - heard.t) / 1000) : null,
-  };
-}
 
 /**
  * @param {object} o

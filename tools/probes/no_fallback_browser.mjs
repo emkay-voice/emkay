@@ -82,7 +82,7 @@ try {
   log(`note: ${await js(`document.getElementById("speech-wait").innerText.replace(/\\n+/g, " | ")`)}`);
   log(`caption: ${await js(`document.getElementById("caption-text").textContent`)}`);
   check(/“.+”/.test(await js(`document.getElementById("caption-text").textContent`)), "the answer is shown as text");
-  check(/privacy-chip device/.test(await chip()), `chip stays on the device (${await chip()})`);
+  check(/listen device/.test(await chip()), `chip stays on the device (${await chip()})`);
   await shot("1-waiting");
   await sleep(4000);
   check(await toServers() === 0, "nothing sent to the speech servers");

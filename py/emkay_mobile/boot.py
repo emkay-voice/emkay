@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 23
+DEFAULTS_VERSION = 24
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -114,7 +114,8 @@ PERSONA = "ovos-persona-pipeline-plugin"
 #: audio transformers Emkay turns on (defaults v16): they listen to the room
 #: between wake words, on the device, and keep or send nothing of the sound
 AUDIO_TRANSFORMERS = ("ovos-audio-transformer-plugin-overheard-manners",
-                      "ovos-audio-transformer-plugin-autovolume")
+                      "ovos-audio-transformer-plugin-autovolume",
+                      "ovos-audio-transformer-plugin-noise-level")
 
 #: Emkay as a distribution of OpenVoiceOS: what it sets in mycroft.conf's
 #: system layer, below the user's, as a distribution's image would in
@@ -522,6 +523,8 @@ def _browser_defaults(done: int) -> dict:
          screen itself (ovos-audio-plugin-browser's
          ovos-media-video-plugin-screen, which ovos-gui-web answers with a
          <video> on OCP's video page, as mycroft-gui does)
+     24. how loud the room is, for Inside Voice (the noise-level plugin, one
+         more of AUDIO_TRANSFORMERS), where the room is listened to already
     The m2v model folders and the unused pipeline plugins are written on
     every boot, since they follow whatever the site shipped and the
     pipeline the user chose.
@@ -644,6 +647,14 @@ def _browser_defaults(done: int) -> dict:
         media["video_players"] = {"screen": {"module": "ovos-media-video-plugin-screen", "active": True}}
         media["preferred_video_services"] = ["screen"]
         out["media"] = media
+    if 16 <= done < 24:
+        # one more listener (step 16 gives a new device all of them), but not
+        # where nothing listens to the room: Emkay Light, or turned off
+        room = (read_user_config().get("listener") or {}).get("audio_transformers") or {}
+        if any(name in room for name in AUDIO_TRANSFORMERS):
+            for tx in (out.setdefault("listener", {}).setdefault("audio_transformers", {}),
+                       out.setdefault("audio_transformers", {})):
+                tx.setdefault("ovos-audio-transformer-plugin-noise-level", {})
     if done < 21:
         # the teacher pipeline, shipped from now on: a plugin Emkay ships is
         # not placed by the rule on a new device (pipelines_seen starts with

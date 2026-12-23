@@ -88,6 +88,9 @@ try {
   await send("Page.enable");
   await send("Page.navigate", { url });
   const hello = await until(`window.hello?.ready && window.hello`, 400, "a ready dev Emkay");
+  // what Emkay says is seen in its speech bubble, so Emkay Blocks leaves its own copy out (blocks, Show me how)
+  await until(`window.bubbles === true`, 30, "Emkay to say its speech bubbles are shown");
+  log("speech bubbles: shown, as the page is told");
   log(`hello: ready=${hello.ready} version=${hello.version}`);
 
   // the golden utterances in the language Emkay speaks (the browser's)

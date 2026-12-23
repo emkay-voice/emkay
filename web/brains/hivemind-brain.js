@@ -39,6 +39,7 @@ import { HiveMindClient } from "./hivemind.js";
 import { t } from "../i18n.js";
 import { setBrain } from "./saved.js";
 import { Mirror, both } from "../vendor/ovos-bus-names.mjs";
+import { chime, CHIME_MS } from "../chime.js";
 
 const KEY = "emkay-hivemind";
 const BROWSER_STT = "ovos-stt-plugin-browser";
@@ -399,7 +400,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
   /** A client for the house; the keys a Noise handshake leaves are saved
    * with it, so the next connect skips argon2id and the hub knows us. */
   function newClient() {
-    const c = new HiveMindClient({ ...settings, lang, siteId: settings.siteId || "emkay" });
+    const c = new HiveMindClient({ ...settings, lang, siteId: settings.siteId || "" });
     c.addEventListener("keys", (e) => {
       settings = { ...settings, ...e.keys };
       saveHivemindSettings(settings);
@@ -450,7 +451,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
 
   /** What the house says. */
   async function fromHive(msg) {
-    if (asDevice(msg)) return;
+    if (asDevice(msg) || music.onHouse(msg)) return;
     // OpenVoiceOS' specs give the old bus names new ovos.* ones, and a house
     // on the alpha channel sends a message under both (#131): the second is a
     // copy, for the screen, the page and the voice alike
@@ -472,6 +473,11 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     // an older house as speak
     if ((msg.type === "speak" || msg.type === "ovos.utterance.speak") && msg.data?.utterance) {
       deniedInARow = 0;
+      // the house says it by itself – a timer, a reminder: a chime first, as nobody is waiting for it
+      if (msg.data.chime) {
+        fire("audio", { payload: { sound: true }, data: chime() });
+        await sleep(CHIME_MS);
+      }
       speak(msg.data.utterance, msg.data.lang || lang);
     }
   }
@@ -523,6 +529,12 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       case "mycroft.volume.unmute":
         setLevel({ muted: msg.type.endsWith(".mute") });
         return true;
+      // a skill in the house needs you now (attention.js, emkay-home#50): a notification while Emkay is hidden
+      case "ovos.attention":
+      case "ovos.attention.clear":
+      case "ovos.attention.status":
+        fire("phal", { payload: JSON.stringify({ request: "attention", message: { type: msg.type, data: d } }) });
+        return true;
       case "mycroft.mic.get_status":
         toHouse("mycroft.mic.get_status.response", { muted: micMuted });
         return true;
@@ -560,6 +572,9 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       console.warn("[emkay] speak", e);
     }
   }
+
+  // music the house found, played here (house-music.js, emkay-home#89)
+  const music = createHouseMusic({ toPage: (type, data) => local(type, data), toHouse: (type, data) => toHouse(type, data) });
 
   /** A question for the house. */
   async function ask_(text) {
@@ -628,6 +643,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
         const whisper = await import("../whisper.js");
         text = await whisper.transcribe(new Uint8Array(pcm), rate, lang, sttModelFor(lang));
       }
+      music.duck(false);
       local("recognizer_loop:record_end");
       if (text) await ask_(text);
       return text;
@@ -654,16 +670,17 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       }
       return true;
     },
-    heard_text: ({ text }) => { local("recognizer_loop:record_end"); return ask_(text); },
+    heard_text: ({ text }) => { music.duck(false); local("recognizer_loop:record_end"); return ask_(text); },
     say: ({ text }) => ask_(text),
-    record_begin: () => local("recognizer_loop:record_begin"),
+    record_begin: () => { music.duck(true); local("recognizer_loop:record_begin"); },
     wakeword: ({ name }) => local("recognizer_loop:wakeword", { hotword: name }),
     playback_started: ({ visemes }) => {
+      music.duck(true);
       local("recognizer_loop:audio_output_start");
       // the face's mouth, as the local OVOS does it (speech.py playback_started)
       if (visemes?.length) local("enclosure.mouth.viseme_list", { start: Date.now() / 1000, visemes });
     },
-    playback_ended: () => local("recognizer_loop:audio_output_end"),
+    playback_ended: () => { music.duck(false); local("recognizer_loop:audio_output_end"); },
     // the screen's bus socket: what it says goes to the house
     core_open: () => null,
     core_send: ({ raw }) => {
@@ -703,9 +720,9 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       if (!handlers.has(kind)) handlers.set(kind, new Set());
       handlers.get(kind).add(fn);
     },
-    emit: (type, data = {}, context = {}) => client?.emit(type, data, context),
+    emit: (type, data = {}, context = {}) => (music.onPlayer(type, data) ? undefined : client?.emit(type, data, context)),
     onMessage(fn) { busListeners.add(fn); },
     offMessage(fn) { busListeners.delete(fn); },
-    stop() { client?.close(); },
+    stop() { music.onHouse({ type: "mycroft.stop" }); client?.close(); },
   };
 }

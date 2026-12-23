@@ -1,4 +1,4 @@
-# Emkay
+# <img src='https://raw.githubusercontent.com/emkay-voice/design/main/icons/emkay.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> Emkay
 
 A stock [OpenVoiceOS](https://openvoiceos.org) running **in a browser** – on a
 phone, a tablet, a TV or a Raspberry Pi in kiosk mode; no app store, no

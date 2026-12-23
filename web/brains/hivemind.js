@@ -71,6 +71,14 @@ const concat = (...parts) => {
   return out;
 };
 
+/** A site of this Emkay's own, from its access key: Emkay Home works out the
+ * same one (its emkays.py) and knows which room it is, so "turn off the
+ * light" is the light where this Emkay stands. The key can't be read from it. */
+export async function ownSite(key) {
+  const hash = new Uint8Array(await subtle.digest("SHA-256", enc.encode(String(key || ""))));
+  return "emkay-" + [...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // ------------------------------------------------- password handshake
 /** poorman_handshake's hSub: hex(iv + sha256(iv + text)), cut to `len` digits. */
 async function hsub(text, iv, len = 48) {
@@ -145,7 +153,7 @@ async function derivePsk(argon2idAsync, password, nodeId) {
  * @param {string} [opts.noiseKey]   this Emkay's static X25519 private key (hex)
  * @param {string} [opts.serverKey]  the hub's static Noise key (hex), pinned
  * @param {boolean} [opts.noise]     this hub did Noise before: refuse the old handshake
- * @param {string} [opts.siteId]
+ * @param {string} [opts.siteId]   where this Emkay stands; without one: a site of its own (ownSite)
  * @param {string} [opts.sessionId]  must not be "default"
  * @param {string} [opts.lang]
  * @param {string} [opts.useragent="Emkay"]
@@ -158,7 +166,7 @@ async function derivePsk(argon2idAsync, password, nodeId) {
 export class HiveMindClient extends EventTarget {
   constructor(opts) {
     super();
-    this.opts = { port: 5678, path: "", ssl: true, useragent: "Emkay", siteId: "emkay", lang: "en-US", ...opts };
+    this.opts = { port: 5678, path: "", ssl: true, useragent: "Emkay", siteId: "", lang: "en-US", ...opts };
     this.opts.sessionId ||= globalThis.crypto.randomUUID();
     if (this.opts.sessionId === "default") throw new Error('session "default" is for admins');
     this.key = null;        // CryptoKey once the old handshake is done
@@ -401,6 +409,7 @@ export class HiveMindClient extends EventTarget {
   }
 
   async _sayHello() {
+    this.opts.siteId ||= await ownSite(this.opts.key);
     await this._send({ msg_type: "hello", payload: {
       session: { session_id: this.opts.sessionId, lang: this.opts.lang, site_id: this.opts.siteId },
       site_id: this.opts.siteId,

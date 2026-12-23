@@ -45,8 +45,7 @@ export function guiWebSpeech() {
 }
 
 /** Where Emkay's own buttons go in ovos-gui-web's shell, in order. */
-const SHELL_PLACES = [["happened", "top-left"], ["privacy-chip", "top-right"], ["menu-button", "top-right"],
-  ["mic", "bottom"], ["keyboard", "bottom-right"]];
+const SHELL_PLACES = [["mic", "bottom"], ["keyboard", "bottom-right"]];
 
 /** The faces ovos-gui-web brings, for ⚙ → Screen. */
 export const GUI_WEB_FACES = [["emkay", "Emkay"], ["visage", "Visage"], ["mark1", "Mark 1"],
@@ -108,7 +107,7 @@ function webPages(host) {
 }
 
 /** `host` is window.emkayScreen. Resolves to the display (its setFace switches the face). */
-export async function showGuiWeb(host, { light = false, onFacePicker, screen } = {}) {
+export async function showGuiWeb(host, { light = false, onFacePicker, screen, corners = null, t, lang } = {}) {
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = "gui-web/ovos-gui-web.css";
@@ -196,7 +195,7 @@ export async function showGuiWeb(host, { light = false, onFacePicker, screen } =
     motion: light ? "cut" : "full",
     onFault: (m) => console.warn("[gui-web]", m),
   });
-  // Emkay's corners and buttons go into ovos-gui-web's shell places (#1): the page then measures the room they
+  // Emkay's own buttons (the microphone, the keyboard) go into ovos-gui-web's shell places (#1): the page then measures the room they
   // take, instead of the fixed edges Emkay used to give it.
   for (const [id, slot] of SHELL_PLACES) {
     const el = document.getElementById(id);
@@ -204,8 +203,25 @@ export async function showGuiWeb(host, { light = false, onFacePicker, screen } =
     el.classList.add("in-shell");
     display.shell.place(slot, el);
   }
+  // the corners, as any distribution says them (ovos-gui-web's corners' spec, #13): chips and ⚙ in Emkay's words
+  const cornersOn = corners ? lib.mountCorners(display, corners, { t, lang: lang?.() }) : null;
+  // whether what Emkay says is seen in its speech bubble now: bubbles on, and no page in the way of them
+  const surface = root.querySelector(".gui1-display");
+  const bubbling = () => guiWebSpeech() !== "off" && !!surface && !(surface.classList.contains("content") && !surface.classList.contains("speaking-page"));
+  let bubbles = bubbling(), bubblesListener = null;
+  const bubblesNow = () => {
+    if (bubbling() === bubbles) return;
+    bubbles = !bubbles;
+    bubblesListener?.(bubbles);
+  };
+  if (surface) new MutationObserver(bubblesNow).observe(surface, { attributes: true, attributeFilter: ["class"] });
   return {
     display,
+    /** Whether what is said shows in a speech bubble now, and a listener for when that changes (dev.js: Emkay Blocks). */
+    get bubbles() { return bubbles; },
+    onBubbles(fn) { bubblesListener = fn; },
+    /** The corners (ovos-gui-web mountCorners): `render()` draws them again in a new language. */
+    corners: cornersOn,
     /** ovos-gui-web's library: the control panel's pages and menu drawn on the screen (app.js, panelOnScreen). */
     lib,
     setFace(name) {
@@ -216,6 +232,7 @@ export async function showGuiWeb(host, { light = false, onFacePicker, screen } =
     setSpeech(mode) {
       try { localStorage.setItem(SPEECH_KEY, mode); } catch {}
       display.setSpeech(mode);
+      bubblesNow();
     },
     /** The map's tiles come from OpenStreetMap; kept off the internet ("only on this device"), a map is its place's name. */
     mapOnline(on) {

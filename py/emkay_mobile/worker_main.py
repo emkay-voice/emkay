@@ -94,7 +94,12 @@ def start(js_post, user_config=None) -> str:
     privacy_page.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     _start_media_service(bus)
     _ha_music_without_link(bus)
-    _attach_media_peer(bus)
+    _attach_media_bus(bus)
+    try:   # the home's buttons once the house lends its home (house_home.py)
+        from . import house_home
+        house_home.start(bus, _pip)
+    except Exception as e:   # noqa: BLE001 – a nicety
+        print(f"[emkay] home buttons not watched: {e!r}")
     boot.report("boot.services", 0.6)
     # the phone's "hardware", also kiosk and local only (#23): the skills
     # send hardware-neutral bus messages, the plugin does the browser part
@@ -200,18 +205,22 @@ def _ha_music_without_link(bus):
         bus.on(f"ovos.ha.music.{kind}", lambda m, k=kind: answer(m, k))
 
 
-def _attach_media_peer(bus):
+def _attach_media_bus(bus):
     """ovos-media-provider-peer (the house's music, #208) asks peers over the
-    bus. Given none, it makes its own client of OVOS' messagebus - which a
+    bus, and ovos-media-provider-my-radio ("spil radio") hears what is played
+    and answers the control panel's page. Given none, it makes its own client of OVOS' messagebus - which a
     browser doesn't have: every "play ..." then waited 10 s for it to
     connect and more for answers that never came (~40 s before a song
     played, longer than media_browser waits on CI). Its attach() takes the
-    bus a host has at hand: Emkay's."""
-    try:
-        import ovos_media_provider_peer
-    except ImportError:
-        return
-    ovos_media_provider_peer.attach(bus)
+    bus a host has at hand: Emkay's. Both take it the same way."""
+    for name in ("ovos_media_provider_peer",
+                 # "spil radio": hears what is played, and the control panel's page
+                 "ovos_media_provider_my_radio"):
+        try:
+            module = __import__(name)
+        except ImportError:
+            continue
+        module.attach(bus)
 
 
 def _start_media_service(bus):
@@ -288,6 +297,8 @@ _STATE_TOPICS = {
     # the x-ray (ovos-xray, web/xray.js): each sentence step by step, and a
     # skill opening or closing the screen
     "ovos.xray.turn", "ovos.xray.show", "ovos.xray.hide", "ovos.xray.recording",
+    # ovos-skill-home-panel: whether there is a home with things to show – the screen's ⌂ button comes and goes
+    "ovos.homepanel.available", "ovos.homepanel.shown", "ovos.homepanel.hidden",
 }
 
 
@@ -909,6 +920,25 @@ def set_profile(name: str) -> str:
     #210): JSON {profile}. The page starts again for it to take effect."""
     from . import profile
     return json.dumps({"profile": profile.apply(str(name))})
+
+
+def store_installed() -> str:
+    """JSON list of the skills and plugins installed here (not those that came with Emkay), by package name: for the
+    store shown in Emkay, so its "Get" says Installed (whole.installed_skills)."""
+    from . import whole
+    return json.dumps(whole.installed_skills())
+
+
+def atlas_names() -> str:
+    """JSON list of the packages here that OVOS Atlas may know – OVOS' own, Emkay's, every skill and plugin, those
+    that came with Emkay too – by package name: for Emkay Dev's "This Emkay on the map" (the atlas' #only=)."""
+    import importlib.metadata as md
+    out = set()
+    for d in md.distributions():
+        name = str(d.metadata.get("Name") or "").replace("_", "-").lower()
+        if name.startswith(("ovos", "skill-", "emkay", "neon-", "hivemind")) or "-plugin" in name or "-skill" in name:
+            out.add(name)
+    return json.dumps(sorted(out))
 
 
 def gh_installed() -> str:

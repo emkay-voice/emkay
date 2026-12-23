@@ -48,7 +48,12 @@
 //                                   variables|evaluate, …}
 //
 //   from Emkay  {emkayDev: 1, op, ...}
-//     hello  {version, ready, lang} the answer to hello, and once OVOS is up
+//     hello  {version, ready, lang, bubbles}
+//                                   the answer to hello, and once OVOS is up;
+//                                   bubbles: what Emkay says is seen in its
+//                                   speech bubble (on, and no page in the way),
+//                                   so the page needn't write it too (blocks)
+//     screen {bubbles}              … and when that changes
 //     result {id, ok, result|error} the answer to an op with an id
 //     bus    {raw}                  every bus message (JSON string)
 //     log    {record}               an OVOS log line (dev.py)
@@ -99,9 +104,11 @@ const allowed = (origin) => origin === location.origin || ALLOWED.some((re) => r
  * @param {(fn: (raw: string) => void) => void} emkay.onMessage  every bus message
  * @param {(kind: string, fn: (d: object) => void) => void} emkay.on  the brain's events
  * @param {(fn: (q: object) => void) => void} emkay.onHappened  a question is done (app.js afterQuestion)
+ * @param {() => boolean} emkay.bubbles  whether what Emkay says shows in a speech bubble now
+ * @param {(fn: (on: boolean) => void) => void} emkay.onBubbles  that changed
  * @param {(text: string) => Promise<void>} emkay.ask  a typed question, as from Emkay's own keyboard (so `happened` follows)
  */
-export function startDev({ call, ready, lock, onMessage, on, onHappened, ask }) {
+export function startDev({ call, ready, lock, onMessage, on, onHappened, ask, bubbles, onBubbles }) {
   // Emkay's build (build.json, tools/build_site.py), for the extension to show
   let version = "";
   fetch("build.json", { cache: "no-cache" }).then((r) => r.json())
@@ -126,6 +133,7 @@ export function startDev({ call, ready, lock, onMessage, on, onHappened, ask }) 
   on("devlog", (d) => send({ op: "log", record: JSON.parse(d.payload) }));
   on("activity", (d) => { try { send({ op: "activity", event: JSON.parse(d.payload) }); } catch {} });
   onHappened((q) => send({ op: "happened", ...q }));
+  onBubbles((on) => send({ op: "screen", bubbles: on }));
   // Emkay Terminal in Emkay Code (code#25): what its sessions write, and what they ask for
   on("term", (d) => {
     let data64;
@@ -169,11 +177,11 @@ export function startDev({ call, ready, lock, onMessage, on, onHappened, ask }) 
       };
     }
     up = true;
-    send({ op: "hello", version, ready: true, lang: await call("dev_lang") });
+    send({ op: "hello", version, ready: true, lang: await call("dev_lang"), bubbles: bubbles() });
   });
 
   const ops = {
-    hello: async () => ({ version, ready: up, lang: up ? await call("dev_lang") : null }),
+    hello: async () => ({ version, ready: up, lang: up ? await call("dev_lang") : null, bubbles: bubbles() }),
     // kind "plugin" (a PHAL plugin): entry is its opm.phal "module:Class"
     load: async ({ skillId, files, requirements, kind, entry }) => {
       await ready;

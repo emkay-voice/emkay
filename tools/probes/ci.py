@@ -66,6 +66,20 @@ PROBES = [
         r"restart button: Restart to use en-US",
         r"after restart: .*intents-en-US",
     ]),
+    # the store's "Get" (#396): one page with the store's words, the first code asked for on the screen,
+    # the panel's installer, what to say to it, and installed already when opened again
+    ("store_install_browser.mjs", {}, [URL, "ovos-skill-number-facts", "Numbers"], [
+        r"ok   Get opens one page on the screen",
+        r"ok   it says what it is: Numbers",
+        r"ok   the control panel itself is not opened",
+        r"ok   no code yet: Install asks for one first",
+        r"ok   then the install page again",
+        r"ok   Numbers is installed",
+        r"ok   it says what to say to it",
+        r"ok   the skill is loaded",
+        r"ok   the control panel sees that something was installed",
+        r"ok   opened again, it says it is installed already",
+    ]),
     ("install_browser.mjs", {}, [URL, "ovos-skill-number-facts", "tell me a fact about the number 7"], [
         r"install finished: state=done returncode=0",
         r"new: ovos-skill-number-facts\.openvoiceos",
@@ -85,7 +99,7 @@ PROBES = [
     # went; heard, understood with skill and pipeline, answered, and who
     # answered in words, from the bus as it happens
     ("activity_browser.mjs", {}, [], [
-        r"corner: corner happened .*(unmatched|answered)",
+        r"corner: gui-chip happened .*(unmatched|answered)",
         r"setup: Hears with: \S+ – ",
         r"understood: Date time: what_time_is_it \[via ovos-",
         r"understood: Geography: capital_of",
@@ -175,6 +189,29 @@ PROBES = [
     ("noanswer_browser.mjs", {"QUESTIONS": "what is 17 times 23|what is the capital of australia"}, [], [
         r'"what is 17 times 23": said \[[^\]]*391',            # the skills Emkay adds
         r'"what is the capital of australia": said \[[^\]]*Canberra',
+    ]),
+    # Inside Voice: a room that is quiet, then loud, then quiet – decibels, the
+    # meter on the screen, the face, "shh" – and the measuring costs next to nothing
+    ("noise_browser.mjs", {}, [], [
+        r'"how loud are we": said \["About [0-9]+ decibels',
+        r"the meter is on the screen",
+        r"too loud: \[\('ovos\.noise\.loud', [67][0-9]\)",
+        r"shh: \[\('mycroft\.audio\.play_sound', 'shh\.wav'\)",
+        r"calm again: ",
+        r"cost: [0-2]\.[0-9]+ ms for 0\.32 s of sound",
+    ]),
+    # the media player gives way to a skill that has the sentence, and keeps
+    # the music though a skill has an open "play {something}" (#433) – once
+    # Padatious has its intents, some seconds after the boot
+    ("py_browser.mjs", {"SLEEP_MS": "20000", "PY": """
+from emkay_mobile import boot
+ocp = boot._manager.intents.pipeline_plugins["ovos-ocp-pipeline-plugin"]
+said = ("start karaoke", "start some breathing exercises", "play some jazz", "start the radio", "play the news", "play p3", "start playing music", "put on some music", "turn on the light", "when does it start getting dark")
+" | ".join(f"{u}: {'media' if ocp.match_high([u], 'en-US', None) else 'a skill'}" for u in said)
+"""}, [], [
+        r"start karaoke: a skill \| start some breathing exercises: a skill",
+        r"play some jazz: media \| start the radio: media \| play the news: media \| play p3: media \| start playing music: media",
+        r"put on some music: media \| turn on the light: a skill \| when does it start getting dark: a skill",      # #440
     ]),
     # taps (#279): the face and pages that only show something listen; a
     # page with controls of its own keeps its taps

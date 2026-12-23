@@ -54,15 +54,8 @@
   </div>
   <form id="type" class="type" hidden><input id="type-text" data-i18n-placeholder="type" autocomplete="off"></form>
   <button id="keyboard" class="keyboard" data-i18n-aria="keyboard" hidden>⌨</button>
-  <!-- The three corners (#149), one job each, all alike: faint at rest,
-       opening up with a short word when something happens, and a tap opens
-       what the icon is about. Left: what just happened. Right: where Emkay
-       hears, speaks and thinks – and ⚙, Emkay's settings. -->
-  <!-- what Emkay heard last, and how it went (happened.js) -->
-  <button id="happened" class="corner happened" hidden></button>
-  <button id="menu-button" class="corner menu-button" data-i18n-aria="menu" hidden>⚙</button>
-  <!-- where Emkay hears, speaks and thinks; "local only" is its green shield (privacy.js) -->
-  <button id="privacy-chip" class="corner privacy-chip" hidden></button>
+  <!-- The three corners (#149) are ovos-gui-web's: What happened?, where Emkay hears, speaks and thinks, and ⚙
+       (app.js corners). -->
   <!-- passing messages, one place under the corners: a model download, the
        device's speech not ready yet (app.js modelStatus, speechWait) -->
   <div id="notices" class="notices">
@@ -149,7 +142,6 @@
        left this device (privacy.js). Each line opens where it is changed. -->
   <div id="where" class="menu" hidden>
     <div class="menu-card">
-      <button id="where-close" class="card-x" data-i18n-aria="close">×</button>
       <h2 class="card-title" data-i18n="privacy.title"></h2>
       <!-- locked: what is chosen shows; going offline and online never needs the code -->
       <p id="where-lock" class="lock-bar" hidden><span></span>
@@ -270,6 +262,11 @@
         <img src="menu/terminal.svg" alt="">
         <span><b data-i18n="menu.terminal"></b><small data-i18n="menu.terminal.hint"></small></span>
       </button>
+      <!-- OVOS Atlas' map of what is installed here (emkay-voice/atlas: #only=, #title=, &bare=1) -->
+      <button id="menu-atlas" class="menu-item">
+        <img src="menu/atlas.svg" alt="">
+        <span><b data-i18n="menu.atlas"></b><small data-i18n="menu.atlas.hint"></small></span>
+      </button>
       <!-- the log on the screen (screenlog.js), for a device without a console -->
       <button id="menu-log" class="menu-item">
         <img src="menu/activity.svg" alt="">
@@ -304,8 +301,7 @@
   <!-- What happened? (activity.js, #50, #149): one card per question – what
        was heard, who answered, what was said, what left this device – live -->
   <div id="activity" class="menu" hidden>
-    <div class="menu-card activity-card">
-      <button id="activity-close" class="card-x" data-i18n-aria="close">×</button>
+    <div class="menu-card">
       <h2 class="with-icon"><img src="menu/activity.svg" alt=""><span data-i18n="act.title"></span></h2>
       <p class="small" data-i18n="act.intro"></p>
       <div id="activity-list" class="activity-list" aria-live="polite"></div>
@@ -365,6 +361,12 @@
   <!-- the skill store (store.emkay.ai) inside Emkay: "Get" posts the
        package here (app.js), so it installs in this Emkay; its own
        "Back to Emkay" button closes it -->
+  <!-- OVOS Atlas' map of this Emkay, over the face (app.js, Emkay Dev → This Emkay on the map) -->
+  <div id="atlas" class="panel" hidden>
+    <iframe id="atlas-frame" title="OVOS Atlas"></iframe>
+    <button id="atlas-close" class="panel-close" data-i18n-aria="close">×</button>
+  </div>
+
   <div id="store" class="panel" hidden>
     <iframe id="store-frame" title="Emkay skill store"></iframe>
   </div>
