@@ -635,6 +635,11 @@ def adapt_ovos():
       (padaos.Regexes.built_prefilter). Regex compilation is about ten times
       slower in WebAssembly, so the warm-up cost minutes of boot to save
       milliseconds per query. It is left out.
+    * padatious (2.3.7): a minute after the last registration its worker trains
+      the models again that the lines of other skills made stale, and until
+      then it waits in time.sleep. Both hold this one thread, so nothing was
+      answered meanwhile. The networks come trained with every default skill's
+      lines, so the refresh is left out: they answer as they did before 2.3.7.
     * ovos-workshop: scheduler requests go out from the event loop instead of
       from a thread that waits on a queue forever (_send_to_scheduler above).
     * ovos-workshop: get_response asks its question but does not wait for
@@ -664,6 +669,11 @@ def adapt_ovos():
     try:
         from ovos_padatious.opm import PadatiousPipeline
         PadatiousPipeline._warm_prefilters = lambda self, lang: None
+    except ImportError:
+        pass
+    try:
+        from ovos_padatious.intent_container import IntentContainer
+        IntentContainer.needs_refresh = property(lambda self: False)
     except ImportError:
         pass
     try:
