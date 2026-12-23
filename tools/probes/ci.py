@@ -206,12 +206,12 @@ PROBES = [
     ("py_browser.mjs", {"SLEEP_MS": "20000", "PY": """
 from emkay_mobile import boot
 ocp = boot._manager.intents.pipeline_plugins["ovos-ocp-pipeline-plugin"]
-said = ("start karaoke", "start some breathing exercises", "play some jazz", "start the radio", "play the news", "play p3", "start playing music", "put on some music", "turn on the light")
+said = ("start karaoke", "start some breathing exercises", "play some jazz", "start the radio", "play the news", "play p3", "start playing music", "put on some music", "turn on the light", "when does it start getting dark")
 " | ".join(f"{u}: {'media' if ocp.match_high([u], 'en-US', None) else 'a skill'}" for u in said)
 """}, [], [
         r"start karaoke: a skill \| start some breathing exercises: a skill",
         r"play some jazz: media \| start the radio: media \| play the news: media \| play p3: media \| start playing music: media",
-        r"put on some music: media \| turn on the light: a skill",      # #440
+        r"put on some music: media \| turn on the light: a skill \| when does it start getting dark: a skill",      # #440
     ]),
     # taps (#279): the face and pages that only show something listen; a
     # page with controls of its own keeps its taps

@@ -51,6 +51,12 @@ SAYS_PUT = {
 }
 #: what "sæt … på" and "mach … an" leave behind once the verb is another
 ON = {"da": "på", "de": "an|auf", "nl": "op|aan"}
+#: "when does the film start", "quand démarre le film", "wanneer start de film":
+#: OCP has "start {query}" anywhere in a sentence, but this asks for a time
+ASKS_WHEN = re.compile(
+    r"(?:(?:tell me|dis-moi|dimmi|dime|digues-me|diz-me|sag mir|fortæl mig|zeg me|säg mig)\s+)?"
+    r"(?:when|when's|what time|wann|um wie viel uhr|hvornår|hvad tid|när|wanneer|hoe laat|quand|à quelle heure|"
+    r"cuándo|a qué hora|cando|a que horas?|quan|a quina hora|quando|a che ora|noiz|zer ordutan)\b", re.I)
 #: the sound itself is the volume's
 VOLUME = (r"volum\w*|bolumen\w*|lautstärke|lydstyrken?|lyden|ljudet|den ton|le son|het geluid|el so|el sonido|"
           r"o som|o son|soinua|the sound")
@@ -116,6 +122,8 @@ def install():
         return
 
     def match_high(self, utterances, lang, message=None):
+        if ASKS_WHEN.match(utterances[0].strip(" ¿")):
+            return None
         found = original(self, utterances, lang, message)
         asked = [utterances[0].lower()]
         if found is None:
