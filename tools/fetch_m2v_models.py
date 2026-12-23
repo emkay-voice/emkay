@@ -58,17 +58,17 @@ def cut(full: Path, dst: Path, lang: str) -> int:
     from tokenizers import Tokenizer
     from wordfreq import top_n_list
     tokenizer = Tokenizer.from_file(str(full / "tokenizer.json"))
+    table = json.loads((full / "tokenizer.json").read_text(encoding="utf-8"))
+    vocab = table["model"]["vocab"]          # [[token, score], …], a token's id is its place
     sentences = skill_sentences(lang)
     print(f"{lang}: {len(sentences)} of the skills' own lines")
-    vocab = tokenizer.get_vocab()
     # [PAD] and [UNK], and the single letters, so no word is without a token
-    keep = {0, 1} | {i for t, i in vocab.items() if len(t) == 1 and t.isprintable() and ord(t) < 0x250}
+    keep = {0, 1} | {i for i, (t, _) in enumerate(vocab) if len(t) == 1 and t.isprintable() and ord(t) < 0x250}
     for texts in (sentences, [s.lower() for s in sentences], top_n_list(lang, COMMON_WORDS)):
         for encoded in tokenizer.encode_batch(texts, add_special_tokens=False):
             keep.update(encoded.ids)
     ids = sorted(keep)
-    table = json.loads((full / "tokenizer.json").read_text(encoding="utf-8"))
-    table["model"]["vocab"] = [table["model"]["vocab"][i] for i in ids]
+    table["model"]["vocab"] = [vocab[i] for i in ids]
     (dst / "tokenizer.json").write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
     tensors = load_file(full / "model.safetensors")
     save_file({name: t[ids] if t.shape[0] == len(vocab) else t for name, t in tensors.items()},
