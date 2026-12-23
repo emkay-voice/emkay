@@ -113,6 +113,9 @@ emits:
     when: the wake word was heard (as the listener says it)
   speak:
     when: speaks a line itself (a tapped answer said back)
+  ovos.xray.screen:
+    when: 'the page has started, where the x-ray is: a screen that can show it is here'
+    data: '{id, on}'
 listens:
   complete_intent_failure:
     does: shows in "what happened" that no skill understood the sentence
@@ -292,3 +295,79 @@ listens:
     does: 'speaks a line: the dialog transformers, the TTS plugin, the TTS transformers, then the page plays it'
   stop:
     does: stops speaking and what is on the screen
+  emkay.lang:
+    does: the page follows a new language, or new speech plugins, from the settings
+    data: '{lang, stt_module, speech_route}'
+  emkay.listen_mode:
+    does: the page follows the listening mode (wakeword, hybrid, continuous, sleeping)
+    data: '{mode}'
+  emkay.privacy:
+    does: the control panel's privacy page asks the page to start again (Emkay Light) or to clear its network log
+    data: '{restart} or {clear}'
+  emkay.room:
+    does: 'which audio transformers want the sound of the room: the page sends it to them, and the privacy chip says so'
+    data: '{names}'
+  emkay.speech.waiting:
+    does: shows that the device's own speech isn't ready yet, and offers the servers for the moment
+  emkay.wakeword:
+    does: the page listens for a new wake word from the settings
+    data: '{wake_word, hotword}'
+  hive.policy.denied:
+    does: 'as an Emkay of the house: the house refused a question. Two in a row, and it says the house no longer accepts it'
+  intent.service.skills.activated:
+    does: 'hybrid listening: a skill in a conversation keeps it open'
+  mycroft.gui.connected:
+    does: 'the page''s own screen says hello: ovos-gui sends it what is shown now'
+  ovos.assist.ping:
+    does: 'with the Home Assistant link: answers whether Home Assistant''s Assist can be asked'
+  ovos.assist.recognize:
+    does: 'with the Home Assistant link: whether Assist understands a sentence, nothing is done'
+    data: '{utterance, lang}'
+    reply: '{match, intent}'
+  ovos.assist.process:
+    does: 'with the Home Assistant link: has Assist do what the sentence says'
+    data: '{utterance, lang}'
+    reply: '{speech, response_type, conversation_id}'
+  ovos.attention:
+    does: 'as an Emkay of the house: a skill there needs you now, shown as a notification while Emkay is hidden'
+  ovos.attention.clear:
+    does: takes a notification away again
+    data: '{id}'
+    reply: '{id, cleared: true}'
+  ovos.attention.status:
+    does: answers whether notifications can be shown
+    reply: '{notifications, badge, visible}'
+  ovos.emkay.privacy.get:
+    does: 'control panel''s privacy page: where Emkay hears, speaks and thinks'
+    reply: '{hear, voice, think, room, local_only …}'
+  ovos.emkay.privacy.change:
+    does: 'control panel: changing where it hears, speaks or thinks, which only Emkay''s own screen can open'
+    reply: '{error}'
+  ovos.emkay.privacy.local:
+    does: 'control panel: local only on or off (sent on as ovos.local_only)'
+    data: '{enabled}'
+    reply: as ovos.emkay.privacy.get
+  ovos.emkay.privacy.light:
+    does: 'control panel: Emkay Light on or off, from when Emkay starts again'
+    data: '{enabled}'
+    reply: as ovos.emkay.privacy.get
+  ovos.emkay.privacy.net:
+    does: 'control panel: what was sent out today, by service'
+    reply: '{services, calls, size, blocked, items}'
+  ovos.emkay.privacy.net.file:
+    does: 'control panel: the network log as a file'
+    reply: '{file: base64}'
+  ovos.emkay.privacy.net.clear:
+    does: 'control panel: empties the network log'
+    reply: '{}'
+  ovos.karaoke.lyrics:
+    does: 'while Emkay sings: the line under the face'
+    data: '{line, mode}'
+  ovos.karaoke.ended:
+    does: 'the song is over: the line under the face goes away'
+  ovos.midi.pcm:
+    does: plays the sound ovos-phal-plugin-midi made, in the page
+  recognizer_loop:record_stop:
+    does: stops a recording
+  search.populate:
+    does: 'as an Emkay of the house: more songs for the queue, from its OCP'
