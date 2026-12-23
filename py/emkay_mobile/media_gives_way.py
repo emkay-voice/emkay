@@ -18,16 +18,20 @@ some breathing exercises" is the exercise coach's, word for word, and in
 """
 import re
 
+#: Padatious is this sure only of a sentence a skill has word for word, slots
+#: aside. A guess isn't enough: it takes "start playing music" for an alarm
+WORD_FOR_WORD = 0.999
+
 
 def _words(text) -> list:
     """Words and single digits: Padatious gives "p3" back as "p 3"."""
     return re.findall(r"[^\W\d_]+|\d", str(text).lower())
 
 
-def knows_it(utterance: str, match) -> bool:
+def knows_it(utterance: str, slots: dict) -> bool:
     """Does the skill's sentence have more than one word of its own, beside its {slots}?"""
     own = _words(utterance)
-    for key, value in (getattr(match, "match_data", None) or {}).items():
+    for key, value in (slots or {}).items():
         if key in ("utterance", "utterances", "lang") or not isinstance(value, str):
             continue
         for word in _words(value):
@@ -60,9 +64,9 @@ def install():
             return found
         try:
             padatious = _padatious()
-            skill = padatious and padatious.match_high(utterances, lang, message)
-            if skill and knows_it(utterances[0], skill):
-                print(f"[emkay] not the media player's: {skill.match_type} has the sentence")
+            skill = padatious and padatious.calc_intent([u.lower() for u in utterances], lang, message)
+            if skill and skill.conf >= WORD_FOR_WORD and knows_it(utterances[0], skill.matches):
+                print(f"[emkay] not the media player's: {skill.name} has the sentence")
                 return None
         except Exception as e:      # playing must not fail on this
             print(f"[emkay] could not ask the skills before playing: {e!r}")
