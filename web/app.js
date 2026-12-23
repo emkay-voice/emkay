@@ -22,6 +22,7 @@ import { createPrivacy } from "./privacy.js";
 import { createXray } from "./xray.js";
 import { createSound, micAudio } from "./sound.js";
 import { createAttention } from "./attention.js";
+import { createDocuments } from "./document.js";
 import { createLock } from "./lock.js";
 import { createTerminal } from "./terminal.js";
 import * as readySetup from "./setup.js";
@@ -1756,6 +1757,7 @@ function onPhal(msg) {
   if (msg.request === "kiosk") return onKiosk(msg.message);   // ovos-skill-kiosk
   if (msg.request === "sound") return sound.answer(msg.message, busSend);   // the panel's microphone and speaker (#128)
   if (msg.request === "attention") return attention.answer(msg.message);   // a skill needs you now (#173)
+  if (msg.request === "document") return documents.answer(msg.message);   // print a page a skill made (Bricks' order slip)
   if (msg.request === "local_only") { privacy.localOnly(!!msg.enabled); localOnlySwitch(); return; }
   if (deviceRequest(msg)) return;   // power, camera (device.js)
   speaker.setVolume(msg);
@@ -2454,6 +2456,10 @@ const sound = createSound({ t, $,
 
 /** A skill needs you while Emkay is behind other windows (attention.js, #173). */
 const attention = createAttention({ t, send: (type, data) => busSend(type, data),
+  tapToDo: (label, action) => tapToDo(label, action) });
+
+/** A skill made a page to print – Bricks' order slip (document.js). */
+const documents = createDocuments({ t, send: (type, data) => busSend(type, data),
   tapToDo: (label, action) => tapToDo(label, action) });
 
 /** The face, and how the screen shows things (ovos-gui-web, gui-web.js): chosen

@@ -273,7 +273,7 @@ ovos-control-panel>=0.0.1a119   # pages of skills installed while it runs, witho
 ovos-stt-plugin-browser
 ovos-tts-plugin-piper-browser>=0.1.0
 ovos-tts-plugin-browser>=0.1.0   # the browser's own voices (#152)
-ovos-phal-plugin-browser>=0.1.4   # the sensors that ask (off until turned on), attention (#173), camera presence, MIDI keyboards
+ovos-phal-plugin-browser>=0.1.5   # the sensors that ask (off until turned on), attention (#173), camera presence, MIDI keyboards, printing a page a skill made
 ovos-audio-plugin-browser>=0.3.1   # its ovos-media players: audio in the page (file:// tracks too, #108), and video on the screen (boot.py v23)
 ovos-stt-plugin-whisper-browser>=0.1.0   # "light" (boot.py v17)
 
