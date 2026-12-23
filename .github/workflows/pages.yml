@@ -237,7 +237,7 @@ jobs:
         run: node tools/re_seed.mjs intents
       - name: Fetch one m2v model per language
         run: |
-          pip install -q huggingface_hub
+          pip install -q huggingface_hub safetensors numpy tokenizers wordfreq
           langs=$(ls intents | sed 's/^intents-//')
           echo "languages: $langs"
           python tools/fetch_m2v_models.py m2v $langs
