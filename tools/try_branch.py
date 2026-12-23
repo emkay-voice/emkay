@@ -64,6 +64,8 @@ def main():
         print(f"  note: this checkout is not built on {info.get('commit')} – web/ and the bundle may not fit together")
     if not (WEB / "gui-web/ovos-gui-web.js").is_file():
         print("  note: web/gui-web/ is missing – run python3 tools/fetch_gui_web.py first")
+    if not (WEB / "vendor/ovos-bus-names.mjs").is_file():
+        print("  note: web/vendor/ovos-bus-names.mjs is missing – run python3 tools/fetch_bus_names.py first")
     body_texts = texts()
 
     class Handler(http.server.BaseHTTPRequestHandler):

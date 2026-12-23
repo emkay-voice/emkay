@@ -50,12 +50,6 @@ export function createActivity({ on, call, t, $, el }) {
     if (msg.type === "recognizer_loop:record_begin" || msg.type === "recognizer_loop:wakeword") lastRecord = now;
     // typed or spoken: an utterance soon after the microphone opened was spoken
     if (msg.type === "recognizer_loop:utterance") msg.spoken = now - lastRecord < 30000;
-    // "speak" and "ovos.utterance.speak" mirror each other: one line per sentence
-    if (msg.type === "speak" || msg.type === "ovos.utterance.speak") {
-      msg.type = "speak";
-      const prev = events.findLast?.((e) => e.msg.type === "speak");
-      if (prev && now - prev.t < 3000 && prev.msg.data?.utterance === msg.data?.utterance) return;
-    }
     // the voice fell back to another plugin: the sentence just said was spoken by that one
     if (msg.type === "emkay.speech.interim" && msg.data?.what === "tts" && msg.data?.using === "fallback") {
       const said = events.findLast?.((e) => e.msg.type === "speak" && now - e.t < 20000);
@@ -104,7 +98,6 @@ export function createActivity({ on, call, t, $, el }) {
           [d.pipeline_id && t("act.via", { pipeline: d.pipeline_id }), slots].filter(Boolean).join(" · ")];
       }
       case "complete_intent_failure":
-      case "ovos.intent.unmatched":
         return ["understood", "✗", t("act.unmatched"), ""];
       case "mycroft.skill.handler.error":
         return ["understood", "✗", t("act.error", { skill: skill(msg.skill_id || d.name), error: d.exception || d.error || "" }), ""];

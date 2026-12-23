@@ -26,7 +26,7 @@ sys.path.insert(0, str(REPO / "tools"))
 from build_site import locale_texts  # noqa: E402
 
 #: what a quick test build may change; anything else needs a whole build
-QUICK = ("web/", "locale/", "tools/fetch_gui_web.py", "tools/probes/", "docs/",
+QUICK = ("web/", "locale/", "tools/fetch_gui_web.py", "tools/fetch_bus_names.py", "tools/probes/", "docs/",
          "README.md", ".gitignore")
 
 

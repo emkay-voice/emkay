@@ -9,5 +9,6 @@ plan.json
 *.log
 package-lock.json
 web/gui-web/
+web/vendor/
 wheelhouse.new/
 wheelhouse.old/
