@@ -14,11 +14,15 @@
  * played – the house lends its music over https – or else the same address
  * over https, as many radio stations answer there too. When a stream doesn't
  * work, the next result is played.
+ *
+ * "Play some music" (ovos-skill-my-music) goes on: when a song ends, the next
+ * of its songs plays. After "play Kim Larsen's Papirsklip" there is silence.
  */
 const NS = "ovos.common_play.";
 const PLAYER = "ovos.audio.browser.";
 const STOPPED = 0, PLAYING = 1, PAUSED = 2;      // OVOS' PlayerState
 const TRIES = 4;
+const GOES_ON = "my-music";  // whose results are one after the other, not one to choose
 const OTHERS_MS = 1500;      // the other results come right after the one to play
 
 /**
@@ -29,7 +33,7 @@ export function createHouseMusic({ toPage, toHouse, secure = globalThis.location
   let queue = [], now = null, state = STOPPED, tries = 0, waiting = null;
 
   const playable = (t) => /^https?:/.test(t?.uri || "") && !(secure && t.uri.startsWith("http:"));
-  const tell = (s) => { state = s; toHouse(NS + "status.response", { player_state: s }); };
+  const tell = (s, more) => { state = s; toHouse(NS + "status.response", { player_state: s, ...more }); };
 
   function start(track) {
     now = track;
@@ -46,8 +50,19 @@ export function createHouseMusic({ toPage, toHouse, secure = globalThis.location
   /** The result after this one – first those with the same title, when it didn't work. */
   function another(sameFirst) {
     const at = queue.findIndex((t) => t.uri === (now?.asked || now?.uri));
-    const after = queue.slice(at + 1).filter(playable);
+    let after = queue.slice(at + 1).filter(playable);
+    // other catalogs' results are in between: a mix of three hours isn't the next song
+    if (now?.skill_id === GOES_ON) after = after.filter((t) => t.skill_id === GOES_ON);
     return (sameFirst && after.find((t) => t.title === now?.title)) || after[0] || null;
+  }
+
+  /** The song is over: the next one, when it is music that goes on. The house hears which, for "I like this song". */
+  function ended() {
+    const next = now.skill_id === GOES_ON ? another(false) : null;
+    if (!next) return stop();
+    tries = 0;
+    start(next);
+    tell(PLAYING, { media: next });
   }
 
   function stop() {
@@ -116,7 +131,11 @@ export function createHouseMusic({ toPage, toHouse, secure = globalThis.location
       if (!now || d.uri !== now.uri) return true;
       if (d.state === "playing" && state !== PLAYING) tell(PLAYING);
       else if (d.state === "paused" && state !== PAUSED) tell(PAUSED);
-      else if (d.state === "ended") stop();
+      else if (d.state === "ended") {
+        // a moment later, as with an error
+        const was = now;
+        setTimeout(() => { if (now === was) ended(); }, 0);
+      }
       else if (d.state === "error") {
         console.warn("[emkay] music from the house:", d.error);
         // a moment later: media.js forgets the address right after it has said so
