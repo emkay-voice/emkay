@@ -71,6 +71,8 @@ def _hook_logging():
     each with its own stdout handler and propagate off, so a handler on the
     root logger never sees them. Hooking Logger.callHandlers sees them all.
     """
+    if getattr(logging.Logger.callHandlers, "emkay_dev", False):
+        return
     original = logging.Logger.callHandlers
 
     def call_handlers(self, record):
@@ -80,6 +82,7 @@ def _hook_logging():
         except Exception:
             pass
 
+    call_handlers.emkay_dev = True
     logging.Logger.callHandlers = call_handlers
 
 
@@ -120,6 +123,27 @@ def _safe_path(rel: str) -> str:
     if not parts or any(p == ".." for p in parts):
         raise ValueError(f"not a path inside the skill: {rel!r}")
     return os.path.join(*parts)
+
+
+def _unreadable(folder: str) -> list:
+    """The .py files Python can't parse: '__init__.py, line 9: unterminated string literal
+    ...', with the line itself and an arrow under the place."""
+    problems = []
+    for root, _, names in os.walk(folder):
+        for name in sorted(n for n in names if n.endswith(".py")):
+            path = os.path.join(root, name)
+            try:
+                with open(path, "rb") as f:
+                    compile(f.read(), path, "exec", dont_inherit=True)
+            except SyntaxError as e:
+                line = (e.text or "").rstrip("\n")
+                shown = line.lstrip()
+                at = max(0, (e.offset or 1) - 1 - (len(line) - len(shown)))
+                where = f"{os.path.relpath(path, folder)}, line {e.lineno}: {e.msg}"
+                problems.append(where + (f"\n      {shown}\n      {' ' * at}^" if shown else ""))
+            except ValueError as e:   # null bytes
+                problems.append(f"{os.path.relpath(path, folder)}: {e}")
+    return problems
 
 
 def _requirement_name(req: str) -> str:
@@ -229,6 +253,10 @@ async def _load(skill_id: str, files_json: str, requirements_json: str = "[]") -
             f.write(base64.b64decode(b64))
     log(f"{len(files)} files written")
 
+    # Python can't read it: say where and why, in Python's own words (the log
+    # is a long way away for somebody who forgot a quotation mark)
+    problems += _unreadable(folder)
+
     # what the skill registers while it loads: its intents and vocabulary
     seen = []
 
@@ -242,6 +270,7 @@ async def _load(skill_id: str, files_json: str, requirements_json: str = "[]") -
             seen.append(d.get("name"))
 
     global _capture
+    _hook_logging()   # also without a page that follows the log (Emkay Terminal)
     _capture = []
     bus = boot.bus()
     bus.on("message", watch)

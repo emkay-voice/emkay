@@ -129,6 +129,10 @@ try {
   broken["__init__.py"] = Buffer.from("this is not python\n").toString("base64");
   const r3 = await op("load", { skillId, files: broken, requirements: [] });
   log(`broken: ok=${r3.result?.ok} problems=${JSON.stringify(r3.result?.problems)}`);
+  // a forgotten quotation mark: the file, the line and Python's own words
+  broken["__init__.py"] = Buffer.from("cake = 1\nprint('hello\")\n").toString("base64");
+  const r4 = await op("load", { skillId, files: broken, requirements: [] });
+  log(`unreadable: ok=${r4.result?.ok} problems=${JSON.stringify(r4.result?.problems)}`);
 
   const logs = await js(`window.log.length`);
   const mine = await js(`window.log.filter((r) => r.mine).length`);

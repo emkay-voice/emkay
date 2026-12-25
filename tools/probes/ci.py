@@ -33,6 +33,7 @@ PROBES = [
         r"other language: skipped",
         r'after reload: pass said \["Reloaded and ready\."\]',
         r'broken: ok=false problems=\["Failed to load skill',
+        r'unreadable: ok=false problems=\["__init__\.py, line 2: unterminated string literal',
     ]),
     # ⚙ on the screen (#373, #383): the pinned pages, the whole menu with the OVOS control panel last,
     # a described page drawn, and the panel itself in a page without its own header
