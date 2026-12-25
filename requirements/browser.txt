@@ -100,8 +100,10 @@ ovos-skill-geography
 ovos-skill-geometry
 # general knowledge from Wikipedia's ~10,000 vital articles, bundled (no
 # server): answers in English, Spanish, French and Danish when the phone is
-# offline or "go offline" is on, and competes with Wikipedia in common query
-ovos-skill-wiki-offline>=0.2.2   # its summaries load one language at a time, not at import (#210)
+# offline or "go offline" is on. With an article of exactly that title it is
+# asked before common query (its own pipeline stage, from 0.3.0), so that
+# Wikipedia isn't asked too and the question stays on the device
+ovos-skill-wiki-offline>=0.3.0   # its summaries load one language at a time, not at import (#210)
 # "tell me a joke" is among the first things people try (the default skills
 # have no jokes): knock knock and other jokes, and riddles, told as a game, in
 # every Emkay language and offline (no joke site to ask) - and the family can

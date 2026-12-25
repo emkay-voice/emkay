@@ -49,6 +49,12 @@ OVERRIDES = {
                            "fallback_medium", "ovos-fallback-pipeline-plugin-medium",
                            "fallback_low", "ovos-fallback-pipeline-plugin-low"]),
     },
+    # its README: right before common query, which asks Wikipedia and the rest
+    # at the same time
+    "ovos-wiki-offline-pipeline": {
+        None: ("before", ["common_qa", "ovos-common-query-pipeline-plugin",
+                          "fallback_medium", "ovos-fallback-pipeline-plugin-medium"]),
+    },
     # its README: "-high" right after the stop matcher (so "stop" and
     # "continue" reach a reading in progress), "-low" after padatious/adapt,
     # before common query and the fallbacks
