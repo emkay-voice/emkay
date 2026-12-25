@@ -243,6 +243,7 @@ said = ("start karaoke", "start some breathing exercises", "play some jazz", "st
         r"status: true",
         r"say-to: true",
         r"df/free: true",
+        r"apart: true",
         r"cloned: (true|skipped)",   # skipped: GitHub's limit for calls without a token, shared by the runners
         r"loaded: (true|skipped)",
         r"edited: true",
