@@ -114,6 +114,8 @@ PROBES = [
     ("xray_browser.mjs", {}, [], [
         r'turn "what time is it" final=true winner=ovos-padatious-pipeline-plugin-high ovos-skill-date-time',
         r'turn "blorp zorp quux" final=true winner=ovos-fallback-pipeline-plugin-low',
+        # known on the device: Wikipedia isn't asked, nothing leaves the house
+        r'turn "who was Ada Lovelace" final=true winner=ovos-wiki-offline-pipeline ovos-skill-wiki-offline.* network=0',
         r"ovos-padatious-pipeline-plugin-high no guess=\S+ conf=0\.\d+",   # a guess, not sure enough
         r'said=\["[^"]+"\] voice=ovos-tts-plugin',
         r"screen: 1 \| HEARD \| “blorp zorp quux” \| typed \|\| 2 \| UNDERSTOOD",

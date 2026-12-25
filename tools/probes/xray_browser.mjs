@@ -57,8 +57,8 @@ try {
   await js(`document.getElementById("start").click(); true`);
   await sleep(45000);   // padatious' first compile
   const questions = /^da/.test(process.env.PHONE_LANG || "")
-    ? ["hvad er klokken", "hvad er hovedstaden i Frankrig", "blorp zorp quux"]
-    : ["what time is it", "what is the capital of France", "blorp zorp quux"];
+    ? ["hvad er klokken", "hvem var Ada Lovelace", "hvad er hovedstaden i Frankrig", "blorp zorp quux"]
+    : ["what time is it", "who was Ada Lovelace", "what is the capital of France", "blorp zorp quux"];
   // depth 3: follow the code of each sentence (as AI Teacher does on the bus)
   log(`record: ${await js(`window.emkay.call("xray_record", {on: true})`)}`);
   for (const q of questions) {
