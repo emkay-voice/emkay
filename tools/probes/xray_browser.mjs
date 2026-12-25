@@ -57,8 +57,8 @@ try {
   await js(`document.getElementById("start").click(); true`);
   await sleep(45000);   // padatious' first compile
   const questions = /^da/.test(process.env.PHONE_LANG || "")
-    ? ["hvad er klokken", "hvem var Ada Lovelace", "hvad er hovedstaden i Frankrig", "blorp zorp quux"]
-    : ["what time is it", "who was Ada Lovelace", "what is the capital of France", "blorp zorp quux"];
+    ? ["hvem var Ada Lovelace", "hvad er klokken", "hvad er hovedstaden i Frankrig", "blorp zorp quux"]
+    : ["who was Ada Lovelace", "what time is it", "what is the capital of France", "blorp zorp quux"];
   // depth 3: follow the code of each sentence (as AI Teacher does on the bus)
   log(`record: ${await js(`window.emkay.call("xray_record", {on: true})`)}`);
   for (const q of questions) {
@@ -72,7 +72,8 @@ try {
   for (const x of turns) {
     const w = x.winner ? `${x.winner.stage} ${x.winner.skill_id} ${x.winner.conf}` : "nobody";
     log(`turn "${x.heard.text}" final=${x.final} winner=${w} stages=${x.stages.length} not_tried=${x.not_tried.length} ` +
-      `said=${JSON.stringify(x.said)} voice=${x.voice?.module} network=${(x.network || []).length}`);
+      `said=${JSON.stringify(x.said)} voice=${x.voice?.module} network=${(x.network || []).length} ` +
+      `to=${(x.network || []).map((n) => `${n.host}(${n.who})`).join(",")}`);
     for (const s of x.stages) {
       log(`    ${s.id} ${s.result}${s.guess ? ` guess=${s.guess.intent} conf=${s.guess.conf}` : ""}`);
     }
