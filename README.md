@@ -407,4 +407,9 @@ Apache-2.0. Parts that come with their own licence: ovos-gui-web
 (MIT), piper-wasm (MIT; it contains espeak-ng and its data, GPL-3.0, in
 `piper/`), HiveMind-js (Apache-2.0) and @noble/ciphers and @noble/hashes
 (MIT) in `hivemind-js/`, and the Piper voices, each with the licence in its
-model card.
+model card ([a list of them](https://github.com/emkay-voice/ovos-tts-plugin-piper-browser#the-voices)).
+
+**Two parts are not for commercial use.** Emkay's English voice, *Alan*
+(`en_GB-alan-low`), is © 2022 Mycroft AI, all rights reserved. And the wake
+word models, *Hey Emkay* and openWakeWord's own, are CC BY-NC-SA 4.0. If you
+build something you sell on Emkay, choose another voice and another wake word.
