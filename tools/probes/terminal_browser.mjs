@@ -114,6 +114,10 @@ try {
   await type("df -h; free -h", 3000);
   const sys = await screen();
   log(`df/free: ${sys.includes("Emkay") && sys.includes("Python")}`);
+  // what was in a sentence: ovos-sentence comes with the site and brings its own command
+  await type("clear");
+  await type('apart "set a timer for ten minutes"', 500);
+  await check("apart", await shows(/how long\s+10 min/, 60));
   // the dev loop: a skill from GitHub, loaded from its folder without installing it
   await type("clear");
   await type("git clone github.com/emkay-voice/ovos-skill-hello-example ~/hello", 20000);

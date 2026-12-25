@@ -41,8 +41,9 @@ from . import profile
 #: uname -v, terminal#52; 0.1.0a37: Ctrl+C stops a busy command;
 #: 0.1.0a38: pip shows its own lines, terminal#67; 0.1.0a39: a profile's
 #: scripts in the welcome, emkay replay, emkay debug --xray, emkay#325;
-#: 0.1.0a40: a skill folder that only looks writable goes to the overlay, terminal#69)
-SPEC = "emkay-terminal>=0.1.0a40"
+#: 0.1.0a40: a skill folder that only looks writable goes to the overlay, terminal#69;
+#: 0.1.0a45: a command from a package is there once pip has installed it, terminal#75)
+SPEC = "emkay-terminal>=0.1.0a45"
 #: when the worker's Python started (the terminal's uptime)
 STARTED = time.time()
 

@@ -247,6 +247,9 @@ ovos-skill-guardian>=0.1.5
 # how each sentence was understood, step by step – the x-ray (docs/xray.md,
 # xray_host.py), what AI Teacher and Guardian show
 ovos-xray>=0.1.0a3
+# what was in a sentence: the wish, the numbers, the time and what was left
+# over – `apart` in Emkay Terminal, next to xray
+ovos-sentence>=0.1.0a2
 # find and install skills by voice, from the skill store(s) in its settings
 ovos-skill-store
 # OpenVoiceOS itself, by voice: which skill would take a sentence, which OVOS
