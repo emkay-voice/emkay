@@ -103,8 +103,10 @@ try {
     "save, restore and share are there");
   check(/emkay\.ai\/profiles/.test(card), "it points at emkay.ai/profiles");
   await js(`(document.querySelector(".host-page .host-back") || document.getElementById("backup-close")).click(); true`);
-  await sleep(1200);
-  check(await js(`!document.getElementById("menu").hidden || !!document.querySelector(".cp-settings")`), "closing goes back to ⚙");
+  // the settings' page on the screen comes when the worker answers, and that takes longer on a slow machine
+  const back = `!document.getElementById("menu").hidden || !!document.querySelector(".cp-settings")`;
+  await until(back, 60, "⚙ again").catch(() => {});
+  check(await js(back), "closing goes back to ⚙");
   // 2. About
   await js(`document.getElementById("menu-about").click(); true`);
   await sleep(500);
@@ -120,10 +122,11 @@ try {
   await sleep(300);
   check(await shown("menu-emkay-dev"), "on: Emkay Dev is in ⚙");
   await js(`document.getElementById("menu-emkay-dev").click(); true`);
-  await sleep(500);
-  // its card, or the same buttons in its page on the screen (with ovos-gui-web's settings)
-  check(await js(`(!document.getElementById("emkay-dev").hidden || !!document.querySelector(".emkay-own-page #menu-github"))
-    && !document.getElementById("menu-github").hidden && !document.getElementById("menu-log").hidden`), "Emkay Dev has GitHub and the log");
+  // its card, or the same buttons in its page on the screen (with ovos-gui-web's settings), once it is there
+  const dev = `(!document.getElementById("emkay-dev").hidden || !!document.querySelector(".emkay-own-page #menu-github"))
+    && !!document.getElementById("menu-github") && !document.getElementById("menu-github").hidden && !document.getElementById("menu-log").hidden`;
+  await until(dev, 15, "Emkay Dev").catch(() => {});
+  check(await js(dev), "Emkay Dev has GitHub and the log");
   check(await js(`!document.getElementById("menu-atlas").hidden`), "Emkay Dev has this Emkay on the map");
   await js(`(document.querySelector(".host-page .host-x") || document.getElementById("emkay-dev-close")).click(); true`);
   await sleep(300);
