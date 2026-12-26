@@ -40,6 +40,7 @@ import { t } from "../i18n.js";
 import { setBrain } from "./saved.js";
 import { Mirror, both } from "../vendor/ovos-bus-names.mjs";
 import { chime, CHIME_MS } from "../chime.js";
+import { createHouseMusic } from "./house-music.js";
 
 const KEY = "emkay-hivemind";
 const BROWSER_STT = "ovos-stt-plugin-browser";
