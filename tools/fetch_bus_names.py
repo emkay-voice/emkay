@@ -12,6 +12,8 @@ Usage: python tools/fetch_bus_names.py [dest]
 import hashlib
 import pathlib
 import sys
+import time
+import urllib.error
 import urllib.request
 
 RELEASE = "v0.1.0a1"
@@ -20,13 +22,25 @@ URL = f"https://raw.githubusercontent.com/emkay-voice/ovos-bus-names/{RELEASE}/j
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
 
+def fetch(url, waits=(5, 15, 30, 60)):
+    """What stands at `url`. GitHub now and then answers 503 for a while."""
+    for wait in (*waits, None):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as answer:
+                return answer.read()
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or wait is None:
+                raise
+            print(f"bus-names: {e}, again in {wait} s")
+            time.sleep(wait)
+
+
 def main():
     dest = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "web/vendor/ovos-bus-names.mjs"
     if dest.is_file() and hashlib.sha256(dest.read_bytes()).hexdigest() == SHA256:
         print(f"bus-names: {RELEASE} already in {dest}")
         return
-    with urllib.request.urlopen(URL) as answer:
-        blob = answer.read()
+    blob = fetch(URL)
     got = hashlib.sha256(blob).hexdigest()
     if got != SHA256:
         sys.exit(f"bus-names: {URL} has sha256 {got}, expected {SHA256}")
