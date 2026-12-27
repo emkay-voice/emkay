@@ -163,6 +163,15 @@ async function derivePsk(argon2idAsync, password, nodeId) {
  * serverKey, noise: true} – what to save with the house, so the next
  * connect is quick and the hub knows this Emkay again.
  */
+/** What the house's OpenVoiceOS keeps in the session, and wants back with the next sentence (OVOS-SESSION-2: whoever
+ * asks carries it). Without them a skill that asks something never hears the answer: "in which room?" "the kitchen"
+ * is a new sentence to the house, and turns the kitchen light on. */
+const CARRIED = ["active_handlers", "converse_handlers", "response_mode", "intent_context"];
+/** The messages that say how the session is now: a question opens or closes, a skill speaks, a turn ends. Others may be
+ * copies of older ones. */
+const SAYS_SESSION = new Set(["skill.converse.get_response.enable", "skill.converse.get_response.disable",
+  "speak", "ovos.utterance.speak", "ovos.utterance.handled"]);
+
 export class HiveMindClient extends EventTarget {
   constructor(opts) {
     super();
@@ -179,6 +188,7 @@ export class HiveMindClient extends EventTarget {
     this._iv = null;
     this._serverHello = null;   // the server's HELLO payload, for the Noise prologue
     this._shaking = null;   // the Noise handshake in flight
+    this._carried = {};     // what the house said of the session, for the next sentence
     this._queue = Promise.resolve();   // frames handled one at a time, in order
   }
 
@@ -247,7 +257,7 @@ export class HiveMindClient extends EventTarget {
   async emit(type, data = {}, context = {}) {
     const ctx = {
       source: this.peer || "emkay", destination: "HiveMind",
-      session: { session_id: this.opts.sessionId, lang: this.opts.lang, site_id: this.opts.siteId },
+      session: { ...this._carried, session_id: this.opts.sessionId, lang: this.opts.lang, site_id: this.opts.siteId },
       ...context,
     };
     await this._send({ msg_type: "bus", payload: { type, data, context: ctx } });
@@ -423,6 +433,13 @@ export class HiveMindClient extends EventTarget {
 
   _bus(payload) {
     const message = typeof payload === "string" ? JSON.parse(payload) : payload;
+    this._remember(message);
     this.dispatchEvent(Object.assign(new Event("message"), { message }));
+  }
+
+  _remember(message) {
+    const session = message?.context?.session;
+    if (!SAYS_SESSION.has(message?.type) || session?.session_id !== this.opts.sessionId) return;
+    this._carried = Object.fromEntries(CARRIED.filter((k) => session[k] != null).map((k) => [k, session[k]]));
   }
 }
