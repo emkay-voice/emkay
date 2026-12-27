@@ -143,6 +143,12 @@ the pairing link and at `/api/house-info`), behind the house's password.
   headless Chromium: boot, start, a typed question answered and spoken.
 - `tools/probes/hivemind_responder.py` – a stand-in skill on the bus that
   answers every utterance, for when there is no full OVOS at hand.
+- `tools/probes/satellite.py` – all of it by itself: starts a small
+  hivemind-core 5 with the stand-in skill, pairs a new Emkay with it and runs
+  `hivemind_browser.mjs`. Every build runs it, also a pull request that only
+  changes `web/`, and a failure stops the deploy:
+  `CHROME=... python3 tools/probes/satellite.py`. Its versions are held in
+  `tools/probes/house-requirements.txt`; move them along with emkay-home's.
 
 A throw-away hivemind-core 4 for the probes (in a venv; note
 `bitstring<4.3` and `setuptools<81`, which hivemind-bus-client 0.4.4 and
