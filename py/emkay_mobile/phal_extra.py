@@ -30,6 +30,9 @@ BUILT_IN = {"ovos-phal-plugin-browser"}
 #: the calendar and lists (yours, and the house's alongside)
 SHIPPED = ("ovos-phal-plugin-midi", "ovos-PHAL-plugin-sync", "ovos-PHAL-plugin-peers",
            "ovos-PHAL-plugin-calendar")
+#: in Emkay's build as well, but nothing to do before something plugs into them:
+#: the home, once a brand is installed (the demo house, a hub) - its entry point group
+WHEN = {"ovos-PHAL-plugin-home": "opm.home"}
 _running: dict = {}
 _known: set | None = None    # the entry points there were before an install
 
@@ -60,10 +63,16 @@ def names() -> set:
             for e in metadata.entry_points(group=group)}
 
 
+def _wanted() -> list:
+    """The plugins of WHEN that have something plugged into them now."""
+    from importlib import metadata
+    return [name for name, group in WHEN.items() if metadata.entry_points(group=group)]
+
+
 def came_with(before: set):
     """Remember the PHAL plugins that weren't there `before`: installed ahead of
     start(), which then starts them like any other."""
-    new = names() - before - BUILT_IN - set(SHIPPED)
+    new = names() - before - BUILT_IN - set(SHIPPED) - set(WHEN)
     if new:
         _remember(_remembered() + sorted(new))
 
@@ -106,7 +115,7 @@ def start(bus):
     global _known
     found = _entry_points()
     _known = set(found)
-    for name in list(SHIPPED) + _remembered():
+    for name in list(SHIPPED) + _wanted() + _remembered():
         if name in found:
             _start(bus, name, found[name])
     bus.on("ovos.pip.install.complete", lambda _m: installed(bus))
@@ -116,7 +125,10 @@ def installed(bus):
     """After an install: start the PHAL plugins it brought, and remember them."""
     global _known
     found = _entry_points()
-    new = [n for n in found if n not in (_known or set()) and n not in BUILT_IN]
+    new = [n for n in found if n not in (_known or set()) and n not in BUILT_IN and n not in WHEN]
+    for n in _wanted():
+        if n in found:
+            _start(bus, n, found[n])
     _known = set(found)
     started = [n for n in new if _start(bus, n, found[n])]
     if started:
