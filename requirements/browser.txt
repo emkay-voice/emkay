@@ -121,7 +121,7 @@ ovos-media-provider-news
 # "spil radio" with no station: the one played last here, or the one chosen in
 # the control panel (Musik → Min radio); a radio catalog looks for a station
 # called "radio" and finds nothing. It hears what is played on Emkay's bus
-# (worker_main._attach_media_bus)
+# (pipeline_place.attach_media_providers)
 ovos-media-provider-my-radio>=0.1.0
 # your own music from a folder on the device (py/emkay_local_media, #108):
 # its search and tags (tinytag), with the folder the page was given

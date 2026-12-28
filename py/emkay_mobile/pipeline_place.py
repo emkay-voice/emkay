@@ -190,6 +190,32 @@ def providers_are_media_skills():
     OCPPipelineMatcher.match_high = match_high
 
 
+#: Emkay's bus, for the MediaProviders (attach_media_providers)
+_bus = None
+
+
+def attach_media_providers(bus):
+    """Give the MediaProviders that use the messagebus Emkay's own.
+
+    Some do: -peer (the house's music, #208) asks peers over it, -my-radio
+    ("spil radio") hears what is played, -radio ("spil P1") and -my-radio
+    answer the control panel's page. OCP gives its providers no bus, so each
+    makes its own client of OVOS' messagebus - which a browser doesn't have:
+    every "play ..." then waited 10 s for it to connect and more for answers
+    that never came (~40 s before a song played). A package that can take a
+    bus from its host has attach(bus), and it does no harm to call it again.
+    Only packages OCP has loaded are asked: one it couldn't load isn't there.
+    """
+    global _bus
+    import sys
+    from importlib.metadata import entry_points
+    _bus = bus
+    for name in {ep.value.split(":")[0] for ep in entry_points(group="opm.media.provider")}:
+        attach = getattr(sys.modules.get(name), "attach", None)
+        if attach:
+            attach(bus)
+
+
 def reload_media_providers():
     """Load newly installed MediaProvider plugins into the running OCP.
 
@@ -217,6 +243,8 @@ def reload_media_providers():
     for plugin in (getattr(service, "pipeline_plugins", None) or {}).values():
         if hasattr(plugin, "_load_media_providers"):
             plugin._load_media_providers()
+            if _bus is not None:
+                attach_media_providers(_bus)
             print(f"[emkay] OCP media providers: {sorted(plugin.media_providers)}")
 
 
