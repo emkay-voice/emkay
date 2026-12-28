@@ -201,7 +201,7 @@ ovos-PHAL-plugin-peers>=0.3.11  # the house's music and speakers, who is home an
 # "it's Emma now": who is talking, from the house's list, lent with peers
 # (boot.py, PEOPLE, defaults v26). Without a house there is no list, and it
 # does nothing; until somebody says who they are, skills hear nothing of it
-ovos-people-plugin>=0.1.0a4
+ovos-people-plugin>=0.1.0a5
 # the home by voice: lights, heat, blinds. On its own an Emkay has no home -
 # the sentence then goes straight to Home Assistant's Assist when linked; with
 # a home borrowed from the house (peers) it controls the house's lights
