@@ -72,6 +72,10 @@ trusts. Emkay served from the house over plain http could use `ws://`, but
 the browser then gives it no microphone – https it is. Behind a reverse proxy
 at a path, put it in the pairing link: `"path": "/hivemind"`.
 
+An Emkay that is in the house already, and thinks for itself, needs none of this: *Connections* → *Emkay
+Home* has both ways, one tap each. It asks the house for its key over the connection they have
+(`ovos.emkay_home.think.house`, ovos-PHAL-plugin-peers). Going back and forth, it uses the key it had.
+
 ## On the phone
 
 Emkay always starts on its own first, with nothing to choose: OpenVoiceOS
