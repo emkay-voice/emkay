@@ -59,6 +59,11 @@ for _t in ("speak", "ovos.people.house.here.set"):
     boot._bus.on(_t, lambda m, t=_t: _said.append((t, m.data)))
 1`);
   log(`without a house: ${await say("it's Andreas now")}`);
+  // The house below is pretended, and Emkay asks for the real one now and then: "no house" in the middle
+  // of this would, rightly, make it forget who is here. So nobody hears that answer from here on.
+  await py(`for _t in ("ovos.peers.get.response", "ovos.peers.changed"):
+    boot._bus.remove_all_listeners(_t)
+1`);
   await py(`boot._bus.emit(Message("ovos.people.house.get.response", {"ok": True, "device": "peer:me", "whose": None, "here": {"id": None, "level": 0},
     "people": [{"id": "a1", "name": "Andreas", "manages": True, "picture": "owl", "pictures": False}]}, {"peers": {"from": "house"}}))\n1`);
   log(`in a house: ${await say("it's Andreas now")}`);
