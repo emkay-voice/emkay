@@ -108,6 +108,13 @@ PROBES = [
         r"heads: .*Date time answered · \d",
         r"heads: .*Not understood",
     ]),
+    # "it's Andreas now" with the people of the house, on an Emkay that thinks for itself (#461)
+    ("people_browser.mjs", {}, [], [
+        r"without a house: speak: (?!Hi Andreas)",
+        r"in a house: (?=.*speak: Hi Andreas)(?=.*here\.set: a1)",
+        r"time: speak: ",
+        r"done: (?=.*speak: Bye)(?=.*here\.set: None)",
+    ]),
     # the x-ray (AI Teacher, docs/xray.md): each sentence step by step from
     # the worker – the pipeline stages with their best guess, who won, what
     # was said and with which voice – and the screen opened and closed by a

@@ -30,6 +30,8 @@ OVERRIDES = {
     "ovos-good-manners-pipeline-plugin": {
         None: ("first", []), "high": ("first", []), "medium": ("skip", []), "low": ("skip", []),
     },
+    # its README: first. The sentence was heard as "it's Emma now" already
+    "ovos-people-pipeline-plugin": {None: ("first", [])},
     # one stage: right after OVOS' sure matches (the last high stage), before
     # common query, persona and the fallbacks - what Home Assistant's Assist
     # recognizes is HA's before a solver or a chatbot answers it (its README)
