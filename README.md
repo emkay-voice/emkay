@@ -150,6 +150,9 @@ forces a workaround:
   plays it in an `<audio>` element ([`media.js`](web/media.js)) and reports
   back. OCP hands its results to it (`"legacy": true`, as OCP does without
   ovos-media), and the music is turned down while OVOS speaks or listens.
+  Video is shown on the screen by its sibling,
+  [ovos-video-plugin-browser](https://github.com/emkay-voice/ovos-video-plugin-browser),
+  also a station's own player that is a web page.
   An https page cannot play `http://` streams, so stations without an
   https address fail with a clear reason and OCP tries its next result.
   The "now playing" screen is OCP's own page (`ovos.common_play/OVOSSyncPlayer`,

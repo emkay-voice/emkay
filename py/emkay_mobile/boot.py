@@ -523,7 +523,7 @@ def _browser_defaults(done: int) -> dict:
      22. hygge on Emkay Light too: it shows only Emkay's clock there,
          drawn once a second (#371; below, with the user config)
      23. video plays on the screen: ovos-media's video player is the
-         screen itself (ovos-audio-plugin-browser's
+         screen itself (ovos-video-plugin-browser's
          ovos-media-video-plugin-screen, which ovos-gui-web answers with a
          <video> on OCP's video page, as mycroft-gui does)
      24. how loud the room is, for Inside Voice (the noise-level plugin, one
