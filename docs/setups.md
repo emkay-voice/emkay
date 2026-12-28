@@ -25,6 +25,11 @@ word heard in a public room – unless the profile says `"tap_to_talk": false`.
 `sign.html?lang=<code>` is a sign to print and put next to it: what it is, how
 to talk to it, and that nothing said is kept.
 
+`skills.add` takes plugins too. A PHAL plugin is started with Emkay's own, so
+`"add": ["ovos-home-plugin-demo", "ovos-skill-home-panel"]` gives an Emkay a house
+that isn't there: lights, heat and scenes to try, with no server and nobody else's
+lamps.
+
 Rules a profile can't get around:
 
 - From anywhere else than `web/setups/` on this site it asks first, and settings

@@ -7,7 +7,9 @@ therefore never started. This starts one when its install completes, and
 again at every boot after that: the plugins are remembered by their entry
 point names in the state folder, which Emkay keeps. The ones Emkay ships with
 (SHIPPED, from requirements/browser.txt) start at every boot as well - they
-were never installed, so never remembered.
+were never installed, so never remembered. A profile's (setup.py) are installed
+before the bus is there to follow them; it remembers them itself (`came_with`),
+so a link can start an Emkay with a home of its own, e.g. the demo house.
 
 Each is made as the PHAL service makes it: its validator asked whether it
 fits this device, then the class with the bus and its part of the
@@ -48,6 +50,22 @@ def _remember(names):
     p = _state_file()
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(sorted(set(names))))
+
+
+def names() -> set:
+    """The PHAL plugins installed, by entry point name. Nothing is imported."""
+    from importlib import invalidate_caches, metadata
+    invalidate_caches()
+    return {e.name for group in ("opm.phal", "ovos.plugin.phal")
+            for e in metadata.entry_points(group=group)}
+
+
+def came_with(before: set):
+    """Remember the PHAL plugins that weren't there `before`: installed ahead of
+    start(), which then starts them like any other."""
+    new = names() - before - BUILT_IN - set(SHIPPED)
+    if new:
+        _remember(_remembered() + sorted(new))
 
 
 def _entry_points() -> dict:
