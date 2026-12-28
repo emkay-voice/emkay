@@ -23,6 +23,11 @@ const OPTIONS = [
 let localRows = null;
 export function addLocalRows(make) { localRows = make; }
 
+/** An Emkay that is in the house already needs no address to think in it
+ * (connections.js): `way()` starts again there, or is false when it can't. */
+let houseWay = null;
+export function addHouseWay(way) { houseWay = way; }
+
 /** Start again in `kind` (a reload: one brain per page). */
 function switchTo(kind) {
   setBrain(kind);
@@ -54,6 +59,11 @@ export function chooseBrain(current, onClose = () => {}, allow = async () => tru
       if (o.kind === current && o.kind !== "hivemind") { box.remove(); return onClose(); }
       if (!(await allow())) return;
       if (o.kind === "hivemind") {
+        if (current === "local" && houseWay) {
+          b.disabled = true;
+          if (await houseWay()) return;
+          b.disabled = false;
+        }
         box.hidden = true;
         const s = await askHivemindSettings(hivemindSettings() || {}, "", { back: true });
         if (!s) { box.hidden = false; return; }
