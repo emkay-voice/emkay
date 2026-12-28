@@ -74,6 +74,25 @@
    ]
   },
   {
+   "id": "tour",
+   "group": "demo",
+   "icon": "🧭",
+   "name": "Demo – the tour, with a house",
+   "description": "The tour from the film, to run yourself: the terminal beside Emkay, scripts that ask, teach, show television and turn the lights off in a house that isn't there.",
+   "base": "full",
+   "persist": "once",
+   "age": null,
+   "terminal": true,
+   "skills": [
+    "ovos-home-plugin-demo",
+    "ovos-skill-home-panel",
+    "ovos-skill-tv",
+    "ovos-tv-provider-archive",
+    "ovos-tv-provider-public",
+    "ovos-skill-space-teacher"
+   ]
+  },
+  {
    "id": "school-sofie-6",
    "group": "school",
    "icon": "🌱",

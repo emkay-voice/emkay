@@ -1,0 +1,27 @@
+{
+ "id": "tour",
+ "group": "demo",
+ "icon": "🧭",
+ "name": "Demo – the tour, with a house",
+ "description": "The tour from the film, to run yourself: the terminal beside Emkay, scripts that ask, teach, show television and turn the lights off in a house that isn't there.",
+ "base": "full",
+ "persist": "once",
+ "terminal": true,
+ "skills": {
+  "add": [
+   "ovos-home-plugin-demo",
+   "ovos-skill-home-panel",
+   "ovos-skill-tv",
+   "ovos-tv-provider-archive",
+   "ovos-tv-provider-public",
+   "ovos-skill-space-teacher"
+  ]
+ },
+ "scripts": {
+  "1-ask.sh": "# 1-ask.sh – ask something, and see who answers. Every line is really said to Emkay.\necho \"Every line here is really said to Emkay. xray shows who answered, and how.\"\nxray \"what time is it\"\nsleep 4\nxray \"how tall is the Eiffel Tower\"\necho \"The picture goes in a moment …\"\nsleep 14\nxray \"what is that in inches\"\nsleep 5\nxray \"and what is that in ells\"\nsleep 6\necho \"And something nobody knows. It doesn't make anything up.\"\nxray \"flim flam blubber wobble hat\"\n",
+  "2-teacher.sh": "# 2-teacher.sh – Wikipedia answers, and a teacher offers to explain it.\necho \"Wikipedia answers. It could go on for a while, so I stop it.\"\nxray \"what is a black hole\" > /dev/null\nsleep 6\novos-say-to \"stop\"\necho \"A teacher knows about this: tap Yes on Emkay's screen, or say it.\"\necho \"The first time the teacher has to be made ready. That takes a little while.\"\necho \"Enough?  ovos-say-to \\\"stop\\\"\"\n",
+  "3-house.sh": "# 3-house.sh – a house that isn't there. Turn its lights off anyway.\necho \"This house is made up. Everything in it works, and it is yours alone.\"\novos-say-to \"show me the living room on the screen\"\nsleep 4\nxray \"turn on the floor lamp\"\nsleep 3\novos-say-to \"dim the floor lamp to 30 percent\"\nsleep 3\novos-say-to \"how warm is it in the living room\"\nsleep 2\novos-say-to \"is the front door open\"\nsleep 2\novos-say-to \"turn off all the lights\"\necho \"Now you: tap the lamps on the screen, or try Right now and Scenes.\"\n",
+  "4-tv.sh": "# 4-tv.sh – what is on tonight, and television from the archive.\novos-say-to \"what is on tv tonight\"\nsleep 6\novos-say-to \"what films are on tv on friday\"\nsleep 6\novos-say-to \"which tv channels do you know\"\nsleep 5\novos-say-to \"show the space channel\"\necho \"Try:  ovos-say-to \\\"next channel\\\"   and   ovos-say-to \\\"stop\\\"\"\n",
+  "5-skill.sh": "# 5-skill.sh – get a skill, and use it right away. The same one is in the store (the gear, Skill store).\npip install ovos-skill-fart\nsleep 8\novos-say-to \"fart\"\nsleep 6\novos-say-to \"did you fart\"\nsleep 5\novos-say-to \"was that you\"\n"
+ }
+}
