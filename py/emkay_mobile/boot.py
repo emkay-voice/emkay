@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 25
+DEFAULTS_VERSION = 26
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -112,6 +112,9 @@ TEACHER_PIPELINE = "ovos-teacher-pipeline"
 #: ovos-skill-wiki-offline's own stage (defaults v25): an article on the device
 #: with exactly that title is answered before common query asks Wikipedia
 WIKI_PIPELINE = "ovos-wiki-offline-pipeline"
+#: ovos-people-plugin (defaults v26): hears who is talking in every sentence, and
+#: says hello from its place in the pipeline
+PEOPLE, PEOPLE_PIPELINE = "ovos-people-plugin", "ovos-people-pipeline-plugin"
 #: persona's stages, out of the pipeline (defaults v16): not shipped any more
 PERSONA = "ovos-persona-pipeline-plugin"
 #: audio transformers Emkay turns on (defaults v16): they listen to the room
@@ -530,6 +533,7 @@ def _browser_defaults(done: int) -> dict:
          more of AUDIO_TRANSFORMERS), where the room is listened to already
      25. what the encyclopedia on the device knows is answered before common
          query, which asks Wikipedia at the same time (WIKI_PIPELINE)
+     26. "it's Emma now", with the people of the house this Emkay is in (PEOPLE)
     The m2v model folders and the unused pipeline plugins are written on
     every boot, since they follow whatever the site shipped and the
     pipeline the user chose.
@@ -671,6 +675,12 @@ def _browser_defaults(done: int) -> dict:
     if done < 25:
         before = out.get("intents", {}).get("pipeline") or Configuration().get("intents", {}).get("pipeline", [])
         pipeline = _with_plugin(list(before), WIKI_PIPELINE)
+        if pipeline:
+            out.setdefault("intents", {})["pipeline"] = pipeline
+    if done < 26:
+        out.setdefault("utterance_transformers", {})[PEOPLE] = {}
+        before = out.get("intents", {}).get("pipeline") or Configuration().get("intents", {}).get("pipeline", [])
+        pipeline = _with_plugin(list(before), PEOPLE_PIPELINE)
         if pipeline:
             out.setdefault("intents", {})["pipeline"] = pipeline
     if done < 17 and _small_device():
