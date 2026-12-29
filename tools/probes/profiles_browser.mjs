@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
 const log = (m) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}`);
 
-let target;
+let target, ws;
 for (let i = 0; i < 150 && !target; i++) {
   await sleep(200);
   try {
@@ -24,12 +24,15 @@ for (let i = 0; i < 150 && !target; i++) {
       .find((t) => t.type === "page" && t.url.startsWith("about:blank"));
   } catch {}
 }
-const ws = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((r) => (ws.onopen = r));
 let id = 0;
 const pending = new Map();
 const consoleLines = [];
-ws.onmessage = (e) => {
+async function connect(to) {
+  ws = new WebSocket(to.webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  ws.onmessage = heard;
+}
+const heard = (e) => {
   const m = JSON.parse(e.data);
   if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
   if (m.method === "Target.attachedToTarget" && m.params.targetInfo.type === "worker") {
@@ -42,6 +45,20 @@ ws.onmessage = (e) => {
     consoleLines.push(m.params.args.map((a) => a.value ?? a.description ?? "").join(" "));
   }
 };
+await connect(target);
+/** A tab of its own for what comes next: the old one can still be busy (it speaks, it loads a voice), and leaving it could hang. */
+async function freshTab() {
+  const next = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
+  await fetch(`http://127.0.0.1:${port}/json/close/${target.id}`);
+  pending.clear();
+  target = next;
+  await connect(target);
+  await attach();
+}
+async function attach() {
+  await send("Runtime.enable");
+  await send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+}
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 async function js(expression) {
   const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
@@ -73,8 +90,7 @@ const boot = async (u) => {
 };
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 try {
-  await send("Runtime.enable");
-  await send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+  await attach();
 
   // 1. the site's own
   await boot(`${url}?setup=small-device&lang=en-US`);
@@ -117,9 +133,10 @@ try {
   await js(`window.emkay.call("term_input", { sid: "1", data: "ovos-say-to 'turn off the ceiling lamp in the living room'\\r" }).then(() => true)`);
   for (let i = 0; i < 90 && !/» .*lamp/i.test(await js(screenText) || ""); i++) await sleep(1000);
   const lamp = ((await js(screenText)) || "").split("\n").filter((l) => l.startsWith("»")).join(" ");
-  check(/turned off/i.test(lamp), `the profile's demo house is there: ${lamp || "(no answer)"}`);
+  check(/turned off|is off/i.test(lamp), `the profile's demo house is there: ${lamp || "(no answer)"}`);
 
   // 4. a kiosk from elsewhere
+  await freshTab();
   await boot(`${url}#setup=${b64({ id: "probe-kiosk", persist: "never" })}`);
   check(!(await js(`!!document.querySelector(".setup-ask")`)), "a kiosk from elsewhere doesn't even ask");
   log(`caption: ${await js(`document.getElementById("caption")?.textContent || ""`)}`);

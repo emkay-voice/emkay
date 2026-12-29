@@ -78,7 +78,7 @@
    "group": "demo",
    "icon": "🧭",
    "name": "Demo – the tour, with a house",
-   "description": "The tour from the film, to run yourself: the terminal beside Emkay, scripts that ask, teach, show television and turn the lights off in a house that isn't there.",
+   "description": "The tour from the film, to try yourself, in English: the terminal beside Emkay, and a guide that takes you through it one stop at a time – questions, a teacher, jokes, a game, television, and the lights in a house that isn't there.",
    "base": "full",
    "persist": "once",
    "age": null,
