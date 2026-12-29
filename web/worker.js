@@ -350,7 +350,10 @@ async function boot({ userConfig, crashed = false, dev = false, safe = false, de
   // a dev Emkay's language from the page (?dev&lang=, #135): one the site
   // has intents for, else the page's wish is dropped and the usual one is used
   const siteLangs = Object.keys(b.intent_cache || {});
-  const want = userConfig?.lang ? matchLang(userConfig.lang, siteLangs) : null;
+  // – or a ready-made setup's own: an English setup in a Danish browser gets the
+  // English sentences ready-learned, instead of learning them all here (minutes)
+  const asked = userConfig?.lang || setup?.lang;
+  const want = asked ? matchLang(asked, siteLangs) : null;
   if (userConfig?.lang) { if (want) userConfig.lang = want; else delete userConfig.lang; }
   const langs = bootLanguages(siteLangs, want);
   const bases = new Set(langs.map((l) => l.split("-")[0].toLowerCase()));
