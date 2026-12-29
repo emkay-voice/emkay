@@ -14,10 +14,11 @@ Needs the `onnx` package (pip install onnx).
 Usage: python3 tools/fetch_vision_models.py OUT_DIR
 """
 import sys
-import urllib.request
 from pathlib import Path
 
 import onnx
+
+import fetching
 
 REPO = "opencv/face_detection_yunet"
 REVISION = "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310"
@@ -46,7 +47,7 @@ def main(out_dir: str):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     for name in ("LICENSE", MODEL):
-        urllib.request.urlretrieve(URL + name, out / name)
+        (out / name).write_bytes(fetching.read(URL + name))
     model = free_input_size(onnx.load(out / MODEL))
     onnx.checker.check_model(model)
     onnx.save(model, out / OUT_NAME)
