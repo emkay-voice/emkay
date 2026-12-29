@@ -5,7 +5,7 @@ reviewer's, a class's, a reception's (#325, #326). The manual's chapter 16 says
 what a profile is and how to write one; this is how it works inside.
 
 ```
-app.emkay.ai/?setup=demo-family[&lang=da-DK]   web/setups/demo-family.json (trusted)
+app.emkay.ai/?setup=demo-family[&lang=da-DK]   emkay.ai/profiles/demo-family.json (trusted)
 app.emkay.ai/?setup=https://…/my.json          a file elsewhere (asked first)
 app.emkay.ai/#setup=<base64url JSON>           the whole profile in the link (asked first)
 ```
@@ -16,7 +16,8 @@ app.emkay.ai/#setup=<base64url JSON>           the whole profile in the link (as
 | `web/app.js` | the setup before the brain is made (always the local OVOS), passed to `boot`; `setupStarted` after the first tap: the name, the terminal, the kiosk's start-over |
 | `web/worker.js` | its own IndexedDB storage, `/home/pyodide-setup-<id>` (like a dev Emkay's); `persist: "never"` empties `~/.config` and `~/.local/share` except the downloads at every start; `EMKAY_SETUP` for Python |
 | `py/emkay_mobile/setup.py` | `before_settings` (language, settings, Light/full) and `before_skills` (skills `only`/`add`/`remove` with Emkay's own kept, the lock with a code nobody knows, the learner for ovos-teacher-core, the terminal, `~/scripts` with `.profile.json` for the terminal's welcome); `share` for *Share my setup* |
-| `web/setups/` | emkay.ai's own profiles and `index.json`, which emkay.ai/profiles reads |
+| [emkay-voice/profiles](https://github.com/emkay-voice/profiles) | emkay.ai's own profiles, their gallery and the check of them, served from emkay.ai/profiles/ |
+| `web/setups/` | the copy of them Emkay is built with (`tools/fetch_profiles.py`), for when emkay.ai doesn't answer, and for an Emkay on `127.0.0.1` |
 | `tools/probes/profiles_browser.mjs` | the browser test |
 | `tools/probes/dev_profile_browser.mjs` | a dev Emkay with a profile (`?dev&setup=…`, `?dev#setup=…`, emkay-voice/code#35): `/home/pyodide-dev-<id>`, no card |
 
@@ -33,17 +34,16 @@ lamps.
 
 Rules a profile can't get around:
 
-- From anywhere else than `web/setups/` on this site it asks first, and settings
+- From anywhere else than emkay.ai/profiles/ it asks first, and settings
   that send speech elsewhere or keep what is said are shown in red.
-- `persist: "never"` (kiosk) only from this site's own.
+- `persist: "never"` (kiosk) only from emkay.ai's own.
 - `webui` (the panel's code) and `emkay` (Emkay's bookkeeping) can't be set.
 - An age never turns on a teacher a parent has to turn on.
 - Scripts are put in `~/scripts` and named in the terminal's welcome; they never
   run by themselves.
 
-A new profile in `web/setups/` needs a line in `index.json`, its name and
-description translated on emkay.ai (`profiles/texts.js`) and a QR code
-(`tools/profile_qr.py` in emkay-voice.github.io).
+A new profile, or a change to one, is a pull request in emkay-voice/profiles. It is out
+a few minutes after it is merged; Emkay doesn't have to be built.
 
 ## My whole Emkay (#332)
 
@@ -68,6 +68,6 @@ name only – `#join=<code>&profile=device:<id>` or `…&profile=emkay:<id>`.
   Light or full, skills – never a code) under the values `emkay.devices` at
   every start (`publishMySetup` in web/app.js).
 - After joining, `setUpLike` reads it – from the group (`ovos.sync.get`) or
-  from `setups/<id>.json` – and `setup.apply_here()` lays it into this Emkay
+  from emkay.ai/profiles/ – and `setup.apply_here()` lays it into this Emkay
   (not its own storage: this is the Emkay); the page starts again.
 - `tools/probes/like_browser.mjs` tests the part after joining.
