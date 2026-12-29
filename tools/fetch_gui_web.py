@@ -15,7 +15,8 @@ import pathlib
 import shutil
 import sys
 import tarfile
-import urllib.request
+
+import fetching
 
 RELEASE = "v0.2.0a91"
 SHA256 = "1ad1a1814643cc6b96c5589ebe4b61992d3d2f2b2bdc7e95c5245f1bdbcaf4cd"
@@ -29,8 +30,7 @@ def main():
     if stamp.exists() and stamp.read_text().strip() == RELEASE:
         print(f"gui-web: {RELEASE} already in {dest}")
         return
-    with urllib.request.urlopen(URL) as answer:
-        blob = answer.read()
+    blob = fetching.read(URL)
     got = hashlib.sha256(blob).hexdigest()
     if got != SHA256:
         sys.exit(f"gui-web: {URL} has sha256 {got}, expected {SHA256}")

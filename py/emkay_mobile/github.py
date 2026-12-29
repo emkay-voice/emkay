@@ -27,6 +27,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
@@ -63,8 +64,24 @@ def parse(spec: str):
     return m.groupdict() if m else None
 
 
-def _get(url, **kw):
+#: seconds to wait before asking again, each time a server answers 5xx
+WAITS = (2, 5, 15, 30)
+
+
+def _ask(url, **kw):
+    """requests.get, asking again when the server has a bad moment. GitHub's
+    file server now and then answers 503 for a single file, and a repo is
+    fetched file by file: one such answer used to fail the whole install."""
     import requests
+    for wait in WAITS:
+        r = requests.get(url, **kw)
+        if r.status_code < 500:
+            return r
+        time.sleep(wait)
+    return requests.get(url, **kw)
+
+
+def _get(url, **kw):
     headers = {"Accept": "application/vnd.github+json"}
     # a token for GitHub's API, where one is set (EMKAY_GITHUB_TOKEN): the
     # browser tests on CI share a runner's address, and its 60 requests an
@@ -73,7 +90,7 @@ def _get(url, **kw):
     token = os.environ.get("EMKAY_GITHUB_TOKEN")
     if token and url.startswith("https://api.github.com/"):
         headers["Authorization"] = f"Bearer {token}"
-    r = requests.get(url, timeout=60, headers=headers, **kw)
+    r = _ask(url, timeout=60, headers=headers, **kw)
     if r.status_code == 404:
         raise GithubError(f"Not found on GitHub: {url}")
     if r.status_code == 403 and "rate limit" in r.text.lower():
@@ -350,7 +367,7 @@ def pypi_release(owner, repo, ref=None, log=print):
     try:
         sha, ref = _commit_and_ref(owner, repo, ref)
         raw = RAW.format(owner=owner, repo=repo, sha=sha, path="pyproject.toml")
-        r = requests.get(raw, timeout=60)
+        r = _ask(raw, timeout=60)
         if r.status_code != 200:
             return None
         project = tomllib.loads(r.text).get("project") or {}
@@ -361,7 +378,6 @@ def pypi_release(owner, repo, ref=None, log=print):
             return None                                # not the released commit
         r = requests.get(PYPI.format(name=name, version=version), timeout=60)
         if r.status_code != 200:     # a release this new may be past what the browser kept
-            import time
             r = requests.get(PYPI.format(name=name, version=version) + f"?fresh={int(time.time())}", timeout=60)
         if r.status_code != 200:
             return None
@@ -413,9 +429,8 @@ def wheel_for(spec: str, log=print) -> tuple:
         raise GithubError(f"not a GitHub requirement: {spec}")
     release = pypi_release(p["owner"], p["repo"], p["ref"], log)
     if release:
-        import requests
         name, version, sha, ref, wheel_url = release
-        r = requests.get(wheel_url, timeout=120)
+        r = _ask(wheel_url, timeout=120)
         r.raise_for_status()
         url = f"https://github.com/{p['owner']}/{p['repo']}"
         blob = with_origin(r.content, url, sha, p["ref"] or "")

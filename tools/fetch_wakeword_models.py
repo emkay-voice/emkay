@@ -25,8 +25,9 @@ OVOS' config names for it (hotwords.<name>.module):
 Usage: python3 tools/fetch_wakeword_models.py OUT_DIR
 """
 import sys
-import urllib.request
 from pathlib import Path
+
+import fetching
 
 RELEASE = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/"
 FILES = ["melspectrogram.onnx", "embedding_model.onnx",
@@ -64,7 +65,7 @@ HF_FILES = [
 def get(url: str, target: Path):
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(url, target)
+        target.write_bytes(fetching.read(url))
     print(f"{target}: {target.stat().st_size / 1e6:.2f} MB")
 
 
