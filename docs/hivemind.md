@@ -174,10 +174,18 @@ the default for both. Note that hivemind-core 4 chokes on an access key
 whose `useragent:key` base64 ends in `=` (`Emkay:` plus a key of 3, 6, 9 …
 characters has none).
 
+## The house's screens
+
+A skill in the house shows a page for whoever asked, and HiveMind brings its
+`gui.value.set` and `gui.page.show` to that Emkay alone.
+`web/brains/house-gui.js` keeps them, as ovos-gui does on a device of its own,
+and a tap goes back up as `gui.interaction`, which Emkay Home hands to the
+skill. `node tools/probes/house_gui_node.mjs` tries it without a house.
+
 ## Not yet
 
-- Skill pages (ovos-gui) from the house on the phone's screen – the face
-  and its clock work; GUI pages need HiveMind to carry the GUI stream.
+- A skill's *own* page (a file with the skill, not one of the `SYSTEM_*`
+  ones every screen has) from the house.
 - The texts are in all of Emkay's languages, but only English and Danish
   were written by someone who speaks them; the rest need a native speaker's
   look (#10).

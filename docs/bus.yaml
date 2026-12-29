@@ -70,6 +70,12 @@ emits:
     when: asks ovos-media what plays now, for the now-playing screen
   ovos.emkay.local_media.status.response:
     when: answers ovos.emkay.local_media.status
+  ovos.gui-web.badge.get:
+    when: "an Emkay that thinks with the house is connected to it, again too – asks who is here, for the badge in the corner (web/brains/hivemind-brain.js)"
+    data: '{id}'
+  gui.interaction:
+    when: "a tap on a page from the house: for the skill there that showed it (web/brains/house-gui.js)"
+    data: '{namespace, event, data}'
   ovos.homepanel.hide:
     when: "the screen's ✕ button is tapped while the house's buttons are shown – they go away again (web/app.js)"
   ovos.homepanel.show:
@@ -136,6 +142,18 @@ listens:
     does: a choice tapped for a skill's question – answered as if said
   emkay.speech.interim:
     does: shows which plugin speaks or listens while a model loads
+  gui.value.set:
+    does: "from the house: what a skill there tells its page (web/brains/house-gui.js)"
+  gui.page.show:
+    does: "from the house: puts a skill's page on this screen, for as long as the skill says (web/brains/house-gui.js)"
+  gui.page.delete:
+    does: "from the house: takes the skill's page off this screen (web/brains/house-gui.js)"
+  gui.page.delete.all:
+    does: "from the house: takes the skill's pages off this screen (web/brains/house-gui.js)"
+  gui.clear.namespace:
+    does: "from the house: takes the skill's page off, and forgets what it was told (web/brains/house-gui.js)"
+  mycroft.gui.screen.close:
+    does: "from the house: the skill is done with its page (web/brains/house-gui.js)"
   ovos.homepanel.available:
     does: "shows the screen's ⌂ button for the house's buttons (bottom left) while ovos-skill-home-panel says there is a home with things to show, and takes it away when not (web/app.js)"
   ovos.homepanel.hidden:
