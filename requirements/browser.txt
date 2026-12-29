@@ -246,7 +246,7 @@ ovos-skill-hygge>=0.2.0
 
 # who the assistant is, as Emkay: takes the place of ovos-skill-personal,
 # which boot.py blacklists (REPLACED_SKILLS)
-ovos-skill-about-emkay>=0.1.4
+ovos-skill-about-emkay>=0.1.5
 # what went out and who hears you, from Emkay's network log (docs/network-log.md),
 # and "go offline" (docs/local-only.md)
 ovos-skill-guardian>=0.1.5
