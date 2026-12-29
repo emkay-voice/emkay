@@ -57,7 +57,8 @@ async function until(expression, seconds, what) {
 //      storage, Emkay Light, only its skills plus Emkay's own
 //   2. the Emkay without ?setup= is untouched by it
 //   3. a setup in the link from elsewhere (#setup=): the card asks first; its
-//      learner, scripts and age are laid in, and the terminal names the scripts
+//      learner, scripts and age are laid in, the terminal names the scripts, and
+//      the demo house it adds (a PHAL plugin) is started: its lights can be turned off
 //   4. a kiosk setup from elsewhere is refused and Emkay starts as usual
 //
 //   CHROME=... node tools/probes/profiles_browser.mjs [url]
@@ -93,7 +94,7 @@ try {
 
   // 3. from elsewhere, in the link
   const mine = { id: "probe-test", name: "Probe test", age: 12, learner: "Mads", terminal: true,
-    skills: { remove: ["ovos-skill-karaoke"] },
+    skills: { remove: ["ovos-skill-karaoke"], add: ["ovos-home-plugin-demo"] },
     scripts: { "routing.sh": 'xray "what time is it"\n' } };
   await boot(`${url}?lang=en-US#setup=${b64(mine)}`);
   check(await js(`!!document.querySelector(".setup-ask")`), "a setup from elsewhere asks first");
@@ -112,6 +113,11 @@ try {
   log(`terminal open: ${await js("!!window.emkay?.terminal?.open")}`);
   check(/sh ~\/scripts\/routing\.sh/.test(term), "the terminal opens beside Emkay and names the profile's script");
   log(`terminal: ${term.replace(/\s+/g, " ").slice(0, 300)}`);
+
+  await js(`window.emkay.call("term_input", { sid: "1", data: "ovos-say-to 'turn off the ceiling lamp in the living room'\\r" }).then(() => true)`);
+  for (let i = 0; i < 90 && !/» .*lamp/i.test(await js(screenText) || ""); i++) await sleep(1000);
+  const lamp = ((await js(screenText)) || "").split("\n").filter((l) => l.startsWith("»")).join(" ");
+  check(/turned off/i.test(lamp), `the profile's demo house is there: ${lamp || "(no answer)"}`);
 
   // 4. a kiosk from elsewhere
   await boot(`${url}#setup=${b64({ id: "probe-kiosk", persist: "never" })}`);

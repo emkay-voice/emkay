@@ -173,13 +173,16 @@ def _installed_skills() -> list:
 
 def _install(packages: list):
     """Skills the setup adds from the store, installed before the skills load
-    (pip.py, the same way the store's Get does). One that can't be is told."""
-    from . import pip
+    (pip.py, the same way the store's Get does). One that can't be is told.
+    A PHAL plugin among them is started with the rest (phal_extra.start)."""
+    from . import phal_extra, pip
+    before = phal_extra.names()
     for p in packages:
         try:
             pip.run(["install", "--pre", _pip_spec(p)])   # Emkay runs OVOS' alpha channel, as the store's Get does
         except Exception as e:
             print(f"[emkay] setup: {p} not installed: {str(e).splitlines()[-1:]}", file=sys.stderr)
+    phal_extra.came_with(before)
 
 
 def _learner(setup: dict):
