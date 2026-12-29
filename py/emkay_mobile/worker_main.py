@@ -94,7 +94,8 @@ def start(js_post, user_config=None) -> str:
     privacy_page.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     _start_media_service(bus)
     _ha_music_without_link(bus)
-    _attach_media_bus(bus)
+    from . import pipeline_place
+    pipeline_place.attach_media_providers(bus)
     try:   # the home's buttons once the house lends its home (house_home.py)
         from . import house_home
         house_home.start(bus, _pip)
@@ -130,7 +131,6 @@ def start(js_post, user_config=None) -> str:
     xray_host.install(bus)
     # a pipeline plugin installed in the panel is placed in the pipeline
     # and loaded at once (pipeline_place.py)
-    from . import pipeline_place
     bus.on("ovos.pip.install.complete", pipeline_place.on_installed)
     pipeline_place.reload_media_providers()   # notes the providers OCP loaded at boot
     # what was installed in Emkay is kept up to date (updates.py)
@@ -203,24 +203,6 @@ def _ha_music_without_link(bus):
         bus.emit(message.response(data))
     for kind in ("players", "search", "play", "control", "state"):
         bus.on(f"ovos.ha.music.{kind}", lambda m, k=kind: answer(m, k))
-
-
-def _attach_media_bus(bus):
-    """ovos-media-provider-peer (the house's music, #208) asks peers over the
-    bus, and ovos-media-provider-my-radio ("spil radio") hears what is played
-    and answers the control panel's page. Given none, it makes its own client of OVOS' messagebus - which a
-    browser doesn't have: every "play ..." then waited 10 s for it to
-    connect and more for answers that never came (~40 s before a song
-    played, longer than media_browser waits on CI). Its attach() takes the
-    bus a host has at hand: Emkay's. Both take it the same way."""
-    for name in ("ovos_media_provider_peer",
-                 # "spil radio": hears what is played, and the control panel's page
-                 "ovos_media_provider_my_radio"):
-        try:
-            module = __import__(name)
-        except ImportError:
-            continue
-        module.attach(bus)
 
 
 def _start_media_service(bus):

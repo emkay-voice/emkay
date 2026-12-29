@@ -121,7 +121,7 @@ ovos-media-provider-news
 # "spil radio" with no station: the one played last here, or the one chosen in
 # the control panel (Musik → Min radio); a radio catalog looks for a station
 # called "radio" and finds nothing. It hears what is played on Emkay's bus
-# (worker_main._attach_media_bus)
+# (pipeline_place.attach_media_providers)
 ovos-media-provider-my-radio>=0.1.0
 # your own music from a folder on the device (py/emkay_local_media, #108):
 # its search and tags (tinytag), with the folder the page was given
@@ -196,8 +196,12 @@ ovos-skill-my-devices
 # the home's lights from a Pi by the router (#191). Each Emkay keeps its own
 # brain; only the command and its answer cross, over WebRTC on the LAN, no
 # STUN. The page holds the connections (web/peers.js, peers_link.py)
-ovos-PHAL-plugin-peers>=0.3.4  # the house's music and speakers, who is home and the internet too,
+ovos-PHAL-plugin-peers>=0.3.11  # the house's music and speakers, who is home and the internet too,
                                # and messages to a device, a room or everyone (the intercom)
+# "it's Emma now": who is talking, from the house's list, lent with peers
+# (boot.py, PEOPLE, defaults v26). Without a house there is no list, and it
+# does nothing; until somebody says who they are, skills hear nothing of it
+ovos-people-plugin>=0.1.0a5
 # the home by voice: lights, heat, blinds. On its own an Emkay has no home -
 # the sentence then goes straight to Home Assistant's Assist when linked; with
 # a home borrowed from the house (peers) it controls the house's lights
@@ -242,7 +246,7 @@ ovos-skill-hygge>=0.2.0
 
 # who the assistant is, as Emkay: takes the place of ovos-skill-personal,
 # which boot.py blacklists (REPLACED_SKILLS)
-ovos-skill-about-emkay
+ovos-skill-about-emkay>=0.1.4
 # what went out and who hears you, from Emkay's network log (docs/network-log.md),
 # and "go offline" (docs/local-only.md)
 ovos-skill-guardian>=0.1.5
@@ -268,7 +272,7 @@ ovos-assist-pipeline-plugin
 
 # the setup page: the stock OpenVoiceOS control panel, with Emkay's look,
 # guide and menu from configuration (boot.py, DISTRIBUTION)
-ovos-control-panel>=0.0.1a119   # pages of skills installed while it runs, without a restart (ovos-control-panel#227)
+ovos-control-panel>=0.0.1a124   # a page can offer packages that go well with its own (ovos-control-panel#237)
 
 # Emkay's own browser plugins, each its own package (emkay-voice/<name>):
 # the browser's speech recognition, Piper voices in WebAssembly, the

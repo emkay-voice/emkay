@@ -80,7 +80,7 @@ try {
   }
   // depth 2: the code behind each step, as "Show the code" asks for it
   for (const x of turns) {
-    for (const part of ["heard", "winner", ...x.stages.slice(0, 2).map((s) => `stage:${s.id}`), "voice"]) {
+    for (const part of ["heard", "winner", ...x.stages.slice(0, 3).map((s) => `stage:${s.id}`), "voice"]) {
       const c = await js(`window.emkay.call("xray_code", {turn: ${JSON.stringify(x.id)}, part: ${JSON.stringify(part)}})`);
       const marked = (c.marked || []).map((n) => (c.lines[n - c.start] || "").trim()).slice(0, 2);
       log(`code "${x.heard.text}" ${part}: ${c.error ? `error=${c.error}` : `${c.name} ${c.file}:${c.start} ` +

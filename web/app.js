@@ -16,7 +16,7 @@ import { createBrain, chosenBrain } from "./brains/brain.js";
 import { hivemindSettings } from "./brains/hivemind-brain.js";
 import { markStarted, raiseData, dataOf } from "./marks.js";
 import { haLinkWanted, startHaDevice } from "./ha-device.js";
-import { chooseBrain, addLocalRows } from "./brains/choose.js";
+import { chooseBrain, addLocalRows, addHouseWay } from "./brains/choose.js";
 import { createActivity } from "./activity.js";
 import { Mirror, legacy } from "./vendor/ovos-bus-names.mjs";
 import { createPrivacy } from "./privacy.js";
@@ -259,6 +259,8 @@ if (brain.kind !== "local" && brain.kind !== "hivemind") $("menu-my").hidden = $
 connections.render();
 // … and as switches under "on this device" in "Where should Emkay think?"
 if (brain.kind === "local") addLocalRows((box) => connections.switches(box));
+// in the house already: "Emkay Home" there is one tap, not a form
+if (brain.kind === "local") addHouseWay(() => connections.moveIn());
 $("menu-store").hidden = !brain.can.store;
 $("menu-network").hidden = !brain.can.netlog;
 $("local-only").hidden = !brain.can.netlog;     // the PHAL plugin of the OVOS in this browser

@@ -5,7 +5,8 @@
 // The control panel's pages (My devices, The house) keep the details.
 
 import { t, apply } from "./i18n.js";
-import { chooseBrain } from "./brains/choose.js";
+import { chooseBrain, switchTo } from "./brains/choose.js";
+import { hivemindSettings, houseHome } from "./brains/hivemind-brain.js";
 import { haSettings } from "./ha-link.js";
 import { dropHaLink } from "./ha-device.js";
 
@@ -41,7 +42,7 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
   /** What this Emkay borrows from the house, in words: "the home, the house's
    * music and the family's calendar" (the offers peers borrows, LENDING.md part 6). */
   function lentWords(peers) {
-    const order = ["ovos.home", "ovos.media", "ovos.media.output", "ovos.calendar", "ovos.lists", "ovos.netscan", "ovos.persona"];
+    const order = ["ovos.home", "ovos.media", "ovos.media.output", "ovos.calendar", "ovos.lists", "ovos.people.house", "ovos.netscan", "ovos.persona"];
     const lent = Object.keys(peers?.borrowing || {})
       .sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99)
       .map((ns) => t(`conn.lent.${ns.replace(/\./g, "_")}`))
@@ -198,8 +199,45 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
     const { url } = await r.json();
     const frag = new URL(url).hash;
     if (!/[#&]hivemind=/.test(frag)) throw new Error("no hivemind");
+    startWith(frag);
+  }
+
+  function startWith(frag) {
     history.replaceState(null, "", location.pathname + frag);
     location.reload();
+  }
+
+  const THINK = "ovos.emkay_home.think";
+  const houseHost = (peers) => { try { return new URL(peers.groups.house.storage).hostname; } catch { return ""; } };
+  /** Does the house take an Emkay that is in it already? (Emkay Home, peers.py) */
+  const takesIn = (peers) => (peers?.devices || []).some((d) => d.online && (d.offers || []).includes(THINK));
+
+  /** Think in the house this Emkay is in already: with the key it had there last, else with one the house
+   * gives it over the connection they have. Starts again there; false when it can't. */
+  async function moveIn(peers = null) {
+    peers = peers || await ask("ovos.peers.get");
+    if (!peers?.house) return false;
+    const host = houseHost(peers), had = hivemindSettings();
+    if (had?.host && had.host === host && await houseHome(had)) {
+      switchTo("hivemind");
+      return true;
+    }
+    if (!takesIn(peers)) return false;
+    const r = await ask(`${THINK}.house`, { host }, 35000);
+    const frag = r?.ok ? new URL(r.url).hash : "";
+    if (!/[#&]hivemind=/.test(frag)) return false;
+    startWith(frag);
+    return true;
+  }
+
+  /** Here on the device, or in the house: one of the two to choose. */
+  function place(c, kind) {
+    const b = c.el("button", "menu-item conn-choice");
+    b.type = "button";
+    b.innerHTML = `<img src="${kind === "here" ? "icon.svg" : "menu/emkay-home.svg"}" alt=""><span><b></b><small></small></span>`;
+    b.querySelector("b").textContent = t(`conn.house.${kind}`);
+    b.querySelector("small").textContent = t(`conn.house.${kind}.hint`);
+    return b;
   }
 
   async function openHouse(back = null, hereOnly = false, afterJoin = null) {
@@ -214,6 +252,21 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
       const what = lentWords(peers);
       const home = !!what;
       c.form.append(c.el("p", "", what ? t("conn.house.with_lent", { what }) : t("conn.house.with")));
+      if (takesIn(peers)) {
+        c.form.append(c.el("p", "conn-ask", t("conn.house.where")));
+        const here = place(c, "here");
+        here.classList.add("current");
+        here.onclick = c.close;
+        const house = place(c, "house");
+        house.onclick = async () => {
+          if (!(await allow())) return;
+          house.disabled = true;
+          if (await moveIn(peers)) return;
+          house.disabled = false;
+          c.fail(t("conn.house.try_failed"));
+        };
+        c.form.append(here, house);
+      }
       if (home) {
         c.form.append(c.button(t("conn.house.try"), async () => {
           const r = await ask("ovos.peers.test", {}, 10000);
@@ -241,11 +294,7 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
     c.form.append(label);
     if (!hereOnly) c.form.append(c.el("p", "conn-ask", t("conn.house.where")));
     const choice = (kind) => {
-      const b = c.el("button", "menu-item conn-choice");
-      b.type = "button";
-      b.innerHTML = `<img src="${kind === "here" ? "icon.svg" : "menu/emkay-home.svg"}" alt=""><span><b></b><small></small></span>`;
-      b.querySelector("b").textContent = t(`conn.house.${kind}`);
-      b.querySelector("small").textContent = t(`conn.house.${kind}.hint`);
+      const b = place(c, kind);
       b.onclick = async () => {
         const text = input.value.trim();
         const l = houseLink(text);
@@ -360,5 +409,5 @@ export function createConnections({ brain, openPanel, say, allow, closeMenu, loc
     return [my, house, persona, ...(haRow ? [haRow] : []), homeNote];
   }
 
-  return { render, openMy, openHouse, switches };
+  return { render, openMy, openHouse, switches, moveIn };
 }
