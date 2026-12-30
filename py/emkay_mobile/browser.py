@@ -653,7 +653,8 @@ def adapt_ovos():
     * chronologia: its loader reads the one language it loads instead of
       all 61 of its locale tree (chronologia_speed.py, #4).
     * ovos-m2v-pipeline: word_sequence through str.translate instead of a
-      Python loop over every character (m2v_speed.py, #4).
+      Python loop over every character (m2v_speed.py, #4). What it knows of
+      the skills' sentences takes a quarter of the memory (m2v_small.py).
     * ovos-spec-tools: a template's expansion is kept and given again, the
       same samples or the same error (spec_speed.py, #4).
     * ovos-utils: is_process_running answers "no" instead of running `ps`,
@@ -703,6 +704,10 @@ def adapt_ovos():
     # (m2v_speed.py)
     from . import m2v_speed
     m2v_speed.install()
+    # and keeps every skill's sentences as numbers of four bytes; one is enough
+    # (m2v_small.py)
+    from . import m2v_small
+    m2v_small.install()
     # every pipeline expands the same template lines again: nine in ten
     # expansions at boot were one already made (spec_speed.py)
     from . import spec_speed
