@@ -250,17 +250,24 @@ class WordLevel:
         return [word if word in self.vocab else self.unk_token]
 
 
+#: words a tokenizer remembers before it starts over
+MOST_WORDS = 50_000
+
 _MODELS = {"WordPiece": WordPiece, "Unigram": Unigram, "WordLevel": WordLevel}
 
 
 # ------------------------------------------------------------------ public API
 
 class Encoding:
-    def __init__(self, ids, tokens):
+    def __init__(self, ids, names):
         self.ids = ids
-        self.tokens = tokens
+        self._names = names
         self.attention_mask = [1] * len(ids)
         self.type_ids = [0] * len(ids)
+
+    @property
+    def tokens(self):
+        return [self._names[i] for i in self.ids]
 
     def __len__(self):
         return len(self.ids)
@@ -286,6 +293,10 @@ class Tokenizer:
         self.padding = spec.get("padding")
         self.truncation = spec.get("truncation")
         self._special = self._special_template(spec.get("post_processor"))
+        #: word -> its tokens, for a tokenizer that splits word by word. m2v
+        #: embeds every sentence of every skill, 36,000 in Danish, made of a few
+        #: thousand words
+        self._words = {} if self._by_word(spec) else None
 
     # construction
     @classmethod
@@ -332,6 +343,32 @@ class Tokenizer:
         self.truncation = None
 
     # encoding
+    def _by_word(self, spec):
+        """Are the tokens of a sentence those of its words, one after another?"""
+        pre = spec.get("pre_tokenizer") or {}
+        if spec["model"]["type"] == "WordPiece":
+            return pre.get("type") == "BertPreTokenizer"
+        if spec["model"]["type"] == "Unigram" and pre.get("type") == "Metaspace":
+            # each word starts with the mark, and no piece goes across one
+            mark = pre.get("replacement", "▁")
+            return pre.get("prepend_scheme") == "always" and not any(mark in p[1:] for p in self.model.pieces)
+        return False
+
+    def _tokens(self, text):
+        return [p for w in self._pre([self._normalize(text)]) if w for p in self.model.tokenize(w)]
+
+    def _tokens_by_word(self, text):
+        out, unk = [], getattr(self.model, "unk_piece", None)
+        for word in text.split(" "):
+            tokens = self._words.get(word)
+            if tokens is None:
+                if len(self._words) >= MOST_WORDS:
+                    self._words.clear()
+                tokens = self._words[word] = self._tokens(word)
+            # unknowns next to each other are one, also from two words
+            out += tokens[1:] if unk and out and out[-1] == unk == tokens[0] else tokens
+        return out
+
     def _special_template(self, post):
         if not post or post.get("type") != "TemplateProcessing":
             return ([], [])
@@ -346,16 +383,19 @@ class Tokenizer:
     def encode(self, sequence, pair=None, is_pretokenized=False, add_special_tokens=True):
         if pair is not None:
             raise NotImplementedError("tokenizers shim: pair inputs")
-        words = list(sequence) if is_pretokenized else [self._normalize(sequence)]
-        words = self._pre(words)
-        tokens = [p for w in words if w for p in self.model.tokenize(w)]
+        if is_pretokenized:
+            tokens = [p for w in self._pre(list(sequence)) if w for p in self.model.tokenize(w)]
+        elif self._words is not None and all(w.isalnum() for w in sequence.split(" ")):
+            tokens = self._tokens_by_word(sequence)
+        else:
+            tokens = self._tokens(sequence)
         if add_special_tokens:
             before, after = self._special
             tokens = before + tokens + after
         ids = [self._vocab[t] for t in tokens if t in self._vocab]
         if self.truncation and self.truncation.get("max_length"):
             ids = ids[: self.truncation["max_length"]]
-        return Encoding(ids, [self._ids[i] for i in ids])
+        return Encoding(ids, self._ids)
 
     def encode_batch(self, inputs, is_pretokenized=False, add_special_tokens=True):
         return [self.encode(s, is_pretokenized=is_pretokenized, add_special_tokens=add_special_tokens)

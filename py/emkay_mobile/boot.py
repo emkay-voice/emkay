@@ -95,7 +95,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 26
+DEFAULTS_VERSION = 27
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -115,6 +115,13 @@ WIKI_PIPELINE = "ovos-wiki-offline-pipeline"
 #: ovos-people-plugin (defaults v26): hears who is talking in every sentence, and
 #: says hello from its place in the pipeline
 PEOPLE, PEOPLE_PIPELINE = "ovos-people-plugin", "ovos-people-pipeline-plugin"
+#: m2v's second engine (defaults v27): its trained model only knows the skills
+#: it was trained on, this one compares with every loaded skill's own sentences
+M2V_LOW = "ovos-m2v-pipeline-low"
+#: how alike a sentence must be. The plugin's own 0.56 answers questions meant
+#: for common query; over the skills' golden utterances 0.85 almost only
+#: takes what nobody else understood
+M2V_LOW_ALIKE = 0.85
 #: persona's stages, out of the pipeline (defaults v16): not shipped any more
 PERSONA = "ovos-persona-pipeline-plugin"
 #: audio transformers Emkay turns on (defaults v16): they listen to the room
@@ -534,6 +541,8 @@ def _browser_defaults(done: int) -> dict:
      25. what the encyclopedia on the device knows is answered before common
          query, which asks Wikipedia at the same time (WIKI_PIPELINE)
      26. "it's Emma now", with the people of the house this Emkay is in (PEOPLE)
+     27. a sentence no stage took is compared with the skills' own sentences,
+         right before common query (M2V_LOW). m2v had loaded them already
     The m2v model folders and the unused pipeline plugins are written on
     every boot, since they follow whatever the site shipped and the
     pipeline the user chose.
@@ -683,6 +692,11 @@ def _browser_defaults(done: int) -> dict:
         pipeline = _with_plugin(list(before), PEOPLE_PIPELINE)
         if pipeline:
             out.setdefault("intents", {})["pipeline"] = pipeline
+    if done < 27:
+        before = out.get("intents", {}).get("pipeline") or Configuration().get("intents", {}).get("pipeline", [])
+        pipeline = _with_m2v_low(list(before))
+        if pipeline:
+            out.setdefault("intents", {})["pipeline"] = pipeline
     if done < 17 and _small_device():
         if Configuration().get("stt", {}).get("module") == LOCAL_STT and \
                 "light" not in (read_user_config().get("stt", {}).get(LOCAL_STT) or {}):
@@ -747,7 +761,11 @@ def _browser_defaults(done: int) -> dict:
         # ovos-m2v-pipeline's documented per-language "models" map, pointed at
         # the copies the site ships (its Hub default is 141 MB for every
         # language, too much for a phone)
-        out["intents"]["ovos_m2v_pipeline"] = {"models": models}
+        m2v = out["intents"]["ovos_m2v_pipeline"] = {"models": models}
+        # its cache of the sentences' vectors would take 44 MB (Danish) to
+        # 124 MB (English) of the browser, to save a second or two
+        m2v["low_prototype"] = {"conf_low": M2V_LOW_ALIKE, "prototype_cache": False,
+                                **(user.get("intents", {}).get("ovos_m2v_pipeline", {}).get("low_prototype") or {})}
     return out
 
 
@@ -773,6 +791,17 @@ def _with_plugin(pipeline: list, plugin_id: str) -> list:
     if plugin_id not in OVOSPipelineFactory.get_installed_pipeline_ids():
         return []
     return pipeline_place.place(pipeline, plugin_id)
+
+
+def _with_m2v_low(pipeline: list) -> list:
+    """`pipeline` with M2V_LOW right before common query; [] when nothing is
+    to change (already there, m2v taken out, or no common query)."""
+    query = next((i for i, p in enumerate(pipeline)
+                  if p in ("ovos-common-query-pipeline-plugin", "common_qa")), None)
+    if query is None or M2V_LOW in pipeline or \
+            not any(p.startswith("ovos-m2v-pipeline") for p in pipeline):
+        return []
+    return pipeline[:query] + [M2V_LOW] + pipeline[query:]
 
 
 def _with_common_reading(pipeline: list) -> list:
@@ -929,7 +958,7 @@ def _phone_timezone():
         layer.store()
 
 
-def _warm_models_soon(delay: float = 2.0):
+def _warm_models_soon(delay: float = 2.0, low_delay: float = 10.0):
     """Load the intent models a pipeline plugin defers to its first query.
 
     ovos-m2v-pipeline loads its model on a background thread and skips the
@@ -937,8 +966,24 @@ def _warm_models_soon(delay: float = 2.0):
     page's event loop, so the first question paid for the load (~4 s).
     The same load runs a moment after "ready" instead, while the user is
     still reaching for the phone (issue #4).
+
+    M2V_LOW works out every skill's sentences at its first query. That goes
+    after the rest (`low_delay`): only a sentence nobody understood needs it.
     """
     import asyncio
+    from ovos_config import Configuration
+
+    def warm_low():
+        plugin = _manager.intents.pipeline_plugins.get("ovos-m2v-pipeline") if _manager.intents else None
+        low = getattr(plugin, "_low_prototype", None)
+        if low is None or M2V_LOW not in Configuration().get("intents", {}).get("pipeline", []):
+            return
+        t = time.time()
+        try:
+            low._ensure_model(background_ok=False)
+            print(f"[emkay] m2v knows {len(low.prototype_store)} sentences in {time.time() - t:.1f}s")
+        except Exception as e:
+            print(f"[emkay] m2v sentences warm-up failed: {e!r}", file=sys.stderr)
 
     def warm():
         for pid, plugin in (_manager.intents.pipeline_plugins if _manager.intents else {}).items():
@@ -952,6 +997,7 @@ def _warm_models_soon(delay: float = 2.0):
                     print(f"[emkay] {pid} model warm-up failed: {e!r}", file=sys.stderr)
 
     asyncio.get_event_loop().call_later(delay, warm)
+    asyncio.get_event_loop().call_later(low_delay, warm_low)
 
 
 def _follow_config_changes(bus):
