@@ -679,9 +679,14 @@ def fs(op: str, path: str, data: str = "") -> str:
         # where things are, for Emkay Code's "Emkay's files" view (code#29)
         import sysconfig
         home = os.path.expanduser("~")
+        # OpenVoiceOS' own Python: the site's bundle (web/bundle-fs.js), not Pyodide's
+        # site-packages, and not the copy an edit made
+        copies = os.path.realpath(f.overlay.site)
+        python = next((p for p in sys.path if p and os.path.isdir(os.path.join(p, "ovos_core"))
+                       and os.path.realpath(p) != copies), sysconfig.get_paths().get("purelib", ""))
         places = [("skills", f.SKILLS), ("settings", os.path.join(home, ".config", "mycroft")),
                   ("data", os.path.join(home, ".local", "share", "mycroft")),
-                  ("python", sysconfig.get_paths().get("purelib", "")), ("all", "/")]
+                  ("python", python), ("all", "/")]
         return json.dumps({"ok": True, "places": [[k, p] for k, p in places if p and f.exists(p)]})
     try:
         if op != "write" and op != "mkdir" and not f.exists(path):
