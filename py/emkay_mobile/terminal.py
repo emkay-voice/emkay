@@ -159,12 +159,6 @@ def keep_logs():
         pass
 
 
-def prepare():
-    """Before the skills load: the terminal's edits back, and the log ring."""
-    keep_logs()
-    return apply_overlay()
-
-
 def available() -> bool:
     """Is the terminal installed?"""
     from importlib.util import find_spec
