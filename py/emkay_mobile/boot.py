@@ -1133,12 +1133,13 @@ def start(on_message=None, user_config=None) -> dict:
     # from what they wrote, as the browser PHAL plugin does for a new location
     from ovos_bus_client.session import SessionManager
     SessionManager.reset_default_session()
-    if sys.platform == "emscripten":
-        browser.adapt_ovos()
-    # Emkay Terminal (terminal.py, #305): its edits to installed skills laid back
-    # before they load, and the last log lines kept from here on (ologs)
+    # Emkay Terminal (terminal.py, #305): its edits to installed packages laid back
+    # before they load, and the last log lines kept from here on (ologs). Before
+    # adapt_ovos, which imports parts of OVOS: an edit to those would not be used
     from . import terminal
     terminal.prepare()
+    if sys.platform == "emscripten":
+        browser.adapt_ovos()
 
     from ovos_core.skill_manager import SkillManager
     _bus = FakeBus()
