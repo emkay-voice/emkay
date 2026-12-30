@@ -99,6 +99,8 @@ const phoneScreen = matchMedia("(max-width: 700px), (pointer: coarse) and (max-w
 // whether an Emkay is running; if one answers, the package goes to it, this
 // tab says so and stops here, before its own OVOS starts.
 const STORE_ORIGIN = "https://store.emkay.ai";
+// where the store answers to (its "Get"): app.emkay.ai unless it is told of another, as an Emkay served by a device
+const STORE_BACK = location.origin === "https://app.emkay.ai" ? "" : `&app=${encodeURIComponent(location.origin)}`;
 const PACKAGE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 // ?install=github:owner/repo[@ref]: a skill straight from GitHub (below, #49)
 const GITHUB_SPEC = /^github:([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})(?:@([A-Za-z0-9._\/-]{1,200}))?$/;
@@ -149,7 +151,7 @@ const devMode = params.has("dev");
 // written into the user configuration of this dev Emkay, whose storage is its own
 const devLang = devMode ? params.get("lang") : null;
 // A ready-made setup, a profile (?setup=…, #setup=…; setup.js, #325): checked,
-// asked about when it isn't one of this site's own, then run by the OVOS in
+// asked about when it isn't one of emkay.ai's own, then run by the OVOS in
 // this browser in its own storage. A setup that can't be used, or one the
 // user says no to, leaves the address and Emkay starts as usual.
 let theSetup = null;
@@ -578,8 +580,8 @@ async function setUpLike(ref) {
   try {
     const [kind, id] = [ref.split(":")[0], ref.slice(ref.indexOf(":") + 1)];
     if (kind === "emkay" && readySetup.NAME.test(id)) {
-      const r = await fetch(`setups/${id}.json`, { cache: "no-cache" });
-      if (r.ok) setup = readySetup.check(await r.json(), true);
+      const text = await readySetup.ours(id);
+      if (text) setup = readySetup.check(JSON.parse(text), true);
     } else if ((kind === "device" || kind === "saved") && id) {
       // one of my Emkays as it is now ("emkay.devices"), or a profile kept in
       // My Emkay ("emkay.profiles", #333). The group was just read when
@@ -2253,7 +2255,7 @@ addEventListener("message", (e) => {
 function openStore() {
   $("menu").hidden = true;
   const frame = $("store-frame");
-  if (!frame.getAttribute("src")) frame.src = `${STORE_ORIGIN}/?in=emkay&lang=${encodeURIComponent(ovosLang || "")}`;
+  if (!frame.getAttribute("src")) frame.src = `${STORE_ORIGIN}/?in=emkay&lang=${encodeURIComponent(ovosLang || "")}${STORE_BACK}`;
   $("store").hidden = false;
 }
 $("menu-store").onclick = (e) => {
@@ -2267,7 +2269,7 @@ $("menu-store").onclick = (e) => {
     frame.before(mark);
     box.append(frame);
     // bare: the page has the title, ‹ and ×, and the store has Emkay's language – no header of the store's own
-    const want = `${STORE_ORIGIN}/?in=emkay&bare=1&lang=${encodeURIComponent(ovosLang || "")}`;
+    const want = `${STORE_ORIGIN}/?in=emkay&bare=1&lang=${encodeURIComponent(ovosLang || "")}${STORE_BACK}`;
     if (frame.getAttribute("src") !== want) frame.src = want;
     $("menu").hidden = true;
     return void panelOnScreen.show("store", t("menu.store"), [], box, () => mark.replaceWith(frame));

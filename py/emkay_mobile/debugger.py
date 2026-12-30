@@ -12,14 +12,15 @@ a paused skill waits like that until the editor says continue or step.
 Without JSPI, or where the call stack can't wait (a skill's __init__ while
 it loads), a breakpoint is noted and passed instead of stopping.
 
-Only the skill's own files are followed, with sys.monitoring (PEP 669): each
-of OVOS' functions is seen once and then left alone, so OVOS runs at its
-usual speed; lines are only watched in the skill's code. Only in a dev
-Emkay, and only while Emkay Code debugs.
+The skill's own files are followed, and a package's file once it has a
+breakpoint (to look for a bug in OVOS itself), with sys.monitoring (PEP 669):
+every other function is seen once and then left alone, so OVOS runs at its
+usual speed. Only in a dev Emkay, and only while Emkay Code debugs.
 
 Paths: the editor names a file by its place in the skill ("__init__.py");
 the dev copy lives in dev.DEV_ROOT/<skill id>/. Frames name their files as
-Python has them; the editor maps them back.
+Python has them; the editor maps them back. A package's file is named by its
+whole path (/lib/python3…/site-packages/…).
 """
 import json
 import os
@@ -63,6 +64,11 @@ def _mine(code) -> bool:
     return bool(S.root) and code.co_filename.startswith(S.root)
 
 
+def _followed(code) -> bool:
+    """The skill's code, or a package's file with a breakpoint in it."""
+    return _mine(code) or code.co_filename in S.breakpoints
+
+
 def _depth(frame) -> int:
     n = 0
     while frame is not None:
@@ -74,8 +80,8 @@ def _depth(frame) -> int:
 # --------------------------------------------------------------- watching
 
 def _on_start(code, offset):
-    """A function starts: watch its lines if it is the skill's, else never look again."""
-    if not _mine(code):
+    """A function starts: watch its lines if it is followed, else never look again."""
+    if not _followed(code):
         return MON.DISABLE
     if code not in S.watched:
         S.watched.add(code)
@@ -84,13 +90,13 @@ def _on_start(code, offset):
 
 
 def _on_return(code, offset, retval):
-    """A skill function returns: a step that leaves the skill's code ends there –
+    """A followed function returns: a step that leaves the followed code ends there –
     otherwise the next sentence would stop in the skill as if still stepping."""
     if S.mode == "run" or S.paused is not None:
         return None
     frame = sys._getframe(1)
     caller = frame.f_back
-    if _depth(frame) <= S.depth and (caller is None or not _mine(caller.f_code)):
+    if _depth(frame) <= S.depth and (caller is None or not _followed(caller.f_code)):
         S.mode = "run"
     return None
 
@@ -182,13 +188,28 @@ def stop(req=None):
     return {"ok": True}
 
 
+def _package_file(path) -> str:
+    """A Python file of an installed package, by its whole path."""
+    path = os.path.normpath(path)
+    roots = [os.path.normpath(p) + os.sep for p in sys.path if p and os.path.isabs(p)]
+    if not path.endswith(".py") or not os.path.isfile(path) or not any(path.startswith(r) for r in roots):
+        raise ValueError(f"Not a Python file of Emkay's: {path}")
+    return path
+
+
 def set_breakpoints(req):
-    rel = dev._safe_path(req["path"])
-    path = os.path.join(S.root or os.path.join(dev.DEV_ROOT, req.get("skillId", "")), rel)
+    if req["path"].startswith("/"):
+        path = _package_file(req["path"])
+    else:
+        rel = dev._safe_path(req["path"])
+        path = os.path.join(S.root or os.path.join(dev.DEV_ROOT, req.get("skillId", "")), rel)
     lines = sorted({int(n) for n in req.get("lines", [])})
+    known = path in S.breakpoints
     S.breakpoints[path] = set(lines)
     if not lines:
         S.breakpoints.pop(path, None)
+    elif not known and S.on:
+        MON.restart_events()   # its functions may have been left alone already: look again
     return {"path": path, "lines": lines}
 
 

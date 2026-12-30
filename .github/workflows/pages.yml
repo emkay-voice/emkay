@@ -251,7 +251,9 @@ jobs:
       # ovos-gui-web, a pinned emkay-voice/ovos-gui-web release: the screen
       # (web/gui-web.js)
       - name: Fetch ovos-gui-web (library build)
-        run: python tools/fetch_gui_web.py
+        run: |
+          python tools/fetch_gui_web.py
+          python tools/fetch_profiles.py
       # ovos-bus-names' JavaScript, a pinned release: each bus message once,
       # under its old name (web/app.js oneName, brains/hivemind-brain.js)
       - name: Fetch ovos-bus-names (JavaScript)
@@ -346,6 +348,7 @@ jobs:
       - name: What web/ fetches
         run: |
           python tools/fetch_gui_web.py
+          python tools/fetch_profiles.py
           python tools/fetch_bus_names.py
       - name: Main's newest site, with this web/ on it
         env:

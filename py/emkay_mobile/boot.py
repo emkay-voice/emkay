@@ -1133,6 +1133,11 @@ def start(on_message=None, user_config=None) -> dict:
     # a whole Emkay from a file (whole.py, #332): laid in before anything reads it
     from . import whole
     restored = whole.from_start()
+    # Emkay Terminal's edits to installed packages (terminal.py, #305) laid back,
+    # before anything imports OVOS: the settings below already load its pipelines,
+    # and what is imported by then stays the version without the edit
+    from . import terminal
+    terminal.apply_overlay()
     if user_config:
         write_user_config(user_config)
     # a ready-made setup (setup.py, #325): its language and settings first
@@ -1161,12 +1166,10 @@ def start(on_message=None, user_config=None) -> dict:
     # from what they wrote, as the browser PHAL plugin does for a new location
     from ovos_bus_client.session import SessionManager
     SessionManager.reset_default_session()
+    # the last log lines kept from here on, for Emkay Terminal's ologs (#305)
+    terminal.keep_logs()
     if sys.platform == "emscripten":
         browser.adapt_ovos()
-    # Emkay Terminal (terminal.py, #305): its edits to installed skills laid back
-    # before they load, and the last log lines kept from here on (ologs)
-    from . import terminal
-    terminal.prepare()
 
     from ovos_core.skill_manager import SkillManager
     _bus = FakeBus()

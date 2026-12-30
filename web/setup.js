@@ -4,7 +4,7 @@
 // Emkay it is meant to be: the language, the skills, who it is for, locked or
 // not, kept or started over every time.
 //
-//   ?setup=reviewer-da          one of emkay.ai's own, from /setups/ on this site
+//   ?setup=reviewer-da          one of emkay.ai's own, from emkay.ai/profiles/
 //   ?setup=https://…/my.json    a file anywhere (it must allow being read: CORS)
 //   #setup=<base64url JSON>     the whole setup in the link; the part after #
 //                               never reaches a server
@@ -13,12 +13,14 @@
 // storage, named after the setup, so a link never touches the Emkay you
 // already have (worker.js); py/emkay_mobile/setup.py lays it in.
 //
-// A setup that isn't one of this site's own asks first, with what it will do
+// A setup that isn't one of emkay.ai's own asks first, with what it will do
 // in plain words – a link that can set up an Emkay can also be used to trick
 // someone. One that would send speech elsewhere or keep what is said says so
-// in red. Kiosk mode (persist "never") only comes from this site's own setups.
+// in red. Kiosk mode (persist "never") only comes from emkay.ai's own.
 
 export const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
+/** where emkay.ai's own profiles are (emkay-voice/profiles): trusted, so they start without asking */
+export const OURS = "https://emkay.ai/profiles/";
 /** a package, maybe with a version (ovos-skill-yatzy==0.4.2, …>=0.4), or a
  * skill straight from GitHub: github:owner/repo[@branch, tag or commit] (#344) */
 const PACKAGE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}((==|>=|<=|~=|!=|<|>)[A-Za-z0-9.*+!-]{1,40})?$/;
@@ -49,6 +51,21 @@ async function hashId(text) {
   return "s-" + [...new Uint8Array(d)].slice(0, 6).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** One of emkay.ai's own as text, or null: from emkay.ai/profiles/, or the copy
+ * this Emkay was built with (setups/, tools/fetch_profiles.py) when that doesn't
+ * answer – and always the copy for an Emkay on this computer. */
+export async function ours(id, loc = location) {
+  if (!NAME.test(id) || id === "index") return null;
+  const copy = new URL(`setups/${id}.json`, loc.href).href;
+  const here = ["127.0.0.1", "localhost"].includes(loc.hostname);
+  for (const url of here ? [copy] : [`${OURS}${id}.json`, copy]) {
+    const r = await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const text = r?.ok ? await r.text().catch(() => null) : null;
+    if (text) return text;
+  }
+  return null;
+}
+
 /**
  * The setup in the address, read and checked; null when there is none.
  * Throws an Error whose message is a text key (setup.bad.*) when it can't be used.
@@ -63,18 +80,23 @@ export async function fromAddress(loc = location) {
     source = "link";
   } else if (params.get("setup")) {
     const want = params.get("setup");
-    let url;
     if (want === "index") throw new Error("setup.bad.read");
-    if (NAME.test(want)) url = new URL(`setups/${want}.json`, loc.href);
-    else {
+    // its name, or its whole address on emkay.ai
+    const own = NAME.test(want) ? want : want.startsWith(OURS) ? /^([a-z0-9-]+)\.json$/.exec(want.slice(OURS.length))?.[1] : null;
+    if (own) {
+      text = await ours(own, loc);
+      if (!text) throw new Error("setup.bad.fetch");
+      trusted = true;
+      source = "emkay.ai";
+    } else {
+      let url;
       try { url = new URL(want); } catch { throw new Error("setup.bad.read"); }
       if (url.protocol !== "https:" && url.origin !== loc.origin) throw new Error("setup.bad.read");
+      source = url.host;
+      const r = await fetch(url, { cache: "no-cache" }).catch(() => null);
+      if (!r?.ok) throw new Error("setup.bad.fetch");
+      text = await r.text();
     }
-    trusted = url.origin === loc.origin && /\/setups\/[a-z0-9-]+\.json$/.test(url.pathname);
-    source = trusted ? "emkay.ai" : url.host;
-    const r = await fetch(url, { cache: "no-cache" }).catch(() => null);
-    if (!r?.ok) throw new Error("setup.bad.fetch");
-    text = await r.text();
   } else return null;
   let raw;
   try { raw = JSON.parse(text); } catch { throw new Error("setup.bad.read"); }

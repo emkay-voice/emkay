@@ -136,6 +136,11 @@ export function startDev({ call, ready, lock, onMessage, on, onHappened, ask, bu
   onBubbles((on) => send({ op: "screen", bubbles: on }));
   // Emkay Terminal in Emkay Code (code#25): what its sessions write, and what they ask for
   on("term", (d) => {
+    const m = typeof d.payload === "string" ? JSON.parse(d.payload) : d.payload;
+    if (m.reload) {   // `reboot`: as in Emkay's own terminal, saved first; the parent opens it all again
+      call("sync").catch(() => {}).then(() => { send({ op: "restarting" }); location.reload(); });
+      return;
+    }
     let data64;
     if (d.data) {   // a download's bytes: as base64, since the editor's webview passes JSON
       const bytes = new Uint8Array(d.data);
