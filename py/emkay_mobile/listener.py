@@ -37,6 +37,17 @@ Listening modes, as dinkum has them (`listen_mode()`):
 ask for hybrid listening during a conversation and put it back after. The
 page does the listening (web/app.js, listenOn); it is told the mode with
 `emkay.listen_mode`.
+
+Sleep, as in dinkum (ovos-skill-naptime: "go to sleep"):
+`ovos.listener.sleep` (the bus also mirrors the old `recognizer_loop:sleep`)
+puts the listener to sleep whatever the mode; `recognizer_loop:wake_up`
+wakes it, back to its mode, and says `ovos.listener.awoken` (mirrored as
+`mycroft.awoken`). Asleep, the page is told the mode `sleeping`, and a
+spoken sentence goes to OVOS only as a wake-up (`heard_asleep`): dinkum
+listens for the wake word, then for a hotword with `wakeup: true`. Emkay
+has no engine for that word in the browser, so it compares what it heard
+with those hotwords' `samples` and with naptime's own wake_up sentences in
+the language, which it has in every language.
 """
 from ovos_utils.log import LOG
 
@@ -159,6 +170,9 @@ def _load_and_announce():
 WAKEWORD, CONTINUOUS, HYBRID, SLEEPING = "wakeword", "continuous", "hybrid", "sleeping"
 MODES = (WAKEWORD, CONTINUOUS, HYBRID, SLEEPING)
 _mode = None
+_asleep = False       # dinkum's ListeningState.SLEEPING: until recognizer_loop:wake_up
+#: the skill whose wake_up sentences wake Emkay while it sleeps (heard_asleep)
+NAPTIME = "ovos-skill-naptime.openvoiceos"
 
 
 def _config_mode() -> str:
@@ -179,26 +193,118 @@ def listen_mode() -> str:
     return _mode
 
 
+def asleep() -> bool:
+    """Asleep (ovos.listener.sleep), or in the mode that only wakes up."""
+    return _asleep or listen_mode() == SLEEPING
+
+
+def _tell_page():
+    from ovos_bus_client.message import Message
+    _bus.emit(Message("emkay.listen_mode", {"mode": SLEEPING if _asleep else listen_mode()}))
+
+
+def _listening_state() -> str:
+    """dinkum's ListeningState while waiting: sleeping, continuous (WAITING_CMD)
+    or wakeword (DETECT_WAKEWORD)."""
+    if _asleep:
+        return SLEEPING
+    return CONTINUOUS if listen_mode() == CONTINUOUS else WAKEWORD
+
+
 def _state(message):
     """recognizer_loop:state.get: the mode and state, as dinkum answers."""
     from ovos_bus_client.message import Message
     message = Message.deserialize(message) if isinstance(message, str) else message
     _bus.emit(message.reply("recognizer_loop:state",
-                            {"mode": listen_mode(), "state": "detect_wakeword"}))
+                            {"mode": listen_mode(), "state": _listening_state()}))
+
+
+def _go_to_sleep(message=None):
+    """ovos.listener.sleep (dinkum's _handle_sleep, voice_loop.go_to_sleep)."""
+    global _asleep
+    _asleep = True
+    LOG.info("entering SLEEP mode, STT will not be executed")
+    _tell_page()
+
+
+def _wake_up(message=None):
+    """recognizer_loop:wake_up (dinkum's _handle_wake_up, voice_loop.wakeup):
+    back to the mode's state, then ovos.listener.awoken, as dinkum's
+    wakeup_callback says it - also when it was not asleep."""
+    global _asleep
+    from ovos_bus_client.message import Message
+    from ovos_spec_tools import SpecMessage
+    _asleep = False
+    LOG.info("wakeup")
+    _tell_page()
+    _bus.emit(Message(SpecMessage.LISTENER_AWOKEN))
+
+
+def _words(text: str) -> str:
+    import re
+    return " ".join(re.sub(r"[^\w\s]", " ", (text or "").lower()).split())
+
+
+def wake_up_sentences(lang: str) -> list:
+    """What wakes Emkay while it sleeps: the `samples` of the hotwords with
+    `wakeup: true` (OVOS' "wake up"), and naptime's wake_up sentences in `lang`."""
+    from ovos_config import Configuration
+    out = []
+    for ww in (Configuration().get("hotwords") or {}).values():
+        if (ww or {}).get("wakeup"):
+            out += ww.get("samples") or []
+    from . import boot
+    manager = getattr(boot, "_manager", None)
+    loader = (getattr(manager, "plugin_skills", None) or {}).get(NAPTIME)
+    skill = getattr(loader, "instance", None)
+    if skill is not None:
+        try:
+            out += skill.load_lang(lang=lang).load_intent_file("wake_up.intent")
+        except Exception:
+            LOG.exception("naptime's wake_up sentences could not be read")
+    return [w for w in dict.fromkeys(_words(s) for s in out) if w]
+
+
+def is_wake_up(text: str, lang: str) -> bool:
+    """`text` says one of the wake-up sentences: the whole sentence, as the
+    vosk wake word plugin's "fuzzy" rule, or its words within it."""
+    from ovos_utils.parse import fuzzy_match
+    heard = _words(text)
+    if not heard:
+        return False
+    padded = f" {heard} "
+    return any(fuzzy_match(heard, s) >= 0.8 or f" {s} " in padded
+               for s in wake_up_sentences(lang))
+
+
+def heard_asleep(text: str, lang: str) -> bool:
+    """A sentence heard while asleep: it wakes the listener (dinkum's
+    _detect_wakeup, then wakeup_callback) or is dropped. True when it woke."""
+    if not is_wake_up(text, lang):
+        LOG.info("asleep: not a wake-up word, dropped")
+        return False
+    LOG.info("waking listener from SLEEP mode")
+    _wake_up()
+    return True
 
 
 def _state_set(message):
     """recognizer_loop:state.set {mode}: change the listening mode (the page
     follows), then answer with the state, as dinkum does. {state: recording}
     is the page's own (it records)."""
-    global _mode
+    global _mode, _asleep
     from ovos_bus_client.message import Message
     message = Message.deserialize(message) if isinstance(message, str) else message
-    mode = message.data.get("mode")
+    state, mode = message.data.get("state"), message.data.get("mode")
+    if state == SLEEPING:
+        _go_to_sleep()
+    elif state in (WAKEWORD, CONTINUOUS) and _asleep:
+        _asleep = False             # dinkum's reset_state: no awoken
+        _tell_page()
     if mode:
         if mode in MODES:
             _mode = mode
-            _bus.emit(Message("emkay.listen_mode", {"mode": mode}))
+            _tell_page()
         else:
             LOG.error(f"Invalid listen mode: {mode}")
     _state(message)
@@ -210,5 +316,8 @@ def start(bus, announce=None):
     _bus, _announce = bus, announce
     bus.on("recognizer_loop:state.get", _state)
     bus.on("recognizer_loop:state.set", _state_set)
+    from ovos_spec_tools import SpecMessage
+    bus.on(SpecMessage.LISTENER_SLEEP, _go_to_sleep)   # also recognizer_loop:sleep (the bus mirrors it)
+    bus.on("recognizer_loop:wake_up", _wake_up)
     import asyncio
     asyncio.get_event_loop().call_later(LOAD_AFTER, _load_and_announce)
