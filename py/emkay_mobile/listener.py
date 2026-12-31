@@ -265,15 +265,34 @@ def wake_up_sentences(lang: str) -> list:
     return [w for w in dict.fromkeys(_words(s) for s in out) if w]
 
 
+def _word_is(heard: str, word: str, near: bool) -> bool:
+    """One heard word is the sample's word: the same, the same with an
+    ending ("vågne" for "vågn"), or, when `near`, nearly the same (what STT
+    made of it: "wort" for "word")."""
+    from ovos_utils.parse import fuzzy_match
+    return (heard == word or (len(word) >= 3 and heard.startswith(word))
+            or (near and len(word) >= 4 and fuzzy_match(heard, word) >= 0.75))
+
+
+def _says(heard: list, sample: list) -> bool:
+    """The sample's words are in what was heard, in their order. A sample of
+    one word must be heard as it is: nearly "wake" is "make" too."""
+    near = len(sample) > 1
+    i = 0
+    for word in heard:
+        if i < len(sample) and _word_is(word, sample[i], near):
+            i += 1
+    return i == len(sample)
+
+
 def is_wake_up(text: str, lang: str) -> bool:
-    """`text` says one of the wake-up sentences: the whole sentence, as the
-    vosk wake word plugin's "fuzzy" rule, or its words within it."""
+    """`text` says one of the wake-up sentences: the whole sentence nearly,
+    as the vosk wake word plugin's "fuzzy" rule, or its words within it."""
     from ovos_utils.parse import fuzzy_match
     heard = _words(text)
     if not heard:
         return False
-    padded = f" {heard} "
-    return any(fuzzy_match(heard, s) >= 0.8 or f" {s} " in padded
+    return any(fuzzy_match(heard, s) >= 0.8 or _says(heard.split(), s.split())
                for s in wake_up_sentences(lang))
 
 
@@ -281,7 +300,7 @@ def heard_asleep(text: str, lang: str) -> bool:
     """A sentence heard while asleep: it wakes the listener (dinkum's
     _detect_wakeup, then wakeup_callback) or is dropped. True when it woke."""
     if not is_wake_up(text, lang):
-        LOG.info("asleep: not a wake-up word, dropped")
+        LOG.info(f"asleep: {text!r} is not a wake-up word, dropped")
         return False
     LOG.info("waking listener from SLEEP mode")
     _wake_up()
