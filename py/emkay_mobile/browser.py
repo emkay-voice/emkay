@@ -655,6 +655,8 @@ def adapt_ovos():
     * ovos-m2v-pipeline: word_sequence through str.translate instead of a
       Python loop over every character (m2v_speed.py, #4). What it knows of
       the skills' sentences takes a quarter of the memory (m2v_small.py).
+      A sentence nearest to an intent its context hides goes to nobody, not
+      to the next intent (m2v_gate.py, #483).
     * ovos-spec-tools: a template's expansion is kept and given again, the
       same samples or the same error (spec_speed.py, #4).
     * ovos-utils: is_process_running answers "no" instead of running `ps`,
@@ -708,6 +710,10 @@ def adapt_ovos():
     # (m2v_small.py)
     from . import m2v_small
     m2v_small.install()
+    # a sentence nearest to an intent its context hides ("wake up please"
+    # while awake) is nobody's, not the next intent's (m2v_gate.py, #483)
+    from . import m2v_gate
+    m2v_gate.install()
     # every pipeline expands the same template lines again: nine in ten
     # expansions at boot were one already made (spec_speed.py)
     from . import spec_speed
