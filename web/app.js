@@ -954,8 +954,10 @@ const mic = {
         else {
           caption(`“${text}”`, null, 6000);
           const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
+          const asleep = listenMode === "sleeping";
           requestLang = null;   // answered
-          if (await call("heard_text", { text })) afterQuestion(text, before, handled, asked);
+          if (await call("heard_text", { text })) { if (!asleep) afterQuestion(text, before, handled, asked); }
+          else if (asleep) $("caption").hidden = true;
         }
         return;
       }
@@ -973,11 +975,17 @@ const mic = {
       } else {
         caption(t("mic.thinking"));
         const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
+        const asleep = listenMode === "sleeping";
         const text = await call("heard", { pcm: pcm.buffer, rate: 16000 }, [pcm.buffer]);
-        // nothing heard because the device's ears aren't there yet (speechWait): say that
-        caption(text ? `“${text}”` : t(speechWait.has("stt") ? "wait.stt.short" : "mic.unclear"),
-          null, text ? 6000 : 4000);
-        if (text) afterQuestion(text, before, handled, asked);
+        if (asleep) {   // only a wake-up word was listened for; it is no question
+          if (text) caption(`“${text}”`, null, 4000);
+          else $("caption").hidden = true;
+        } else {
+          // nothing heard because the device's ears aren't there yet (speechWait): say that
+          caption(text ? `“${text}”` : t(speechWait.has("stt") ? "wait.stt.short" : "mic.unclear"),
+            null, text ? 6000 : 4000);
+          if (text) afterQuestion(text, before, handled, asked);
+        }
       }
     } catch (e) {
       console.warn("[emkay] mic", e);
@@ -996,7 +1004,10 @@ const mic = {
  * "continuous" it listens again after every question, without the wake word;
  * in "hybrid" it does so while the wake word – or a skill becoming active,
  * a skill in a conversation (intent.service.skills.activated) – was heard
- * within the last 10 s. Then the wake word is needed again.
+ * within the last 10 s. Then the wake word is needed again. In "sleeping"
+ * (ovos-skill-naptime) the wake word or a tap listens as always, but what it
+ * hears only wakes Emkay up, and only when it is a wake-up word
+ * (listener.heard_asleep); typed sentences go to OVOS as always.
  */
 let listenMode = "wakeword";
 let lastWake = 0;
@@ -1885,7 +1896,11 @@ function onBus(msg, data) {
     return;
   }
   if (msg.type === "mycroft.mic.listen") return askedFor(msg.data?.answer_mode, msg.data?.request_lang);   // a skill asked a question
-  if (msg.type === "emkay.listen_mode") { listenMode = msg.data?.mode || "wakeword"; return; }
+  if (msg.type === "emkay.listen_mode") {   // also "sleeping" (ovos.listener.sleep) until woken
+    listenMode = msg.data?.mode || "wakeword";
+    listenOn();   // continuous again after waking up
+    return;
+  }
   // hybrid listening: a skill in a conversation keeps it open (dinkum's _handle_extend_listening)
   if (msg.type === "intent.service.skills.activated") { if (listenMode === "hybrid") lastWake = Date.now(); return; }
   if (msg.type === "recognizer_loop:state.set" && msg.data?.state === "recording") {

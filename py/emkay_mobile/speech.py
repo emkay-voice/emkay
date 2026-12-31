@@ -463,6 +463,8 @@ def heard(pcm16: bytes, sample_rate: int = 16000):
     if not text:
         bus.emit(Message("recognizer_loop:speech.recognition.unknown"))
         return ""
+    if listener.asleep():   # only a wake-up word, and it never reaches OVOS as a question
+        return text if listener.heard_asleep(text, lang) else ""
     _answered()
     from .browser import hand_over
     hand_over(lambda: boot.utterance(text, lang=lang, context=context))   # as the listener: on the bus, back to listening
@@ -538,6 +540,9 @@ def heard_text(text: str) -> str:
     if not text:
         bus.emit(Message("recognizer_loop:speech.recognition.unknown"))
         return ""
+    from . import listener
+    if listener.asleep():   # as heard(): only a wake-up word
+        return text if listener.heard_asleep(text, lang) else ""
     _answered()
     print(f"[emkay] stt (browser): {text!r}")
     from .browser import hand_over
