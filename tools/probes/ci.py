@@ -210,6 +210,37 @@ f"{type(speech.tts()).__name__} speaks: {1 < plain < 6}, a pause is longer: {pau
 """}, [], [
         r"PhoonnxTTSPlugin speaks: True, a pause is longer: True",
     ]),
+    # onnx-asr (#492): OpenVoiceOS' own STT plugin, installed here, hears
+    # Danish with NVIDIA's small Parakeet; English goes to Emkay's Whisper
+    ("py_browser.mjs", {"ASYNC": "1", "PY": """
+import asyncio, wave
+import js
+from pyodide.ffi import run_sync
+from emkay_mobile import boot, pip, speech
+from ovos_config import Configuration
+pip.run(["install", "--pre", "ovos-stt-plugin-onnx-asr"], print_logs=False)
+boot.write_user_config({"lang": "da-DK", "stt": {"module": "ovos-stt-plugin-onnx-asr"}})
+Configuration.reload(); speech.reload()
+while not run_sync(js.emkayPiper.ready("da_DK-talesyntese-medium")):
+    await asyncio.sleep(1)
+with open("/tmp/asked.wav", "wb") as f:
+    f.write(run_sync(js.emkayPiper.synth("fortæl en vittighed", "da_DK-talesyntese-medium", 0, 1.0)).to_bytes())
+with wave.open("/tmp/asked.wav") as w:
+    rate, pcm = w.getframerate(), bytes(w.getframerate()) + w.readframes(w.getnframes())
+try:
+    first = speech.transcribe(pcm, rate, "da-DK")
+except speech.SpeechNotReady as e:
+    first = "still downloading" if "still downloading" in str(e) else repr(e)
+for _ in range(300):
+    try:
+        heard = speech.transcribe(pcm, rate, "da-DK")
+        break
+    except speech.SpeechNotReady:
+        await asyncio.sleep(1)
+f"first: {first}; then {type(speech.stt()).__name__}: {heard}"
+"""}, [], [
+        r"first: still downloading; then OnnxASR: fortæl en vittighed",
+    ]),
     ("panel_mobile.mjs", {}, [], [
         r"after tapping Settings: /panel/config",       # the panel's menu by touch
     ]),

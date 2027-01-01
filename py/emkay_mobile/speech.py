@@ -21,6 +21,8 @@ import re
 import tempfile
 import time
 
+from . import onnx_asr
+
 _stt = None
 _tts = None
 _post_audio = None   # callable(wav_bytes, meta_dict) into the page
@@ -42,8 +44,11 @@ _names = {"stt": None, "tts": None}
 def stt():
     global _stt
     if _stt is None:
-        from ovos_plugin_manager.stt import OVOSSTTFactory
-        _stt = OVOSSTTFactory.create(_config())
+        if _config().get("stt", {}).get("module") == onnx_asr.PLUGIN:
+            _stt = onnx_asr.create(_config())
+        else:
+            from ovos_plugin_manager.stt import OVOSSTTFactory
+            _stt = OVOSSTTFactory.create(_config())
         _names["stt"] = _config().get("stt", {}).get("module")
     return _stt
 
@@ -64,7 +69,7 @@ def tts():
 PHOONNX = "ovos-tts-plugin-phoonnx"
 
 #: the plugins that run on the device itself; anything else talks to a server
-_ON_DEVICE = ("ovos-stt-plugin-whisper-browser", "ovos-tts-plugin-piper-browser", PHOONNX)
+_ON_DEVICE = ("ovos-stt-plugin-whisper-browser", "ovos-tts-plugin-piper-browser", PHOONNX, onnx_asr.PLUGIN)
 
 
 def _keep_previous(what: str) -> bool:
@@ -316,7 +321,7 @@ def reload(keep_previous: bool = False):
     settings change: settings_changed()); without it they go at once (local
     only switches to plugins that wait for their models instead).
     """
-    global _stt, _tts, _dialog_tx, _tts_tx, _fallback, _stt_fallback
+    global _stt, _tts, _dialog_tx, _tts_tx, _fallback, _stt_fallback, _whisper
     if keep_previous:
         for what, cur in (("stt", _stt), ("tts", _tts)):
             if cur is not None:
@@ -325,7 +330,7 @@ def reload(keep_previous: bool = False):
         _previous["stt"] = _previous["tts"] = None
         _previous_names["stt"] = _previous_names["tts"] = None
     _interim_said.clear()
-    _stt = _tts = _fallback = _stt_fallback = None
+    _stt = _tts = _fallback = _stt_fallback = _whisper = None
     for service in (_dialog_tx, _tts_tx):
         try:
             service and service.shutdown()
@@ -366,6 +371,11 @@ def prewarm():
             model = plugin_cfg.get("model") \
                 or model_for(lang.split("-")[0].lower(), bool(plugin_cfg.get("light")))   # boot.py v17
             js.emkayWhisper.ready(model)          # starts the download; not awaited
+        elif stt_cfg.get("module") == onnx_asr.PLUGIN:
+            model = onnx_asr.model_for(lang)
+            if model and not onnx_asr.chosen_by_user(cfg, lang):
+                import asyncio
+                asyncio.ensure_future(_open_onnx_asr(model))
     except Exception as e:
         print(f"[emkay] stt prewarm: {e!r}")
     try:
@@ -396,6 +406,45 @@ def transcribe(pcm16: bytes, sample_rate: int = 16000, lang: str = None) -> str:
 _stt_fallback = None
 
 
+_whisper = None
+
+
+def _onnx_asr_ears(lang):
+    """With onnx-asr chosen: Whisper for a language it has no model for here,
+    None for the plugin itself - once its model is here (RuntimeError until then)."""
+    global _whisper
+    cfg = _config()
+    if cfg.get("stt", {}).get("module") != onnx_asr.PLUGIN:
+        return None
+    if not onnx_asr.serves(cfg, lang):
+        if _whisper is None:
+            from ovos_plugin_manager.stt import OVOSSTTFactory
+            name = "ovos-stt-plugin-whisper-browser"
+            _whisper = OVOSSTTFactory.create({"stt": {"module": name, name: cfg["stt"].get(name, {})}, "lang": lang})
+        return _whisper
+    home = cfg.get("lang", "en-US")
+    model = onnx_asr.model_for(home)
+    if _stt is None and model and not onnx_asr.chosen_by_user(cfg, home):
+        from pyodide.ffi import run_sync
+        if not run_sync(onnx_asr.ready(model)) and not cfg["stt"].get(onnx_asr.PLUGIN, {}).get("wait_for_download"):
+            raise RuntimeError(f"the speech model {model['repo']} is still downloading")
+    return None
+
+
+async def _open_onnx_asr(model):
+    """Fetch the model, then open it, so the first sentence doesn't wait for it."""
+    import asyncio
+    for _ in range(1200):
+        if await onnx_asr.ready(model):
+            break
+        await asyncio.sleep(1)
+    try:
+        from ovos_plugin_manager.utils.audio import AudioData
+        stt().execute(AudioData(bytes(16000), 16000, 2), language=_config().get("lang"))   # half a second of nothing
+    except Exception as e:
+        print(f"[emkay] stt prewarm: {e!r}")
+
+
 def _execute_stt(audio, lang):
     """The configured STT; if it fails, the plugin from before the last
     settings change, else `stt.fallback_module`, as ovos-dinkum-listener does. A plugin that runs on the phone (Whisper)
@@ -403,7 +452,7 @@ def _execute_stt(audio, lang):
     global _stt_fallback
     try:
         _check_browser("stt")
-        text = stt().execute(audio, language=lang)
+        text = (_onnx_asr_ears(lang) or stt()).execute(audio, language=lang)
         _previous["stt"] = None      # the new one works: the old one can go
         return text
     except Exception as e:

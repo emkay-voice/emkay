@@ -130,7 +130,8 @@ globalThis.emkayOrt = {
 
 // Hugging Face files for Python plugins, kept in the browser's cache (py/emkay_mobile/hub_cache.py, web/hub.js)
 globalThis.emkayHub = {
-  get: (url, name) => speechCall("hub", "get", [String(url), String(name)]),
+  get: (url, name, what) => speechCall("hub", "get", [String(url), String(name), String(what ?? "tts")]),
+  ready: (urls, name) => speechCall("hub", "ready", [[...urls].map(String), String(name)]),
 };
 
 // Machine translation for Emkay Dev's "Add language" (web/mt.js), for
