@@ -80,6 +80,7 @@ function testCard(b) {
     // its site is there before its tests are done: say so, and when one failed (it may be what is being fixed)
     b.tests_running ? el("p", { class: "warn" }, t("versions.test_running")) : null,
     b.tests_failed ? el("p", { class: "warn" }, t("versions.test_failed")) : null,
+    b.short_test && !b.tests_running && !b.tests_failed ? el("p", { class: "line" }, t("versions.test_short")) : null,
     dataWarning(b),
     b.url ? el("ul", {}, el("li", {}, el("a", { href: b.url, target: "_blank", rel: "noopener" }, t("versions.test_link")))) : null,
     el("div", { class: "buttons" }, blocked
