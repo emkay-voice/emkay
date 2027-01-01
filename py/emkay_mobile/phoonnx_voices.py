@@ -63,6 +63,10 @@ VOICES = {
 #: who speaks, in a voice with more than one
 SPEAKERS = {"piper/fr_FR-upmc-medium": "pierre"}
 
+#: who talks too fast: how much longer each sound is. Measured on the same six sentences,
+#: Danish Miro says 7.8 vowels a second and the voice from before 6.1; at 1.3 it is 6.8
+PACE = {"OpenVoiceOS/phoonnx_da-DK_miro_espeak": 1.3}
+
 
 def who(config, module: str) -> str:
     """"emkay" or "emkayla", as the user chose."""
@@ -100,4 +104,23 @@ def name_speakers(engine):
         return found
 
     engine._resolve_speaker = speaker
+    return engine
+
+
+def set_pace(engine):
+    """Slow down the voices in PACE. `length_scale` in the plugin's settings, or asked for, wins."""
+    speak = engine.get_tts
+
+    def get_tts(sentence, wav_file, lang=None, voice=None, **kwargs):
+        if kwargs.get("length_scale") is None and engine._cfg_opt(None, "length_scale", "length-scale") is None:
+            named = next((v for v in (voice, engine.voice) if v and v != "default"), None)
+            try:
+                chosen = named or engine.get_default_voice(lang or engine.lang).voice_id
+            except Exception:   # noqa: BLE001 – the engine itself says what is wrong
+                chosen = None
+            if chosen in PACE:
+                kwargs["length_scale"] = PACE[chosen]
+        return speak(sentence, wav_file, lang=lang, voice=voice, **kwargs)
+
+    engine.get_tts = get_tts
     return engine

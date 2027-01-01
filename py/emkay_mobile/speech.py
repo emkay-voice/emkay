@@ -60,8 +60,8 @@ def tts():
         if _config().get("tts", {}).get("module") == PHOONNX:
             from . import hub_cache, phoonnx_voices
             hub_cache.install()
-            _tts = phoonnx_voices.name_speakers(
-                OVOSTTSFactory.create(phoonnx_voices.with_voices(_config(), PHOONNX)))
+            _tts = phoonnx_voices.set_pace(phoonnx_voices.name_speakers(
+                OVOSTTSFactory.create(phoonnx_voices.with_voices(_config(), PHOONNX))))
         else:
             _tts = OVOSTTSFactory.create(_config())
         _names["tts"] = _config().get("tts", {}).get("module")

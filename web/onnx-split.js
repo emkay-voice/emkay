@@ -116,7 +116,8 @@ async function message(r, start, end, kind, location, moved) {
       if (inner) {
         const sub = await message(r, body, pos, inner, location, moved);
         const size = sub.reduce((n, p) => n + p.length, 0);
-        pieces.push(putVarint(tag), putVarint(size), ...sub);
+        pieces.push(putVarint(tag), putVarint(size));
+        for (const p of sub) pieces.push(p);         // one by one: a big graph's pieces are too many arguments for a worker's stack
         continue;
       }
     } else {
