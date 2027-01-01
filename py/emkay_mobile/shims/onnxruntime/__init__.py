@@ -70,9 +70,27 @@ class NodeArg:
         self.name = name
         self.shape = list(shape) if shape is not None else None
         self.type = f"tensor({_ONNX.get(type, type)})" if type else None
+        self.dtype = _DTYPES.get(type)
 
     def __repr__(self):
         return f"NodeArg(name={self.name!r})"
+
+
+class OrtValue:
+    """A tensor for run(): here only the numpy array itself."""
+
+    def __init__(self, array):
+        self._array = np.asarray(array)
+
+    @staticmethod
+    def ortvalue_from_numpy(array, device_type="cpu", device_id=0):
+        return OrtValue(array)
+
+    def numpy(self):
+        return self._array
+
+    def shape(self):
+        return list(self._array.shape)
 
 
 def _wait(promise):
@@ -129,8 +147,13 @@ class InferenceSession:
         from pyodide.ffi import to_js
         sid = self._open()
         names = list(output_names or [o.name for o in self._outputs])
+        kinds = {i.name: i.dtype for i in self._inputs}
         feeds = []
         for name, value in input_feed.items():
+            if isinstance(value, OrtValue):
+                value = value.numpy()
+            if not isinstance(value, np.ndarray):        # a plain list becomes what the model asks for
+                value = np.array(value, dtype=kinds.get(name))
             a = np.ascontiguousarray(value)
             feeds.append(js.Object.fromEntries(to_js([
                 ["name", name], ["type", _TYPES[a.dtype]], ["dims", list(a.shape)],
