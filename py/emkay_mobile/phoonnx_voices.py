@@ -1,13 +1,47 @@
-"""The voices Emkay speaks with through phoonnx, one for each of its languages (#490).
+"""The voices Emkay speaks with through phoonnx (#490): Emkay or Emkayla (#494).
 
-Without this, phoonnx takes its own choice, which in Danish is Supertonic: far
-too heavy for a browser. A male voice, about 60 MB, with a licence that lets
-anybody use it. The licences are from the voices' own model cards; the licence
-field in phoonnx' list says MIT for many voices that are not.
+Emkay is Miro and Emkayla is Dii, OpenVoiceOS' own man and woman, so each of
+them is the same person in every language. Where one of them is missing, the
+voice in VOICES speaks: a man, about 60 MB, with a free licence. Without a list
+phoonnx takes its own choice, in Danish Supertonic, far too heavy for a browser.
+
+Miro and Dii are CC BY-NC-ND 4.0, from TigreGotico: free to use, but a business
+has to ask them. The licences in VOICES are from the voices' own model cards;
+the licence field in phoonnx' list says MIT for many voices that are not.
 
 What the user has set in mycroft.conf (`voice`, `lang2voice`, `speaker`) wins.
 """
 
+#: who speaks: {name: {language: voice}}. `who` in the plugin's settings, or Emkay's own menu
+WHO = {
+    "emkay": {
+        "da": "OpenVoiceOS/phoonnx_da-DK_miro_espeak",
+        "en": "OpenVoiceOS/pipertts_en-GB_miro",
+        "de": "OpenVoiceOS/pipertts_de-DE_miro",
+        "es": "OpenVoiceOS/pipertts_es-ES_miro",
+        "fr": "OpenVoiceOS/pipertts_fr-FR_miro",
+        "it": "OpenVoiceOS/pipertts_it-IT_miro",
+        "nl": "OpenVoiceOS/pipertts_nl-NL_miro",
+        "pt": "OpenVoiceOS/pipertts_pt-PT_miro",
+        "pt-br": "OpenVoiceOS/pipertts_pt-BR_miro",
+        "ca": "OpenVoiceOS/phoonnx_ca_miro_espeak",
+        "eu": "OpenVoiceOS/phoonnx_eu-ES_miro_espeak",
+        "gl": "OpenVoiceOS/phoonnx_gl-ES_miro_unicode",
+        "sv": "OpenVoiceOS/phoonnx_sv-SE_miro_espeak",
+    },
+    "emkayla": {
+        "en": "OpenVoiceOS/pipertts_en-GB_dii",
+        "de": "OpenVoiceOS/pipertts_de-DE_dii",
+        "es": "OpenVoiceOS/phoonnx_es-ES_dii_espeak",
+        "it": "OpenVoiceOS/pipertts_it-IT_dii",
+        "nl": "OpenVoiceOS/pipertts_nl-NL_dii",
+        "pt": "OpenVoiceOS/pipertts_pt-PT_dii",
+        "pt-br": "OpenVoiceOS/pipertts_pt-BR_dii",
+        "eu": "OpenVoiceOS/phoonnx_eu-ES_dii_espeak",
+    },
+}
+
+#: when neither is there
 VOICES = {
     "da": "piper/da_DK-talesyntese-medium",                      # CC0 recordings, finetuned from lessac
     "en": "piper/en_US-joe-medium-v2",                           # CC0
@@ -30,14 +64,26 @@ VOICES = {
 SPEAKERS = {"piper/fr_FR-upmc-medium": "pierre"}
 
 
+def who(config, module: str) -> str:
+    """"emkay" or "emkayla", as the user chose."""
+    chosen = str(((config.get("tts") or {}).get(module) or {}).get("who") or "").lower()
+    return chosen if chosen in WHO else "emkay"
+
+
+def has(name: str, lang: str) -> bool:
+    """Does Emkay or Emkayla have a voice of their own in this language?"""
+    return (lang or "").split("-")[0].lower() in WHO.get(name, {})
+
+
 def with_voices(config, module: str) -> dict:
     """A copy of the configuration where phoonnx knows Emkay's voices."""
+    voices = {**VOICES, **WHO["emkay"], **WHO[who(config, module)]}   # Emkay speaks where Emkayla can't yet
     config = dict(config)
     tts = config["tts"] = dict(config.get("tts") or {})
     own = tts[module] = dict(tts.get(module) or {})
     chosen = {str(k).replace("_", "-").lower(): v for k, v in (own.get("lang2voice") or {}).items()}
     # a choice for a whole language ("pt") also stands for its regions ("pt-br")
-    ours = {k: v for k, v in VOICES.items() if k.split("-")[0] not in chosen}
+    ours = {k: v for k, v in voices.items() if k.split("-")[0] not in chosen}
     own["lang2voice"] = {**ours, **chosen}
     return config
 

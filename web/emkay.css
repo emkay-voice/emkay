@@ -439,6 +439,9 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   border-radius: 9px; background: #000; color: #ddd; }
 .speech-icon svg { width: 30px; height: 30px; }
 .speech-icon.external { color: #f0b429; }
+.speech-who { display: flex; gap: 10px; }
+.menu-card .speech-who button { flex: 1; background: #1a212b; color: #fff; }
+.menu-card .speech-who button.current { outline: 2px solid #22a7f0; }
 /* a quiet link-like button in a card (the control panel's voice settings, Show log) */
 .menu-card button.link { background: none; color: #9cd3f5; padding: 8px; font-size: 14px; }
 

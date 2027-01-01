@@ -340,6 +340,32 @@ SPEECH_PLACES = {
     "tts": {"device": "ovos-tts-plugin-piper-browser", "browser": "ovos-tts-plugin-browser",
             "servers": "ovos-tts-plugin-server"},
 }
+#: OpenVoiceOS' own plugins for a device, not shipped (#490, #492): one that is
+#: installed takes the place "here on the device"
+SPEECH_TRIED = {"stt": speech.onnx_asr.PLUGIN, "tts": speech.PHOONNX}
+
+
+def _voices(cfg) -> dict:
+    """{"now": "emkay", "all": ["emkay", "emkayla"]} when phoonnx speaks and both can
+    (phoonnx_voices.py, #494), else {}. A voice the user named speaks as it is."""
+    from . import phoonnx_voices as pv
+    tts = cfg.get("tts", {})
+    own = tts.get(speech.PHOONNX) or {}
+    both = [n for n in pv.WHO if pv.has(n, cfg.get("lang", "en-US"))]
+    if tts.get("module") != speech.PHOONNX or own.get("voice") or len(both) < 2:
+        return {}
+    return {"now": pv.who(cfg, speech.PHOONNX), "all": both}
+
+
+def set_voice(who: str) -> bool:
+    """Speak as "emkay" or "emkayla" (web/speech-choice.js)."""
+    from ovos_bus_client.message import Message
+    from . import phoonnx_voices
+    if who not in phoonnx_voices.WHO:
+        return False
+    boot.write_user_config({"tts": {speech.PHOONNX: {"who": who}}})
+    boot.bus().emit(Message("configuration.updated"))
+    return True
 
 
 def speech_options() -> str:
@@ -351,9 +377,14 @@ def speech_options() -> str:
     from ovos_plugin_manager.tts import find_tts_plugins
     have = {"stt": set(find_stt_plugins()), "tts": set(find_tts_plugins())}
     cfg = Configuration()
-    return json.dumps({what: {"now": cfg.get(what, {}).get("module"),
-                              "places": {p: m for p, m in places.items() if m in have[what]}}
-                       for what, places in SPEECH_PLACES.items()})
+    out = {what: {"now": cfg.get(what, {}).get("module"),
+                  "places": {p: m for p, m in places.items() if m in have[what]}}
+           for what, places in SPEECH_PLACES.items()}
+    for what, module in SPEECH_TRIED.items():
+        if module in have[what]:
+            out[what]["places"]["device"] = module
+    out["tts"]["voices"] = _voices(cfg)
+    return json.dumps(out)
 
 
 def set_speech(what: str, module: str) -> bool:
@@ -361,7 +392,7 @@ def set_speech(what: str, module: str) -> bool:
     written to the user's mycroft.conf as the control panel does, and
     announced the way it is (configuration.updated), so speech reloads and
     the listening icon follows (_settings_changed, _post_lang)."""
-    if module not in SPEECH_PLACES.get(what, {}).values():
+    if module not in (*SPEECH_PLACES.get(what, {}).values(), SPEECH_TRIED.get(what)):
         return False
     from ovos_bus_client.message import Message
     boot.write_user_config({what: {"module": module}})

@@ -206,9 +206,12 @@ def seconds(text):
         return w.getnframes() / w.getframerate()
 plain = seconds("A small cola. Anything else?")
 pause = seconds('<speak>A small cola.<break time="900ms"/>Anything else?</speak>')
-f"{type(speech.tts()).__name__} speaks: {1 < plain < 6}, a pause is longer: {pause > plain + 0.4}, {speech.tts().voice_info.voice_id}"
+emkay = speech.tts().voice_info.voice_id
+from emkay_mobile import worker_main      # Emkayla (#494): the same menu as the user's
+worker_main.set_voice("emkayla"); Configuration.reload(); speech.reload()
+f"{type(speech.tts()).__name__} speaks: {1 < plain < 6}, a pause is longer: {pause > plain + 0.4}, {emkay}, {speech.tts().voice_info.voice_id}"
 """}, [], [
-        r"PhoonnxTTSPlugin speaks: True, a pause is longer: True, piper/en_US-joe-medium-v2",
+        r"PhoonnxTTSPlugin speaks: True, a pause is longer: True, OpenVoiceOS/pipertts_en-GB_miro, OpenVoiceOS/pipertts_en-GB_dii",
     ]),
     # onnx-asr (#492): OpenVoiceOS' own STT plugin, installed here, hears
     # Danish with NVIDIA's small Parakeet; English goes to Emkay's Whisper
