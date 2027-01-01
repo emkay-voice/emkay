@@ -73,7 +73,9 @@ try {
   log(`marks: ${marks}`);
   const m = JSON.parse(marks);
   // (Stable may be the same build as a kept one, and then shows its mark too)
-  check(m.ok >= 1 && (oldest.build === String(builds.newest) || m.crashed >= 1), "started fine / crashed marks");
+  // with no build before the newest (a test build took its room), the newest is the oldest too: one mark, crashed
+  const alone = oldest.build === String(builds.newest);
+  check(m.crashed >= 1 && (alone || m.ok >= 1), "started fine / crashed marks");
   check(m.older === cards, "older than your data on every card");
   await js(`localStorage.removeItem("emkay.started"); localStorage.removeItem("emkay.data"); true`);
   if (process.env.SHOT) {
