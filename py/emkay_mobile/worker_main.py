@@ -92,6 +92,8 @@ def start(js_post, user_config=None) -> str:
     local_media.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     # where it hears, speaks and thinks, and what it sent out: the privacy chip's page (privacy_page.py, emkay_privacy)
     privacy_page.start(bus, lambda payload: _post("bus", json.dumps(payload)))
+    from . import voice_page
+    voice_page.start(bus, _pip)     # its voice and ears in the control panel (emkay_voice)
     _start_media_service(bus)
     _ha_music_without_link(bus)
     from . import pipeline_place

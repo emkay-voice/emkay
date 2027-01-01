@@ -188,6 +188,8 @@ OWN_DISTRIBUTIONS = [
      "[opm.media.provider]\nemkay-local = emkay_local_media:EmkayLocalMedia\n"),
     # where Emkay hears, speaks and thinks, and what it sent out: the privacy chip's page (emkay_privacy)
     ("emkay-privacy", "emkay_privacy", ""),
+    # its voice and ears: OpenVoiceOS' phoonnx and onnx-asr, Emkay or Emkayla (emkay_voice)
+    ("emkay-voice", "emkay_voice", ""),
     # how the screen looks: ovos-gui-web's own control panel page, from its release (tools/fetch_gui_web.py)
     ("ovos-gui-web", "ovos_gui_web", "", REPO / "web" / "gui-web" / "python"),
 ]

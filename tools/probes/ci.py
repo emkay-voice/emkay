@@ -277,6 +277,15 @@ said = ("start karaoke", "start some breathing exercises", "play some jazz", "st
         r"play some jazz: media \| start the radio: media \| play the news: media \| play p3: media \| start playing music: media",
         r"put on some music: media \| turn on the light: a skill \| when does it start getting dark: a skill",      # #440
     ]),
+    # its voice and ears in the control panel (emkay_voice): not fetched, so "Fetch it" is offered
+    ("py_browser.mjs", {"PY": """
+from emkay_mobile import voice_page
+import importlib.metadata
+s = voice_page.state()
+f"page {importlib.metadata.version('emkay-voice') != ''} get {s['tts_get']} {s['stt_get']} emkayla {not s['only_emkay']} now {s['tts_now']}"
+"""}, [], [
+        r"page True get True True emkayla True now ovos-tts-plugin-piper-browser",
+    ]),
     # taps (#279): the face and pages that only show something listen; a
     # page with controls of its own keeps its taps
     ("taps_browser.mjs", {}, [], [

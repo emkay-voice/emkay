@@ -1,0 +1,18 @@
+{
+ "ev.title": "Emkays stemme og ører",
+ "ev.intro": "OpenVoiceOS' egne stemmer og talegenkendelse, på denne enhed. De er nye her og bliver prøvet af. Første gang skal en stemme eller ørerne hentes, og det tager lidt tid.",
+ "ev.voice": "Stemmen",
+ "ev.ears": "Ørerne",
+ "ev.now": "Nu",
+ "ev.busy": "Henter. Det tager et minut eller to.",
+ "ev.only": "På dette sprog findes kun Emkays stemme indtil videre, ikke Emkaylas.",
+ "ev.failed": "Det lykkedes ikke",
+ "ev.get": "Hent",
+ "ev.emkay": "Tal som Emkay",
+ "ev.emkayla": "Tal som Emkayla",
+ "ev.tts.what": "Hent programmet én gang, og vælg så, hvem der taler.",
+ "ev.tts.back": "Tilbage til stemmen fra før",
+ "ev.stt.what": "Hent programmet én gang, og vælg så at bruge det.",
+ "ev.stt.use": "Lyt med det",
+ "ev.stt.back": "Tilbage til ørerne fra før"
+}

@@ -1,0 +1,18 @@
+{
+ "ev.title": "La voz y los oídos de Emkay",
+ "ev.intro": "Las voces y el reconocimiento de voz de OpenVoiceOS, en este dispositivo. Son nuevos aquí y están a prueba. La primera vez tardan un poco en descargarse.",
+ "ev.voice": "La voz",
+ "ev.ears": "Los oídos",
+ "ev.now": "Ahora",
+ "ev.busy": "Descargando. Tarda un minuto o dos.",
+ "ev.only": "En este idioma solo existe por ahora la voz de Emkay, no la de Emkayla.",
+ "ev.failed": "No ha funcionado",
+ "ev.get": "Descargar",
+ "ev.emkay": "Hablar como Emkay",
+ "ev.emkayla": "Hablar como Emkayla",
+ "ev.tts.what": "Descarga el programa una vez y elige quién habla.",
+ "ev.tts.back": "Volver a la voz de antes",
+ "ev.stt.what": "Descarga el programa una vez y elige usarlo.",
+ "ev.stt.use": "Escuchar con él",
+ "ev.stt.back": "Volver a los oídos de antes"
+}
