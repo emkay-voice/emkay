@@ -191,6 +191,25 @@ PROBES = [
         r'"ovos-audio-transformer-plugin-overheard-manners": \{"ready": true',
         r'"window_ms": [0-9]+, "pronunciations": [1-9]',     # its model really runs (one 1.5 s window, ms)
     ]),
+    # phoonnx (#490), OpenVoiceOS' new TTS: not shipped, installed here with
+    # Emkay's own pip, and it speaks on the phone with onnxruntime-web
+    ("py_browser.mjs", {"ASYNC": "1", "PY": """
+import time, wave
+from emkay_mobile import boot, pip, speech
+from ovos_config import Configuration
+pip.run(["install", "--pre", "phoonnx[espeak]"], print_logs=False)
+boot.write_user_config({"tts": {"module": "ovos-tts-plugin-phoonnx", "ovos-tts-plugin-phoonnx": {"voice": "piper/en_GB-alan-low"}}})
+Configuration.reload(); speech.reload()
+def seconds(text):
+    speech._get_tts(text, "/tmp/phoonnx.wav", "en-US")
+    with wave.open("/tmp/phoonnx.wav") as w:
+        return w.getnframes() / w.getframerate()
+plain = seconds("A small cola. Anything else?")
+pause = seconds('<speak>A small cola.<break time="900ms"/>Anything else?</speak>')
+f"{type(speech.tts()).__name__} speaks: {1 < plain < 6}, a pause is longer: {pause > plain + 0.4}"
+"""}, [], [
+        r"PhoonnxTTSPlugin speaks: True, a pause is longer: True",
+    ]),
     ("panel_mobile.mjs", {}, [], [
         r"after tapping Settings: /panel/config",       # the panel's menu by touch
     ]),

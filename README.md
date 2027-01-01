@@ -313,6 +313,10 @@ forces a workaround:
   kept; until then `tts.fallback_module` speaks. After that nothing leaves the
   phone to speak, and a sentence takes well under a second on a laptop
   ([#3](https://github.com/emkay-voice/emkay/issues/3)). It is not the default yet.
+- **[phoonnx](https://github.com/TigreGotico/phoonnx), OpenVoiceOS' new TTS, can be tried** ([#490](https://github.com/emkay-voice/emkay/issues/490)).
+  It is not shipped. Install it in the terminal with `pip install --pre "phoonnx[espeak]"`, choose `ovos-tts-plugin-phoonnx` as the TTS,
+  and start Emkay again. It runs on a stand-in for onnxruntime (`py/emkay_mobile/shims/onnxruntime`), and its voices are kept in
+  the browser's cache like Piper's (`web/hub.js`). It needs JSPI too.
 
 ## The skill store
 

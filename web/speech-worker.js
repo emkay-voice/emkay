@@ -25,7 +25,7 @@ netlog.install({ sink: (entry) => self.postMessage({ kind: "net", entry }) });
 
 globalThis.emkayModelProgress = (...args) => self.postMessage({ kind: "model", args });
 
-const MODULES = { piper: "./piper.js", whisper: "./whisper.js", mt: "./mt.js", ort: "./ortshim.js" };
+const MODULES = { piper: "./piper.js", whisper: "./whisper.js", mt: "./mt.js", ort: "./ortshim.js", hub: "./hub.js" };
 
 self.onmessage = async ({ data }) => {
   if (data.kind === "local-only") { netlog.setLocalOnly(data.on); return; }

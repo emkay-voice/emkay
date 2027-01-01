@@ -11,7 +11,9 @@ from pathlib import Path
 SHIMMED = {"rapidfuzz", "pystemmer", "pyahocorasick", "marisa-trie", "psutil",
            "timezonefinder", "pexpect", "ptyprocess", "tokenizers",
            # onnxruntime-web runs the models (shims/onnxruntime, web/ortshim.js)
-           "onnxruntime"}
+           "onnxruntime",
+           # Chinese word segmentation in Rust, which phoonnx asks for (#490)
+           "rjieba"}
 DROPPED = {"hf-xet",               # optional huggingface_hub transfer backend
            "flatbuffers",          # onnxruntime's, which is shimmed
            "timezonefinder-data",  # data for timezonefinder, which the browser answers itself

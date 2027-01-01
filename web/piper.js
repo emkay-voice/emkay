@@ -32,9 +32,9 @@ const modelProgress = (what, name, progress, state = "loading") =>
  * Bytes of `url`, from the Cache API when we have them. `onProgress(f)`, if
  * given, hears how much of a download has come (0..1); a cache hit is quiet.
  */
-async function cached(url, onProgress) {
+export async function cached(url, onProgress, name = CACHE) {
   let cache = null;
-  try { cache = await caches.open(CACHE); } catch {}
+  try { cache = await caches.open(name); } catch {}
   let res = cache && (await cache.match(url));
   if (res) return new Uint8Array(await res.arrayBuffer());
   res = await fetch(url);
@@ -53,7 +53,7 @@ async function cached(url, onProgress) {
       }
       bytes.set(value, got);
       got += value.length;
-      onProgress(Math.min(got / total, 1));
+      onProgress(Math.min(got / total, 1), total);
     }
     bytes = bytes.subarray(0, got);
   } else {

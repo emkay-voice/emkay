@@ -52,13 +52,19 @@ def tts():
     global _tts
     if _tts is None:
         from ovos_plugin_manager.tts import OVOSTTSFactory
+        if _config().get("tts", {}).get("module") == PHOONNX:
+            from . import hub_cache
+            hub_cache.install()
         _tts = OVOSTTSFactory.create(_config())
         _names["tts"] = _config().get("tts", {}).get("module")
     return _tts
 
 
+#: OpenVoiceOS' new TTS. Not shipped: installed by whoever wants to try it (#490)
+PHOONNX = "ovos-tts-plugin-phoonnx"
+
 #: the plugins that run on the device itself; anything else talks to a server
-_ON_DEVICE = ("ovos-stt-plugin-whisper-browser", "ovos-tts-plugin-piper-browser")
+_ON_DEVICE = ("ovos-stt-plugin-whisper-browser", "ovos-tts-plugin-piper-browser", PHOONNX)
 
 
 def _keep_previous(what: str) -> bool:
@@ -328,6 +334,15 @@ def reload(keep_previous: bool = False):
     _dialog_tx = _tts_tx = None
 
 
+def _open_phoonnx():
+    """Fetch and open phoonnx' voice, which it else does for the first sentence."""
+    try:
+        engine = tts()
+        engine.get_model(engine.voice_info.voice_id).warmup()      # a model is opened the first time it is run
+    except Exception as e:
+        print(f"[emkay] tts prewarm: {e!r}")
+
+
 def prewarm():
     """Start downloading the models of the configured STT and TTS now, so a
     change made in the settings is ready (and its progress shows) before the
@@ -359,6 +374,9 @@ def prewarm():
             voice = (tts_cfg.get("ovos-tts-plugin-piper-browser") or {}).get("voice") or voice_for(lang)
             if voice:
                 js.emkayPiper.ready(voice)
+        elif tts_cfg.get("module") == PHOONNX:
+            import asyncio
+            asyncio.get_event_loop().call_soon(_open_phoonnx)
     except Exception as e:
         print(f"[emkay] tts prewarm: {e!r}")
 
