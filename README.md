@@ -413,7 +413,8 @@ Apache-2.0. Parts that come with their own licence: ovos-gui-web
 (MIT) in `hivemind-js/`, and the Piper voices, each with the licence in its
 model card ([a list of them](https://github.com/emkay-voice/ovos-tts-plugin-piper-browser#the-voices)).
 
-**Two parts are not for commercial use.** Emkay's English voice, *Alan*
-(`en_GB-alan-low`), is © 2022 Mycroft AI, all rights reserved. And the wake
-word models, *Hey Emkay* and openWakeWord's own, are CC BY-NC-SA 4.0. If you
-build something you sell on Emkay, choose another voice and another wake word.
+**The wake word models are not for commercial use.** *Hey Emkay* and
+openWakeWord's own are CC BY-NC-SA 4.0. If you build something you sell on
+Emkay, choose another wake word. The same goes for the voice *Alan*
+(`en_GB-alan-low`, © 2022 Mycroft AI, all rights reserved), Emkay's English
+voice until Joe (CC0), if you choose him.
