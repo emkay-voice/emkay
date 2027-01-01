@@ -205,8 +205,8 @@ DISTRIBUTION = {
             # Emkay sits there beside About all the same
             "move": {"about-emkay": {"group": "everyday", "order": 95}},
             # ⚙ on Emkay's screen: these, in this order, then the whole panel (#373, web/app.js settings());
-            # sound and the screen, where it listens, my Emkays and the house, the store, backup, about
-            "pinned": ["browser-device", "screen", "emkay-privacy", "sync", "peers", "skills", "backup", "about-emkay"],
+            # sound and the screen, its voice, where it listens, my Emkays and the house, the store, backup, about
+            "pinned": ["browser-device", "screen", "emkay-voice", "emkay-privacy", "sync", "peers", "skills", "backup", "about-emkay"],
         },
         # the screen lists only the pages it draws, and ends with one row, the OVOS control panel, that opens
         # the whole panel in its frame (ovos-control-panel webui.screen.frame_pages, ovos-gui-web settings)
