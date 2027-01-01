@@ -9,6 +9,9 @@ deploy a site that fails them.
   CHROME=/path/to/chrome python3 tools/probes/ci.py [LOG_DIR]
 
 The logs go to LOG_DIR (default build/probe-logs).
+
+PART=2 PARTS=4 runs the second of four shares, PART=short only the probes in
+SHORT: does it start, does it answer, is the screen there (a draft's fast build).
 """
 import os
 import re
@@ -442,6 +445,18 @@ said = ("start karaoke", "start some breathing exercises", "play some jazz", "st
 ]
 
 
+#: the short test
+SHORT = ("setup_browser.mjs", "guiweb_browser.mjs", "menus_browser.mjs", "noanswer_browser.mjs")
+
+
+def share(part: str, parts: int) -> list:
+    """The probes of one job, with their numbers in PROBES."""
+    numbered = list(enumerate(PROBES, 1))
+    if part == "short":
+        return [(n, p) for n, p in numbered if p[0] in SHORT]
+    return [(n, p) for n, p in numbered if not part or (n - 1) % parts == int(part) - 1]
+
+
 def serve():
     proc = subprocess.Popen([sys.executable, str(REPO / "tools/serve.py")],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -465,10 +480,11 @@ def main():
     import glob, shutil
     for d in glob.glob("/tmp/emkay-chrome*"):
         shutil.rmtree(d, ignore_errors=True)
+    probes = share(os.environ.get("PART", ""), int(os.environ.get("PARTS", "1")))
     server = serve()
     failed = []
     try:
-        for n, (probe, env, args, expect) in enumerate(PROBES, 1):
+        for n, (probe, env, args, expect) in probes:
             # a probe that fails gets one more try from a clean profile: these
             # are real browsers on a shared runner, and a slow moment (a
             # timeout, a reading that runs on) must not hold every deploy
@@ -514,7 +530,7 @@ def main():
     finally:
         server.kill()
     if failed:
-        sys.exit(f"{len(failed)} of {len(PROBES)} browser tests failed; logs in {logs}")
+        sys.exit(f"{len(failed)} of {len(probes)} browser tests failed; logs in {logs}")
 
 
 if __name__ == "__main__":
