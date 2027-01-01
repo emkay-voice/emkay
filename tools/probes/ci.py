@@ -453,7 +453,8 @@ def share(part: str, parts: int) -> list:
     """The probes of one job, with their numbers in PROBES."""
     numbered = list(enumerate(PROBES, 1))
     if part == "short":
-        return [(n, p) for n, p in numbered if p[0] in SHORT]
+        # each once: a probe that is there again only asks other questions
+        return list({p[0]: (n, p) for n, p in reversed(numbered) if p[0] in SHORT}.values())[::-1]
     return [(n, p) for n, p in numbered if not part or (n - 1) % parts == int(part) - 1]
 
 
