@@ -42,7 +42,7 @@
 # A newer push to a pull request cancels its running build: only the newest
 # one is tried (main still queues, so every push to main deploys).
 # As soon as its site is packed – before the browser tests –
-# test-builds.yml puts it on app.emkay.ai as a test build, /pr/<n>/ (#290),
+# emkay-voice/test puts it on test.emkay.ai as a test build, /pr/<n>/ (#290),
 # marked "tests running"; when the tests are done it says how they went.
 #
 # To add a language: add it to `matrix.lang` below. The site job takes the
@@ -54,7 +54,7 @@ on:
   push:
     branches: [main]
   # a pull request is built and tested the same way; it does not deploy, but
-  # its site becomes a test build at /pr/<n>/ (test-builds.yml, #290)
+  # its site becomes a test build at test.emkay.ai/pr/<n>/ (emkay-voice/test, #290)
   pull_request:
     branches: [main]
     # ready_for_review: a draft had a fast build, now it gets the full one
@@ -320,7 +320,7 @@ jobs:
       # Home, issue #30); published by the bundle job once it is deployed.
       # Packed before the browser tests, so a pull request's test build at
       # /pr/<n>/ is there even when a test fails: to try what it is about
-      # without waiting for every test (test-builds.yml). main still deploys
+      # without waiting for every test (test.emkay.ai). main still deploys
       # only when they all pass.
       - name: Pack the site for self-hosting
         run: |
@@ -340,17 +340,19 @@ jobs:
           # site (/b/<n>/, tools/kept_builds.py, #216)
           retention-days: 90
           compression-level: 0
-      # a pull request's site on app.emkay.ai at /pr/<n>/ now, marked "tests
-      # running" – to try it without waiting for every test; test-builds.yml
-      # runs again when they are done. Never a fork's (its token can't, and a
+      # a pull request's site on test.emkay.ai at /pr/<n>/ now, marked "tests
+      # running" – to try it without waiting for every test. Never a fork's (its token can't, and a
       # test build runs on the site's own origin)
       - name: Test build now, before the browser tests
         if: >-
           github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run test-builds.yml --ref main -R "$GITHUB_REPOSITORY"
+          # may start workflows in emkay-voice/test, and nothing else; without it test.emkay.ai looks by itself now and then
+          GH_TOKEN: ${{ secrets.TEST_BUILDS_TOKEN }}
+        run: |
+          if [ -n "$GH_TOKEN" ]; then gh workflow run publish.yml -R emkay-voice/test || echo "::warning::test.emkay.ai was not told of this build"
+          else echo "no TEST_BUILDS_TOKEN: test.emkay.ai finds this build by itself"; fi
 
   # The site in a real headless Chrome before it goes out (tools/probes/ci.py):
   # first start and setup, languages, installing a skill, a dialog transformer,
@@ -401,7 +403,7 @@ jobs:
           retention-days: 7
 
   # A pull request that only changes web/: main's newest site with its web/
-  # on it (tools/quick_site.py), packed like site's, so test-builds.yml puts
+  # on it (tools/quick_site.py), packed like site's, so emkay-voice/test puts
   # it at /pr/<n>/; then the probes about the screen, not the whole set
   quick:
     needs: scope
@@ -448,8 +450,11 @@ jobs:
       - name: Test build now
         if: github.event.pull_request.head.repo.full_name == github.repository
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run test-builds.yml --ref main -R "$GITHUB_REPOSITORY"
+          # may start workflows in emkay-voice/test, and nothing else; without it test.emkay.ai looks by itself now and then
+          GH_TOKEN: ${{ secrets.TEST_BUILDS_TOKEN }}
+        run: |
+          if [ -n "$GH_TOKEN" ]; then gh workflow run publish.yml -R emkay-voice/test || echo "::warning::test.emkay.ai was not told of this build"
+          else echo "no TEST_BUILDS_TOKEN: test.emkay.ai finds this build by itself"; fi
       # Emkay thinking in the house: a small real HiveMind house, started here
       # (tools/probes/satellite.py). Before the other browser tests: it takes
       # half a minute, and needs port 8080 to itself
@@ -470,7 +475,7 @@ jobs:
   # #215/#216). Tested in a real headless Chrome before it may deploy.
   pages:
     needs: [site, tests]
-    # a pull request's build stops at its tested site (the test-builds workflow puts it on the site)
+    # a pull request's build stops at its tested site (emkay-voice/test puts it on test.emkay.ai)
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
