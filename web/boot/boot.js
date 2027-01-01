@@ -2,8 +2,8 @@
 //
 // Lists what the site keeps (builds.json, tools/kept_builds.py): the newest
 // build, the newest release (Stable) and the latest builds before it, each
-// with what changed, and the test builds of open pull requests (#290:
-// /pr/<n>/, only "Just this once"). "Just this once" starts one; "Stay on this version"
+// with what changed. On test.emkay.ai (emkay-voice/test) it lists the test
+// builds of open pull requests (#290: /pr/<n>/, only "Just this once"). "Just this once" starts one; "Stay on this version"
 // remembers it (localStorage emkay.pin), and the newest build sends the
 // device there from then on (web/kept.js). A site without builds.json
 // (an Emkay served from an Emkay Home, a local build) has only itself.
@@ -167,6 +167,8 @@ function render() {
 
 // safe mode (#217): the version this device starts, with ?safe (app.js, worker.js)
 $("safe").onclick = () => go(`${getPin() || ""}?safe`);
+
+$("to-tests").hidden = location.hostname !== "app.emkay.ai";
 
 document.documentElement.lang = navigator.language || "en";
 render();
