@@ -58,9 +58,12 @@ def tts():
     if _tts is None:
         from ovos_plugin_manager.tts import OVOSTTSFactory
         if _config().get("tts", {}).get("module") == PHOONNX:
-            from . import hub_cache
+            from . import hub_cache, phoonnx_voices
             hub_cache.install()
-        _tts = OVOSTTSFactory.create(_config())
+            _tts = phoonnx_voices.name_speakers(
+                OVOSTTSFactory.create(phoonnx_voices.with_voices(_config(), PHOONNX)))
+        else:
+            _tts = OVOSTTSFactory.create(_config())
         _names["tts"] = _config().get("tts", {}).get("module")
     return _tts
 

@@ -317,6 +317,7 @@ forces a workaround:
   It is not shipped. Install it in the terminal with `pip install --pre "phoonnx[espeak]"`, choose `ovos-tts-plugin-phoonnx` as the TTS,
   and start Emkay again. It runs on a stand-in for onnxruntime (`py/emkay_mobile/shims/onnxruntime`), and its voices are kept in
   the browser's cache like Piper's (`web/hub.js`). It needs JSPI too.
+  Emkay chooses its voice for each language (`py/emkay_mobile/phoonnx_voices.py`); `voice` and `lang2voice` in the settings win.
 - **onnx-asr, OpenVoiceOS' STT for a device, can be tried** ([#492](https://github.com/emkay-voice/emkay/issues/492)). It is not shipped.
   Install it in the terminal with `pip install --pre ovos-stt-plugin-onnx-asr` and choose it as the STT. In Danish it hears with NVIDIA's
   Parakeet 110M (135 MB, [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)),
