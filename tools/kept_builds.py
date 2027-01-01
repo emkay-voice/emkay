@@ -352,8 +352,9 @@ def assemble(site: Path, out: Path, kept_dir: Path | None):
             break
         # the oldest kept builds go first, but the one before the newest stays
         # (the way back when the newest breaks on a device); then the oldest
-        # test builds; that last kept build only when nothing else is left
-        if len(order) > KEEP_AT_LEAST:
+        # test builds; that last kept build only when nothing else is left –
+        # or for the newest test build, where the release is the way back
+        if len(order) > KEEP_AT_LEAST or (order and stable and len(tests) == 1):
             gone = f"build {order.pop()}"
         elif tests:
             gone = f"test build #{tests.pop()}"
