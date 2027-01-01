@@ -31,6 +31,14 @@
 #                    its test build at /pr/<n>/ in minutes, and the
 #                    ovos-gui-web and face probes against it
 #
+# A draft gets a fast build, to try on a device soon: it borrows main's
+# trained intents, and main's wheels too when requirements/ is as on main
+# (tools/borrow.py says which), and only a short test runs. Marked ready for
+# review it gets everything: its own wheels and intents, and every browser
+# test. So does main, always.
+#
+# The browser tests (tools/probes/ci.py) run in four jobs at a time.
+#
 # A newer push to a pull request cancels its running build: only the newest
 # one is tried (main still queues, so every push to main deploys).
 # As soon as its site is packed – before the browser tests –
@@ -49,6 +57,8 @@ on:
   # its site becomes a test build at /pr/<n>/ (test-builds.yml, #290)
   pull_request:
     branches: [main]
+    # ready_for_review: a draft had a fast build, now it gets the full one
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       retrain:
@@ -79,8 +89,15 @@ jobs:
   # the quick way (tools/quick_site.py); everything else builds
   scope:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read      # main's newest wheels and intents
     outputs:
       quick: ${{ steps.paths.outputs.quick }}
+      # the run on main a draft borrows its wheels / its intents from; empty: makes its own
+      wheels: ${{ steps.borrow.outputs.wheels }}
+      intents: ${{ steps.borrow.outputs.intents }}
+      tests: ${{ steps.borrow.outputs.tests }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,10 +111,21 @@ jobs:
           else
             echo "quick=false" >> "$GITHUB_OUTPUT"
           fi
+      - id: borrow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+        run: |
+          if [ "$DRAFT" = true ]; then
+            python3 tools/borrow.py changed.txt | tee -a "$GITHUB_OUTPUT"
+            echo 'tests=["short"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'tests=["1", "2", "3", "4"]' >> "$GITHUB_OUTPUT"
+          fi
 
   wheelhouse:
     needs: scope
-    if: needs.scope.outputs.quick != 'true'
+    if: needs.scope.outputs.quick != 'true' && needs.scope.outputs.wheels == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -134,7 +162,8 @@ jobs:
           retention-days: 3
 
   intents:
-    needs: wheelhouse
+    needs: [scope, wheelhouse]
+    if: needs.scope.outputs.intents == ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -201,7 +230,9 @@ jobs:
           retention-days: 3
 
   site:
-    needs: [wheelhouse, intents]
+    needs: [scope, wheelhouse, intents]
+    # a draft skips the jobs whose work it borrows
+    if: ${{ !failure() && !cancelled() && needs.scope.outputs.quick != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -219,14 +250,20 @@ jobs:
         with:
           name: wheelhouse
           path: wheelhouse
+          run-id: ${{ needs.scope.outputs.wheels || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           pattern: intents-*
           path: intents
+          run-id: ${{ needs.scope.outputs.intents || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           name: emkay-lock
           path: build
+          run-id: ${{ needs.scope.outputs.wheels || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Unpack the intent caches
         run: |
           for d in intents/*/; do tar -xf "$d/intents.tar" -C "$d" && rm "$d/intents.tar"; done
@@ -270,6 +307,15 @@ jobs:
           python tools/wheelplan.py wheelhouse node_modules/pyodide/pyodide-lock.json > plan.json
           EMKAY_M2V=m2v EMKAY_OWW=oww EMKAY_VISION=vision python tools/build_site.py wheelhouse plan.json intents/*
           du -sh build/site
+      # /boot/ says that a draft's build had only the short test
+      - name: Say that it is a fast build
+        if: contains(needs.scope.outputs.tests, 'short')
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("build/site/build.json")
+          p.write_text(json.dumps({**json.loads(p.read_text()), "short_test": True}, indent=1))
+          PY
       # the same site as one download, for serving Emkay yourself (Emkay
       # Home, issue #30); published by the bundle job once it is deployed.
       # Packed before the browser tests, so a pull request's test build at
@@ -305,25 +351,52 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run test-builds.yml --ref main -R "$GITHUB_REPOSITORY"
+
+  # The site in a real headless Chrome before it goes out (tools/probes/ci.py):
+  # first start and setup, languages, installing a skill, a dialog transformer,
+  # the browser PHAL plugin ...; a failure stops the deploy. Four jobs share
+  # the tests; a draft has one, with the short test.
+  tests:
+    needs: [scope, site]
+    if: ${{ !failure() && !cancelled() && needs.site.result == 'success' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.scope.outputs.tests) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: emkay-site
+          path: build
+      - name: Unpack the site
+        run: mkdir -p build/site && tar -xzf build/emkay-site.tar.gz -C build/site
       # Emkay thinking in the house: a small real HiveMind house, started here
       # (tools/probes/satellite.py). Before the other browser tests: it takes
       # half a minute, and needs port 8080 to itself
       - name: Browser test (a satellite of the house)
+        if: matrix.part == '1' || matrix.part == 'short'
         run: CHROME="$(command -v google-chrome || command -v chromium)" python tools/probes/satellite.py build/probe-logs
-      # the site in a real headless Chrome before it goes out: first start
-      # and setup, languages, installing a skill, a dialog transformer, the
-      # browser PHAL plugin (tools/probes/ci.py); a failure stops the deploy
       - name: Browser tests
         # GITHUB_TOKEN: installing a skill from GitHub (github_browser.mjs)
         # asks GitHub's API, whose limit without a login is shared by everyone
         # on the runner's address
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PART: ${{ matrix.part }}
+          PARTS: 4
         run: CHROME="$(command -v google-chrome || command -v chromium)" python tools/probes/ci.py build/probe-logs
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: probe-logs
+          name: probe-logs-${{ matrix.part }}
           path: build/probe-logs
           retention-days: 7
 
@@ -396,7 +469,7 @@ jobs:
   # /boot/), sharing the files they have in common (tools/kept_builds.py,
   # #215/#216). Tested in a real headless Chrome before it may deploy.
   pages:
-    needs: site
+    needs: [site, tests]
     # a pull request's build stops at its tested site (the test-builds workflow puts it on the site)
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

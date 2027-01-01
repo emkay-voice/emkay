@@ -395,6 +395,9 @@ CHROME=/path/to/chrome python3 tools/probes/ci.py
 A new feature brings its probe, so the next pull request can't quietly break
 it – see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+A pull request that is a **draft** gets a fast build, to try on a phone soon: it borrows main's trained intents and wheels where it
+can, and runs only a short test. Mark it **ready for review**, and it gets the full build with every browser test.
+
 ### Adding a language
 
 1. Add it to `matrix.lang` in [`.github/workflows/pages.yml`](.github/workflows/pages.yml).

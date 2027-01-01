@@ -203,7 +203,9 @@ def fetch_previews(kept: Path):
             "pr": pr["number"], "title": pr["title"], "url": pr["html_url"], "branch": head["ref"],
             "sha": run["head_sha"][:7], "current": run["head_sha"] == head["sha"],
             "tests_running": run.get("status") != "completed",
-            "tests_failed": run.get("status") == "completed" and run.get("conclusion") != "success"}))
+            "tests_failed": run.get("status") == "completed" and run.get("conclusion") != "success",
+            # a draft's fast build (pages.yml, tools/borrow.py)
+            "short_test": bool(build_info(dest).get("short_test"))}))
         found += 1
         print(f"pull request #{pr['number']}: build {run['run_number']} ({run['head_sha'][:7]})")
 
@@ -352,8 +354,9 @@ def assemble(site: Path, out: Path, kept_dir: Path | None):
             break
         # the oldest kept builds go first, but the one before the newest stays
         # (the way back when the newest breaks on a device); then the oldest
-        # test builds; that last kept build only when nothing else is left
-        if len(order) > KEEP_AT_LEAST:
+        # test builds; that last kept build only when nothing else is left –
+        # or for the newest test build, where the release is the way back
+        if len(order) > KEEP_AT_LEAST or (order and stable and len(tests) == 1):
             gone = f"build {order.pop()}"
         elif tests:
             gone = f"test build #{tests.pop()}"
