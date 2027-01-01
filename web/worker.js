@@ -529,12 +529,6 @@ const commands = {
     if (ok) syncfs(false);   // kept in mycroft.conf for the next start
     return ok;
   },
-  /** Emkay or Emkayla (#494). */
-  set_voice: ({ who }) => {
-    const ok = main.set_voice(who);
-    if (ok) syncfs(false);
-    return ok;
-  },
   /** The control panel's code locks Emkay's own settings too (#151). */
   share_setup: () => JSON.parse(main.share_setup()),
   whole_pack: () => main.whole_pack(),

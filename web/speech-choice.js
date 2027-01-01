@@ -31,9 +31,6 @@ import { ICONS } from "./privacy.js";
 /** [icon, colour] for a place: on the device, or leaving it. */
 const ICON = { device: ["device", "device"], servers: ["external", "external"], house: ["house", "house"] };
 
-/** Names, the same in every language. */
-const NAMES = { emkay: "Emkay", emkayla: "Emkayla" };
-
 /**
  * Show the choice over whatever is on screen.
  * @param {"stt"|"tts"} what
@@ -98,25 +95,6 @@ export async function chooseSpeech(what, { call, t, lock, browserCan, more, onCl
       };
       card.append(get);
     }
-  }
-  // who speaks, where the voice on the device can be both (#494): Emkay or Emkayla
-  if (options?.voices?.all?.length) {
-    const who = document.createElement("div");
-    who.className = "speech-who";
-    for (const name of options.voices.all) {
-      const b = document.createElement("button");
-      b.className = name === options.voices.now ? "current" : "";
-      b.setAttribute("aria-pressed", String(name === options.voices.now));
-      b.textContent = NAMES[name] || name;
-      b.onclick = async () => {
-        if (name === options.voices.now) return close();
-        if (!(await lock.allow())) return;
-        await call("set_voice", { who: name });
-        close();
-      };
-      who.append(b);
-    }
-    card.append(who);
   }
   if (lock.locked) {
     const note = document.createElement("p");

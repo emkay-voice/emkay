@@ -185,7 +185,7 @@ DISTRIBUTION = {
     "webui": {
         "branding": {"name": "Emkay", "logo": LOGO_PATH, "colors_dark": EMKAY_COLORS},
         "theme": "dark",
-        "setup": {"steps": ["token", "language", "voice", "speak", "tryit"]},
+        "setup": {"steps": ["token", "language", "voice", "emkay-voice", "speak", "tryit"]},
         "stores": [STORE],
         "recommends": RECOMMENDS_PATH,
         # the device controls come from the browser PHAL plugin ("provides" in

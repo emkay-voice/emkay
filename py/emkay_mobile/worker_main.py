@@ -347,29 +347,6 @@ SPEECH_PLACES = {
 SPEECH_TRIED = {"stt": speech.onnx_asr.PLUGIN, "tts": speech.PHOONNX}
 
 
-def _voices(cfg) -> dict:
-    """{"now": "emkay", "all": ["emkay", "emkayla"]} when phoonnx speaks and both can
-    (phoonnx_voices.py, #494), else {}. A voice the user named speaks as it is."""
-    from . import phoonnx_voices as pv
-    tts = cfg.get("tts", {})
-    own = tts.get(speech.PHOONNX) or {}
-    both = [n for n in pv.WHO if pv.has(n, cfg.get("lang", "en-US"))]
-    if tts.get("module") != speech.PHOONNX or own.get("voice") or len(both) < 2:
-        return {}
-    return {"now": pv.who(cfg, speech.PHOONNX), "all": both}
-
-
-def set_voice(who: str) -> bool:
-    """Speak as "emkay" or "emkayla" (web/speech-choice.js)."""
-    from ovos_bus_client.message import Message
-    from . import phoonnx_voices
-    if who not in phoonnx_voices.WHO:
-        return False
-    boot.write_user_config({"tts": {speech.PHOONNX: {"who": who}}})
-    boot.bus().emit(Message("configuration.updated"))
-    return True
-
-
 def speech_options() -> str:
     """Where Emkay listens and speaks now, and where it can (JSON), for
     "Where should Emkay listen?" and "… speak?" (web/speech-choice.js):
@@ -385,7 +362,6 @@ def speech_options() -> str:
     for what, module in SPEECH_TRIED.items():
         if module in have[what]:
             out[what]["places"]["device"] = module
-    out["tts"]["voices"] = _voices(cfg)
     return json.dumps(out)
 
 

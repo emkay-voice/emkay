@@ -210,8 +210,8 @@ def seconds(text):
 plain = seconds("A small cola. Anything else?")
 pause = seconds('<speak>A small cola.<break time="900ms"/>Anything else?</speak>')
 emkay = speech.tts().voice_info.voice_id
-from emkay_mobile import worker_main      # Emkayla (#494): the same menu as the user's
-worker_main.set_voice("emkayla"); Configuration.reload(); speech.reload()
+boot.write_user_config({"tts": {"ovos-tts-plugin-phoonnx": {"who": "emkayla"}}})      # Emkayla (#494)
+Configuration.reload(); speech.reload()
 f"{type(speech.tts()).__name__} speaks: {1 < plain < 6}, a pause is longer: {pause > plain + 0.4}, {emkay}, {speech.tts().voice_info.voice_id}"
 """}, [], [
         r"PhoonnxTTSPlugin speaks: True, a pause is longer: True, OpenVoiceOS/pipertts_en-GB_miro, OpenVoiceOS/pipertts_en-GB_dii",
