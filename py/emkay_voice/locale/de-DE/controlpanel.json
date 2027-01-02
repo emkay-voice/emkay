@@ -1,0 +1,18 @@
+{
+ "ev.title": "Emkays Stimme und Ohren",
+ "ev.intro": "Die eigenen Stimmen und die Spracherkennung von OpenVoiceOS, auf diesem Gerät. Sie sind hier neu und werden erprobt. Beim ersten Mal dauert das Laden eine Weile.",
+ "ev.voice": "Die Stimme",
+ "ev.ears": "Die Ohren",
+ "ev.now": "Jetzt",
+ "ev.busy": "Wird geladen. Das dauert ein bis zwei Minuten.",
+ "ev.only": "In dieser Sprache gibt es vorerst nur Emkays Stimme, nicht Emkaylas.",
+ "ev.failed": "Es hat nicht geklappt",
+ "ev.get": "Laden",
+ "ev.emkay": "Als Emkay sprechen",
+ "ev.emkayla": "Als Emkayla sprechen",
+ "ev.tts.what": "Lade das Programm einmal, dann wähle, wer spricht.",
+ "ev.tts.back": "Zurück zur Stimme von vorher",
+ "ev.stt.what": "Lade das Programm einmal, dann wähle es aus.",
+ "ev.stt.use": "Damit zuhören",
+ "ev.stt.back": "Zurück zu den Ohren von vorher"
+}

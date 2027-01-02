@@ -313,6 +313,17 @@ forces a workaround:
   kept; until then `tts.fallback_module` speaks. After that nothing leaves the
   phone to speak, and a sentence takes well under a second on a laptop
   ([#3](https://github.com/emkay-voice/emkay/issues/3)). It is not the default yet.
+- **[phoonnx](https://github.com/TigreGotico/phoonnx), OpenVoiceOS' new TTS, can be tried** ([#490](https://github.com/emkay-voice/emkay/issues/490)).
+  It is not shipped. Fetch it in the control panel, under *Setup* → *Emkay's voice and ears* (or in the terminal:
+  `pip install "phoonnx[espeak]"`), and choose who speaks: Emkay with Miro's voice, or Emkayla
+  ([#494](https://github.com/emkay-voice/emkay/issues/494)) with Dii's. Both are OpenVoiceOS' own, where they have the language
+  (`py/emkay_mobile/phoonnx_voices.py`), and CC BY-NC-ND 4.0. `voice` and `lang2voice` in the settings win.
+  It runs on a stand-in for onnxruntime (`py/emkay_mobile/shims/onnxruntime`), its voices are kept in the browser's cache like
+  Piper's (`web/hub.js`), and it needs JSPI too.
+- **onnx-asr, OpenVoiceOS' STT for a device, can be tried** ([#492](https://github.com/emkay-voice/emkay/issues/492)). It is not shipped.
+  Install it in the terminal with `pip install ovos-stt-plugin-onnx-asr` and choose it as the STT. In Danish it hears with NVIDIA's
+  Parakeet 110M (135 MB, [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)),
+  fetched from Hugging Face. Whisper hears the other languages until we have a model that is small enough (`py/emkay_mobile/onnx_asr.py`).
 
 ## The skill store
 

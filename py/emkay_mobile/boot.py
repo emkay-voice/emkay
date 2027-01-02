@@ -185,7 +185,7 @@ DISTRIBUTION = {
     "webui": {
         "branding": {"name": "Emkay", "logo": LOGO_PATH, "colors_dark": EMKAY_COLORS},
         "theme": "dark",
-        "setup": {"steps": ["token", "language", "voice", "speak", "tryit"]},
+        "setup": {"steps": ["token", "language", "voice", "emkay-voice", "speak", "tryit"]},
         "stores": [STORE],
         "recommends": RECOMMENDS_PATH,
         # the device controls come from the browser PHAL plugin ("provides" in
@@ -194,8 +194,8 @@ DISTRIBUTION = {
         "companions": [],
         "pages": {
             # Emkay's own pages: local media (emkay_local_media), where it hears, speaks and thinks
-            # (emkay_privacy); and how the screen looks, ovos-gui-web's own page (its python/ package)
-            "packages": ["emkay-local-media", "emkay-privacy", "ovos-gui-web"],
+            # (emkay_privacy), its voice and ears (emkay_voice); and how the screen looks, ovos-gui-web's own page (its python/ package)
+            "packages": ["emkay-local-media", "emkay-privacy", "emkay-voice", "ovos-gui-web"],
             # ovos-media-provider-local's own page (its folders, ~/Music) has
             # no use here: Emkay's Local media page chooses the folder (#108).
             # Send over sound (ggwave) plays a sound from the browser for a device

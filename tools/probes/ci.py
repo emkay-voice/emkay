@@ -194,6 +194,59 @@ PROBES = [
         r'"ovos-audio-transformer-plugin-overheard-manners": \{"ready": true',
         r'"window_ms": [0-9]+, "pronunciations": [1-9]',     # its model really runs (one 1.5 s window, ms)
     ]),
+    # phoonnx (#490), OpenVoiceOS' new TTS: not shipped, installed here with
+    # Emkay's own pip, and it speaks on the phone with onnxruntime-web
+    ("py_browser.mjs", {"ASYNC": "1", "PY": """
+import time, wave
+from emkay_mobile import boot, pip, speech, voice_page
+from ovos_config import Configuration
+pip.run(["install", "--pre", voice_page.PACKAGE["tts"]], print_logs=False)
+boot.write_user_config({"tts": {"module": "ovos-tts-plugin-phoonnx"}})
+Configuration.reload(); speech.reload()
+def seconds(text):
+    speech._get_tts(text, "/tmp/phoonnx.wav", "en-US")
+    with wave.open("/tmp/phoonnx.wav") as w:
+        return w.getnframes() / w.getframerate()
+plain = seconds("A small cola. Anything else?")
+pause = seconds('<speak>A small cola.<break time="900ms"/>Anything else?</speak>')
+emkay = speech.tts().voice_info.voice_id
+boot.write_user_config({"tts": {"ovos-tts-plugin-phoonnx": {"who": "emkayla"}}})      # Emkayla (#494)
+Configuration.reload(); speech.reload()
+f"{type(speech.tts()).__name__} speaks: {1 < plain < 6}, a pause is longer: {pause > plain + 0.4}, {emkay}, {speech.tts().voice_info.voice_id}"
+"""}, [], [
+        r"PhoonnxTTSPlugin speaks: True, a pause is longer: True, OpenVoiceOS/pipertts_en-US_miro, OpenVoiceOS/pipertts_en-GB_dii",
+    ]),
+    # onnx-asr (#492): OpenVoiceOS' own STT plugin, installed here, hears
+    # Danish with NVIDIA's small Parakeet; English goes to Emkay's Whisper
+    ("py_browser.mjs", {"ASYNC": "1", "PY": """
+import asyncio, wave
+import js
+from pyodide.ffi import run_sync
+from emkay_mobile import boot, pip, speech, voice_page
+from ovos_config import Configuration
+pip.run(["install", "--pre", voice_page.PACKAGE["stt"]], print_logs=False)
+boot.write_user_config({"lang": "da-DK", "stt": {"module": "ovos-stt-plugin-onnx-asr"}})
+Configuration.reload(); speech.reload()
+while not run_sync(js.emkayPiper.ready("da_DK-talesyntese-medium")):
+    await asyncio.sleep(1)
+with open("/tmp/asked.wav", "wb") as f:
+    f.write(run_sync(js.emkayPiper.synth("fortæl en vittighed", "da_DK-talesyntese-medium", 0, 1.0)).to_bytes())
+with wave.open("/tmp/asked.wav") as w:
+    rate, pcm = w.getframerate(), bytes(w.getframerate()) + w.readframes(w.getnframes())
+try:
+    first = speech.transcribe(pcm, rate, "da-DK")
+except speech.SpeechNotReady as e:
+    first = "still downloading" if "still downloading" in str(e) else repr(e)
+for _ in range(300):
+    try:
+        heard = speech.transcribe(pcm, rate, "da-DK")
+        break
+    except speech.SpeechNotReady:
+        await asyncio.sleep(1)
+f"first: {first}; then {type(speech.stt()).__name__}: {heard}"
+"""}, [], [
+        r"first: still downloading; then OnnxASR: fortæl en vittighed",
+    ]),
     ("panel_mobile.mjs", {}, [], [
         r"after tapping Settings: /panel/config",       # the panel's menu by touch
     ]),
@@ -226,6 +279,15 @@ said = ("start karaoke", "start some breathing exercises", "play some jazz", "st
         r"start karaoke: a skill \| start some breathing exercises: a skill",
         r"play some jazz: media \| start the radio: media \| play the news: media \| play p3: media \| start playing music: media",
         r"put on some music: media \| turn on the light: a skill \| when does it start getting dark: a skill",      # #440
+    ]),
+    # its voice and ears in the control panel (emkay_voice): not fetched, so "Fetch it" is offered
+    ("py_browser.mjs", {"PY": """
+from emkay_mobile import voice_page
+import importlib.metadata
+s = voice_page.state()
+f"page {importlib.metadata.version('emkay-voice') != ''} get {s['tts_get']} {s['stt_get']} emkayla {not s['only_emkay']} now {s['tts_now']}"
+"""}, [], [
+        r"page True get True True emkayla True now ovos-tts-plugin-piper-browser",
     ]),
     # taps (#279): the face and pages that only show something listen; a
     # page with controls of its own keeps its taps

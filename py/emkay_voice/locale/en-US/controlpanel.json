@@ -1,0 +1,18 @@
+{
+ "ev.title": "Emkay's voice and ears",
+ "ev.intro": "OpenVoiceOS' own voices and speech recognition, on this device. They are new here and being tried. The first time, a voice or the ears download for a while.",
+ "ev.voice": "The voice",
+ "ev.ears": "The ears",
+ "ev.now": "Now",
+ "ev.busy": "Fetching it. This takes a minute or two.",
+ "ev.only": "In this language there is only Emkay's voice for now, not Emkayla's.",
+ "ev.failed": "It didn't work",
+ "ev.get": "Fetch it",
+ "ev.emkay": "Speak as Emkay",
+ "ev.emkayla": "Speak as Emkayla",
+ "ev.tts.what": "Fetch the program once, then choose who speaks.",
+ "ev.tts.back": "Back to the voice from before",
+ "ev.stt.what": "Fetch the program once, then choose to use it.",
+ "ev.stt.use": "Listen with it",
+ "ev.stt.back": "Back to the ears from before"
+}

@@ -92,6 +92,8 @@ def start(js_post, user_config=None) -> str:
     local_media.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     # where it hears, speaks and thinks, and what it sent out: the privacy chip's page (privacy_page.py, emkay_privacy)
     privacy_page.start(bus, lambda payload: _post("bus", json.dumps(payload)))
+    from . import voice_page
+    voice_page.start(bus, _pip)     # its voice and ears in the control panel (emkay_voice)
     _start_media_service(bus)
     _ha_music_without_link(bus)
     from . import pipeline_place
@@ -340,6 +342,9 @@ SPEECH_PLACES = {
     "tts": {"device": "ovos-tts-plugin-piper-browser", "browser": "ovos-tts-plugin-browser",
             "servers": "ovos-tts-plugin-server"},
 }
+#: OpenVoiceOS' own plugins for a device, not shipped (#490, #492): one that is
+#: installed takes the place "here on the device"
+SPEECH_TRIED = {"stt": speech.onnx_asr.PLUGIN, "tts": speech.PHOONNX}
 
 
 def speech_options() -> str:
@@ -351,9 +356,13 @@ def speech_options() -> str:
     from ovos_plugin_manager.tts import find_tts_plugins
     have = {"stt": set(find_stt_plugins()), "tts": set(find_tts_plugins())}
     cfg = Configuration()
-    return json.dumps({what: {"now": cfg.get(what, {}).get("module"),
-                              "places": {p: m for p, m in places.items() if m in have[what]}}
-                       for what, places in SPEECH_PLACES.items()})
+    out = {what: {"now": cfg.get(what, {}).get("module"),
+                  "places": {p: m for p, m in places.items() if m in have[what]}}
+           for what, places in SPEECH_PLACES.items()}
+    for what, module in SPEECH_TRIED.items():
+        if module in have[what]:
+            out[what]["places"]["device"] = module
+    return json.dumps(out)
 
 
 def set_speech(what: str, module: str) -> bool:
@@ -361,7 +370,7 @@ def set_speech(what: str, module: str) -> bool:
     written to the user's mycroft.conf as the control panel does, and
     announced the way it is (configuration.updated), so speech reloads and
     the listening icon follows (_settings_changed, _post_lang)."""
-    if module not in SPEECH_PLACES.get(what, {}).values():
+    if module not in (*SPEECH_PLACES.get(what, {}).values(), SPEECH_TRIED.get(what)):
         return False
     from ovos_bus_client.message import Message
     boot.write_user_config({what: {"module": module}})

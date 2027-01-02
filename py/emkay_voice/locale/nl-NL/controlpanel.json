@@ -1,0 +1,18 @@
+{
+ "ev.title": "De stem en oren van Emkay",
+ "ev.intro": "De eigen stemmen en spraakherkenning van OpenVoiceOS, op dit apparaat. Ze zijn hier nieuw en worden uitgeprobeerd. De eerste keer duurt het downloaden even.",
+ "ev.voice": "De stem",
+ "ev.ears": "De oren",
+ "ev.now": "Nu",
+ "ev.busy": "Wordt opgehaald. Dit duurt een minuut of twee.",
+ "ev.only": "In deze taal is er voorlopig alleen de stem van Emkay, niet die van Emkayla.",
+ "ev.failed": "Het is niet gelukt",
+ "ev.get": "Ophalen",
+ "ev.emkay": "Spreek als Emkay",
+ "ev.emkayla": "Spreek als Emkayla",
+ "ev.tts.what": "Haal het programma één keer op en kies dan wie er spreekt.",
+ "ev.tts.back": "Terug naar de vorige stem",
+ "ev.stt.what": "Haal het programma één keer op en kies dan om het te gebruiken.",
+ "ev.stt.use": "Hiermee luisteren",
+ "ev.stt.back": "Terug naar de vorige oren"
+}

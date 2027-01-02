@@ -84,6 +84,8 @@ ovos-media>=4.2.4a1
 ovos-plugin-manager>=3.2.4a3
 # ovos-ww-plugin-wakeforge's (browser-nodeps.txt); a stand-in runs it here (shims/onnxruntime)
 onnxruntime
+# phoonnx (OpenVoiceOS' new TTS) asks for it; only Chinese needs it, so a stand-in is enough (shims/rjieba, #490)
+rjieba
 
 # GUI (installer feature "gui"): ovos-gui + homescreen (see browser-nodeps.txt).
 # ovos-gui is held at the last 1.5 alpha: 1.6.0a1 moved clients to adapter

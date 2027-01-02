@@ -10,6 +10,10 @@ the bus as the store does (ovos.pip.install; the installer has "upgrade",
 defaults v18, and loads the new version). Nothing is asked: an update is
 what the user would get by installing the skill again.
 
+What Emkay leans on closely (phoonnx and onnx-asr, voice_page.offered) goes to
+the version this Emkay is tested with, not past it, and what they need
+follows them. A newer Emkay brings the next version.
+
 Packages installed from GitHub are left alone (github.py updates those, to
 the newest commit, when asked). "auto_update": false in the installer's
 settings (skills.installer) turns it off.
@@ -55,6 +59,24 @@ def newer(name: str, have: str, constraints: dict, pre: bool) -> str | None:
         return None
 
 
+def needs(names) -> set:
+    """What these packages need, and what that needs: canonical names."""
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+    seen, todo = set(), list(names)
+    while todo:
+        try:
+            requires = importlib.metadata.requires(todo.pop()) or []
+        except importlib.metadata.PackageNotFoundError:
+            continue
+        for line in requires:
+            key = canonicalize_name(Requirement(line).name)
+            if key not in seen:
+                seen.add(key)
+                todo.append(key)
+    return seen
+
+
 def check(bus) -> list:
     """Install what has a newer release; [(name, installed, newer)]."""
     from ovos_bus_client.message import Message
@@ -78,14 +100,26 @@ def check(bus) -> list:
         constraints = pip._read_constraints(cfg.get("constraints"), lambda line: None)
     except Exception:
         return found           # offline: next start
+    from packaging.utils import canonicalize_name
+    from packaging.version import Version
+    from . import voice_page
+    tested = {canonicalize_name(k): v for k, v in voice_page.offered().items()}
+    specs = {canonicalize_name(s.split("[")[0].split("==")[0]): s for s in voice_page.PACKAGE.values()}
+    follow = needs(tested.keys() & {canonicalize_name(n) for n, _ in packages}) - tested.keys()
     for name, have in packages:
         if found and name.lower().replace("_", "-") == "emkay-terminal":
             continue           # asked for above
-        version = newer(name, have, constraints, bool(cfg.get("allow_alphas")))
+        key = canonicalize_name(name)
+        if key in follow:
+            continue
+        if key in tested:      # as tested, and never back from a newer one somebody chose
+            version = tested[key] if Version(tested[key]) > Version(have) else None
+        else:
+            version = newer(name, have, constraints, bool(cfg.get("allow_alphas")))
         if version:
             found.append((name, have, version))
             print(f"[emkay] update: {name} {have} -> {version}")
-            bus.emit(Message("ovos.pip.install", {"packages": [name]}))
+            bus.emit(Message("ovos.pip.install", {"packages": [specs.get(key, name)]}))
     return found
 
 

@@ -1,0 +1,18 @@
+{
+ "ev.title": "La veu i les orelles d'Emkay",
+ "ev.intro": "Les veus i el reconeixement de veu d'OpenVoiceOS, en aquest dispositiu. Són nous aquí i estan a prova. La primera vegada triguen una mica a baixar.",
+ "ev.voice": "La veu",
+ "ev.ears": "Les orelles",
+ "ev.now": "Ara",
+ "ev.busy": "S'està baixant. Triga un minut o dos.",
+ "ev.only": "En aquesta llengua de moment només hi ha la veu d'Emkay, no la d'Emkayla.",
+ "ev.failed": "No ha funcionat",
+ "ev.get": "Baixa-ho",
+ "ev.emkay": "Parla com a Emkay",
+ "ev.emkayla": "Parla com a Emkayla",
+ "ev.tts.what": "Baixa el programa una vegada i tria qui parla.",
+ "ev.tts.back": "Torna a la veu d'abans",
+ "ev.stt.what": "Baixa el programa una vegada i tria fer-lo servir.",
+ "ev.stt.use": "Escolta amb això",
+ "ev.stt.back": "Torna a les orelles d'abans"
+}

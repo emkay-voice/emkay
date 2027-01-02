@@ -123,8 +123,15 @@ globalThis.emkayWhisper = {
 // copies, now, of what may be views into Pyodide's memory
 globalThis.emkayOrt = {
   create: (bytes) => { const own = bytes.slice(); return speechCall("ort", "create", [own], [own.buffer]); },
+  release: (id) => { speechCall("ort", "release", [id]).catch(() => {}); },
   run: (id, names, feeds) => speechCall("ort", "run", [id, [...names],
     [...feeds].map((f) => ({ name: f.name, type: f.type, dims: [...f.dims], data: f.data.slice() }))]),
+};
+
+// Hugging Face files for Python plugins, kept in the browser's cache (py/emkay_mobile/hub_cache.py, web/hub.js)
+globalThis.emkayHub = {
+  get: (url, name, what) => speechCall("hub", "get", [String(url), String(name), String(what ?? "tts")]),
+  ready: (urls, name) => speechCall("hub", "ready", [[...urls].map(String), String(name)]),
 };
 
 // Machine translation for Emkay Dev's "Add language" (web/mt.js), for

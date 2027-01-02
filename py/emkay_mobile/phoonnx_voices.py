@@ -1,0 +1,129 @@
+"""The voices Emkay speaks with through phoonnx (#490): Emkay or Emkayla (#494).
+
+Emkay is Miro and Emkayla is Dii, OpenVoiceOS' own man and woman, so each of
+them is the same person in every language. Where one of them is missing, the
+voice in VOICES speaks: a man, about 60 MB, with a free licence. Without a list
+phoonnx takes its own choice, in Danish Supertonic, far too heavy for a browser.
+
+Miro and Dii are CC BY-NC-ND 4.0, from TigreGotico: free to use, but a business
+has to ask them. The licences in VOICES are from the voices' own model cards;
+the licence field in phoonnx' list says MIT for many voices that are not.
+
+What the user has set in mycroft.conf (`voice`, `lang2voice`, `speaker`) wins.
+"""
+
+#: who speaks: {name: {language: voice}}. `who` in the plugin's settings, or Emkay's own menu
+WHO = {
+    "emkay": {
+        "da": "OpenVoiceOS/phoonnx_da-DK_miro_espeak",
+        "en": "OpenVoiceOS/pipertts_en-GB_miro",
+        "en-us": "OpenVoiceOS/pipertts_en-US_miro",
+        "de": "OpenVoiceOS/pipertts_de-DE_miro",
+        "es": "OpenVoiceOS/pipertts_es-ES_miro",
+        "fr": "OpenVoiceOS/pipertts_fr-FR_miro",
+        "it": "OpenVoiceOS/pipertts_it-IT_miro",
+        "nl": "OpenVoiceOS/pipertts_nl-NL_miro",
+        "pt": "OpenVoiceOS/pipertts_pt-PT_miro",
+        "pt-br": "OpenVoiceOS/pipertts_pt-BR_miro",
+        "ca": "OpenVoiceOS/phoonnx_ca_miro_espeak",
+        "eu": "OpenVoiceOS/phoonnx_eu-ES_miro_espeak",
+        "gl": "OpenVoiceOS/phoonnx_gl-ES_miro_unicode",
+        "sv": "OpenVoiceOS/phoonnx_sv-SE_miro_espeak",
+    },
+    "emkayla": {
+        "en": "OpenVoiceOS/pipertts_en-GB_dii",
+        "en-us": "OpenVoiceOS/pipertts_en-GB_dii",              # no American Dii yet; named here, or Miro would speak
+        "de": "OpenVoiceOS/pipertts_de-DE_dii",
+        "es": "OpenVoiceOS/phoonnx_es-ES_dii_espeak",
+        "it": "OpenVoiceOS/pipertts_it-IT_dii",
+        "nl": "OpenVoiceOS/pipertts_nl-NL_dii",
+        "pt": "OpenVoiceOS/pipertts_pt-PT_dii",
+        "pt-br": "OpenVoiceOS/pipertts_pt-BR_dii",
+        "eu": "OpenVoiceOS/phoonnx_eu-ES_dii_espeak",
+    },
+}
+
+#: when neither is there
+VOICES = {
+    "da": "piper/da_DK-talesyntese-medium",                      # CC0 recordings, finetuned from lessac
+    "en": "piper/en_US-joe-medium-v2",                           # CC0
+    "de": "piper/de_DE-thorsten-medium-v2",                      # CC0
+    "es": "piper/es_ES-davefx-medium-v2",                        # CC0
+    "fr": "piper/fr_FR-upmc-medium",                             # CC BY-SA 4.0, Pierre (see SPEAKERS)
+    "it": "piper_community/kirys79/it-IT_Giorgio",               # CC BY 4.0
+    "nl": "piper/nl_NL-pim-medium-v2",                           # CC0
+    "pt": "piper/pt_PT-tugão-medium-v2",                         # CC0
+    "pt-br": "piper/pt_BR-faber-medium-v2",                      # CC0
+    "ca": "hitz/ca_pau-vits",                                    # Apache-2.0
+    "eu": "piper_community/itzune/eu-antton-medium-v2",          # CC BY 4.0
+    "gl": "proxectonos/brais",                                   # MIT, 132 MB
+    "sv": "piper/sv_SE-nst-medium",                              # CC0
+    "no": "piper/no_NO-talesyntese-medium-v2",                   # CC0
+    "nb": "piper/no_NO-talesyntese-medium-v2",
+}
+
+#: who speaks, in a voice with more than one
+SPEAKERS = {"piper/fr_FR-upmc-medium": "pierre"}
+
+#: who talks too fast: how much longer each sound is. Measured on the same six sentences,
+#: Danish Miro says 7.8 vowels a second and the voice from before 6.1; at 1.3 it is 6.8
+PACE = {"OpenVoiceOS/phoonnx_da-DK_miro_espeak": 1.3}
+
+
+def who(config, module: str) -> str:
+    """"emkay" or "emkayla", as the user chose."""
+    chosen = str(((config.get("tts") or {}).get(module) or {}).get("who") or "").lower()
+    return chosen if chosen in WHO else "emkay"
+
+
+def has(name: str, lang: str) -> bool:
+    """Does Emkay or Emkayla have a voice of their own in this language?"""
+    return (lang or "").split("-")[0].lower() in WHO.get(name, {})
+
+
+def with_voices(config, module: str) -> dict:
+    """A copy of the configuration where phoonnx knows Emkay's voices."""
+    voices = {**VOICES, **WHO["emkay"], **WHO[who(config, module)]}   # Emkay speaks where Emkayla can't yet
+    config = dict(config)
+    tts = config["tts"] = dict(config.get("tts") or {})
+    own = tts[module] = dict(tts.get(module) or {})
+    chosen = {str(k).replace("_", "-").lower(): v for k, v in (own.get("lang2voice") or {}).items()}
+    # a choice for a whole language ("pt") also stands for its regions ("pt-br")
+    ours = {k: v for k, v in voices.items() if k.split("-")[0] not in chosen}
+    own["lang2voice"] = {**ours, **chosen}
+    return config
+
+
+def name_speakers(engine):
+    """phoonnx has one `speaker` setting for all voices. Here each voice has its own,
+    unless the sentence or the user names one."""
+    resolve = engine._resolve_speaker
+
+    def speaker(voice_info, requested=None):
+        found = resolve(voice_info, requested)
+        if found is None and voice_info.voice_id in SPEAKERS:
+            found = resolve(voice_info, SPEAKERS[voice_info.voice_id])
+        return found
+
+    engine._resolve_speaker = speaker
+    return engine
+
+
+def set_pace(engine):
+    """Slow down the voices in PACE. `length_scale` in the plugin's settings, or asked for, wins."""
+    speak = engine.get_tts
+
+    def get_tts(sentence, wav_file, lang=None, voice=None, **kwargs):
+        own = engine.config or {}
+        if kwargs.get("length_scale") is None and own.get("length_scale", own.get("length-scale")) is None:
+            named = next((v for v in (voice, engine.voice) if v and v != "default"), None)
+            try:
+                chosen = named or engine.get_default_voice(lang or engine.lang).voice_id
+            except Exception:   # noqa: BLE001 – the engine itself says what is wrong
+                chosen = None
+            if chosen in PACE:
+                kwargs["length_scale"] = PACE[chosen]
+        return speak(sentence, wav_file, lang=lang, voice=voice, **kwargs)
+
+    engine.get_tts = get_tts
+    return engine
