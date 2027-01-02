@@ -8,17 +8,23 @@ from emkay_voice import PREFIX
 
 from . import phoonnx_voices, speech
 
-#: what to install, and what speaks or listens without it
-#: in the newest version there was when this Emkay was built, the one it is tested with
-#: (tools/build_site.py offered_versions). They change fast: phoonnx went from 15.8 to 21.0 in one night
-def _offered(name: str, extra: str = "") -> str:
+
+def offered() -> dict:
+    """{package: version}: the newest there was when this Emkay was built, the one it is tested
+    with (tools/build_site.py offered_versions). They change fast: phoonnx went from 15.8 to
+    21.0 in one night. updates.py keeps what is fetched at these versions too."""
     try:
-        version = json.loads((Path(__file__).parent / "offered.json").read_text())[name]
-    except (OSError, ValueError, KeyError):
-        return name + extra             # run from the source, not from a build
-    return f"{name}{extra}=={version}"
+        return json.loads((Path(__file__).parent / "offered.json").read_text())
+    except (OSError, ValueError):
+        return {}                       # run from the source, not from a build
 
 
+def _offered(name: str, extra: str = "") -> str:
+    version = offered().get(name)
+    return f"{name}{extra}=={version}" if version else name + extra
+
+
+#: what to install, and what speaks or listens without it
 PACKAGE = {"tts": _offered("phoonnx", "[espeak]"), "stt": _offered("ovos-stt-plugin-onnx-asr")}
 PLUGIN = {"tts": speech.PHOONNX, "stt": speech.onnx_asr.PLUGIN}
 BEFORE = {"tts": "ovos-tts-plugin-piper-browser", "stt": "ovos-stt-plugin-whisper-browser"}
