@@ -172,18 +172,23 @@ json.dumps({"voice": voice.model_path.split("/")[-1], "seconds": seconds,
       const t = startOf(i) + out.sounds[i][1] / 2 - 0.04;   // the mouth comes 40 ms before its sound
       return list.find(([, end]) => t < end)?.[0]; };
     const at = (sound) => during(out.visemes, sound);
-    const named = (sound) => during(out.names, sound);
+    // the named mouths shown while the sound is heard, from 40 ms before it: a short sound's mouth may come a little
+    // late behind a mouth that is held long enough to be seen
+    const named = (sound) => { const i = index(sound); if (i < 0) return [];
+      const from = startOf(i) - 0.04, to = startOf(i) + out.sounds[i][1];
+      return out.names.filter(([, end], j) => end > from && (out.names[j - 1]?.[1] ?? 0) < to).map(([n]) => n); };
+    const shows = (sound, name) => named(sound).includes(name);
     const o = lang === "da-DK" ? "o" : "ʊ";                     // English "roses": əʊ
     check(`${lang}: an o gives a round mouth`, ["2", "6"].includes(at(o)), `${o} → ${at(o)}`);
     if (lang === "en-US") check(`${lang}: b gives the closed mouth`, at("b") === "4", `b → ${at("b")}`);
     // the named visemes (#503), next to the same codes as before
     check(`${lang}: the names end where the codes do`, out.names.at(-1)?.[1] === last, `${out.names.at(-1)?.[1]} s`);
-    check(`${lang}: an o is named round`, ["round", "small_round"].includes(named(o)), `${o} → ${named(o)}`);
-    if (lang === "da-DK") check(`${lang}: the soft d shows the tongue`, named("ð") === "tongue", `ð → ${named("ð")}`);
+    check(`${lang}: an o is named round`, shows(o, "round") || shows(o, "small_round"), `${o} → ${named(o)}`);
+    if (lang === "da-DK") check(`${lang}: the soft d shows the tongue`, shows("ð", "tongue"), `ð → ${named("ð")}`);
     if (lang === "en-US") {
       check(`${lang}: i is wide, sh pushed, th the tongue, b closed`,
-        named("i") === "wide" && named("ʃ") === "pushed" && named("θ") === "tongue" && named("b") === "closed",
-        `${named("i")} ${named("ʃ")} ${named("θ")} ${named("b")}`);
+        shows("i", "wide") && shows("ʃ", "pushed") && shows("θ", "tongue") && shows("b", "closed"),
+        ["i", "ʃ", "θ", "b"].map((c) => `${c} → ${named(c)}`).join(", "));
       check(`${lang}: and their codes are as before`, at("i") === "3" && at("ʃ") === "3" && at("θ") === "3", `${at("i")} ${at("ʃ")} ${at("θ")}`);
     }
     // timing of the codes: a mouth starts before its sound, and stays long enough to reach its shape
