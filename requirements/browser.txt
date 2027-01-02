@@ -280,6 +280,8 @@ ovos-control-panel>=0.0.1a124   # a page can offer packages that go well with it
 # (py/emkay_mobile/phoonnx_voices.py). [espeak] brings espyak, espeak in
 # Python, which makes the sounds for most of the voices
 phoonnx[espeak]
+# the mouth: each sound's named viseme from its distinctive features (py/emkay_mobile/mouth.py, #503)
+phonematcher>=3.3.0a1
 
 # Emkay's own browser plugins, each its own package (emkay-voice/<name>):
 # the browser's speech recognition, the browser tab as the device (PHAL), the page's <audio> element as
