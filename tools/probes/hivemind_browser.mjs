@@ -104,6 +104,16 @@ try {
   const png = await send("Page.captureScreenshot", { format: "png" });
   writeFileSync(shot, Buffer.from(png.data, "base64"));
   log(`screenshot: ${shot}`);
+  // where it listens and speaks, chosen on "Where does Emkay hear, speak and think?" itself (#500): the places
+  // the house offers, as lists on the page – no card of their own
+  await tap("privacy-chip");
+  await until(`[...document.querySelectorAll("#speech-places .speech-place")].some((b) => b.offsetParent)`, 20, "the places on the page");
+  log(`places: ${await js(`JSON.stringify([...document.querySelectorAll("#speech-places .speech-places")].map((s) =>
+    s.querySelector("h3").textContent + ": " + [...s.querySelectorAll(".speech-place")].map((b) =>
+      b.querySelector("b").textContent + (b.classList.contains("current") ? " (in use)" : "")).join(", ")))`)}`);
+  log(`old cards: ${await js(`document.querySelectorAll("#speech-choice").length`)}`);
+  const page = await send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(shot.replace(/\.png$/, "-places.png"), Buffer.from(page.data, "base64"));
 } catch (e) {
   log(`FAILED: ${e.message}`);
   log(`captions so far: ${await js(`JSON.stringify(window.__captions || [])`)}`);
