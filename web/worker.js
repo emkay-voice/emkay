@@ -100,8 +100,8 @@ globalThis.emkayNet.setLocalOnly = (on) => {
   speechWorker?.postMessage({ kind: "local-only", on: !!on });
 };
 
-// Piper TTS (web/piper.js), for ovos-tts-plugin-piper-browser through `js`;
-// loaded the first time a Piper voice speaks
+// Piper TTS (web/piper.js) through `js`. Emkay's own OVOS speaks with phoonnx
+// (#490); the browser tests make the sentences they hear with this
 globalThis.emkayPiper = {
   // speed: 1 is normal, 0.8 a little slower (SSML <prosody rate>, emkay-voice/blocks#3)
   synth: (text, voice, speaker, speed) => speechCall("piper", "synth", [String(text), String(voice), Number(speaker ?? 0), Number(speed ?? 1) || 1]),

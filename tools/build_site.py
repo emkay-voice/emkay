@@ -129,7 +129,7 @@ def short_hash(data: bytes) -> str:
 
 
 #: what Emkay offers to fetch, without shipping it (py/emkay_mobile/voice_page.py)
-OFFERED = ("phoonnx", "ovos-stt-plugin-onnx-asr")
+OFFERED = ("ovos-stt-plugin-onnx-asr",)
 
 
 def offered_versions() -> dict:
@@ -207,7 +207,7 @@ OWN_DISTRIBUTIONS = [
      "[opm.media.provider]\nemkay-local = emkay_local_media:EmkayLocalMedia\n"),
     # where Emkay hears, speaks and thinks, and what it sent out: the privacy chip's page (emkay_privacy)
     ("emkay-privacy", "emkay_privacy", ""),
-    # its voice and ears: OpenVoiceOS' phoonnx and onnx-asr, Emkay or Emkayla (emkay_voice)
+    # its voice and ears: who speaks with phoonnx, and OpenVoiceOS' onnx-asr (emkay_voice)
     ("emkay-voice", "emkay_voice", ""),
     # how the screen looks: ovos-gui-web's own control panel page, from its release (tools/fetch_gui_web.py)
     ("ovos-gui-web", "ovos_gui_web", "", REPO / "web" / "gui-web" / "python"),
@@ -323,7 +323,8 @@ def add_vision(out: Path) -> bool:
     return True
 
 
-#: piper-phonemize in WebAssembly (with espeak-ng's data), for web/piper.js
+#: piper-phonemize in WebAssembly (with espeak-ng's data), for web/piper.js: the voice of a phone
+#: whose brain is a house or Home Assistant. Emkay's own OVOS speaks with phoonnx (#490)
 PIPER_FILES = ["piper_phonemize.js", "piper_phonemize.wasm", "piper_phonemize.data"]
 
 

@@ -84,7 +84,7 @@ ovos-media>=4.2.4a1
 ovos-plugin-manager>=3.2.4a3
 # ovos-ww-plugin-wakeforge's (browser-nodeps.txt); a stand-in runs it here (shims/onnxruntime)
 onnxruntime
-# phoonnx (OpenVoiceOS' new TTS) asks for it; only Chinese needs it, so a stand-in is enough (shims/rjieba, #490)
+# phoonnx (Emkay's voice) asks for it; only Chinese needs it, so a stand-in is enough (shims/rjieba, #490)
 rjieba
 
 # GUI (installer feature "gui"): ovos-gui + homescreen (see browser-nodeps.txt).
@@ -276,13 +276,16 @@ ovos-assist-pipeline-plugin
 # guide and menu from configuration (boot.py, DISTRIBUTION)
 ovos-control-panel>=0.0.1a124   # a page can offer packages that go well with its own (ovos-control-panel#237)
 
+# Emkay's voice: OpenVoiceOS' phoonnx (#490), Miro in every language
+# (py/emkay_mobile/phoonnx_voices.py). [espeak] brings espyak, espeak in
+# Python, which makes the sounds for most of the voices
+phoonnx[espeak]
+
 # Emkay's own browser plugins, each its own package (emkay-voice/<name>):
-# the browser's speech recognition, Piper voices in WebAssembly, the
-# browser tab as the device (PHAL), the page's <audio> element as
+# the browser's speech recognition, the browser tab as the device (PHAL), the page's <audio> element as
 # ovos-audio's player for music, radio and podcasts, and Whisper speech
 # recognition on the phone (offline)
 ovos-stt-plugin-browser
-ovos-tts-plugin-piper-browser>=0.1.0
 ovos-tts-plugin-browser>=0.1.0   # the browser's own voices (#152)
 ovos-phal-plugin-browser>=0.1.5   # the sensors that ask (off until turned on), attention (#173), camera presence, MIDI keyboards, printing a page a skill made
 ovos-audio-plugin-browser>=0.4.0   # its ovos-media player: audio in the page (file:// tracks too, #108)

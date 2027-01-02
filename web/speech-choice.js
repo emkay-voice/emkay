@@ -11,7 +11,7 @@
 //   listen   here on the device (the language's model in this browser),
 //            the browser's own speech recognition (only where it has one),
 //            OpenVoiceOS' servers
-//   speak    here on the device (Piper), the browser's own voices (only where
+//   speak    here on the device (phoonnx), the browser's own voices (only where
 //            it has one for the language, #152), OpenVoiceOS' servers
 //
 // A choice is a plain OVOS configuration change (stt.module / tts.module,

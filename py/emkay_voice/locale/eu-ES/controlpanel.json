@@ -1,6 +1,6 @@
 {
  "ev.title": "Emkayren ahotsa eta belarriak",
- "ev.intro": "OpenVoiceOSen ahotsak eta hizketa-ezagutza, gailu honetan. Berriak dira hemen eta probatzen ari gara. Lehen aldian deskargak pixka bat irauten du.",
+ "ev.intro": "Emkayk OpenVoiceOS-en phoonnx-ekin hitz egiten du, hemen gailu honetan. Emkay gisa Miro da, gizon bera hizkuntza guztietan; Emkayla gisa Dii da. Lehen aldian, ahotsak denbora pixka bat behar du deskargatzeko. OpenVoiceOS-en belarriak behean proba daitezke.",
  "ev.voice": "Ahotsa",
  "ev.ears": "Belarriak",
  "ev.now": "Orain",
@@ -10,9 +10,10 @@
  "ev.get": "Deskargatu",
  "ev.emkay": "Hitz egin Emkay gisa",
  "ev.emkayla": "Hitz egin Emkayla gisa",
- "ev.tts.what": "Deskargatu programa behin, eta aukeratu nork hitz egingo duen.",
- "ev.tts.back": "Itzuli lehengo ahotsera",
  "ev.stt.what": "Deskargatu programa behin, eta aukeratu erabiltzea.",
  "ev.stt.use": "Entzun honekin",
- "ev.stt.back": "Itzuli lehengo belarrietara"
+ "ev.stt.back": "Itzuli lehengo belarrietara",
+ "ev.free": "Hitz egin ahots libre batekin",
+ "ev.licence": "Lizentzia",
+ "ev.nc": "Miro eta Dii doan erabil daitezke, baina enpresa batek ezin ditu erabili TigreGotico-ri galdetu gabe, haiek sortu baititu. Ahots libreak edonork erabil ditzake."
 }

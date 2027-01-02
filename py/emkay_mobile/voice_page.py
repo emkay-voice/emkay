@@ -1,5 +1,6 @@
-"""Emkay's voice and ears in the control panel (emkay_voice): fetch OpenVoiceOS' phoonnx and
-onnx-asr, use them or go back, and choose who speaks, Emkay or Emkayla (#490, #492, #494)."""
+"""Emkay's voice and ears in the control panel (emkay_voice): who speaks with phoonnx, Emkay's
+voice (#490) - Emkay, Emkayla (#494) or a free voice - and its licence; fetch OpenVoiceOS'
+onnx-asr and use it or go back (#492)."""
 import asyncio
 import json
 from pathlib import Path
@@ -12,7 +13,8 @@ from . import phoonnx_voices, speech
 def offered() -> dict:
     """{package: version}: the newest there was when this Emkay was built, the one it is tested
     with (tools/build_site.py offered_versions). They change fast: phoonnx went from 15.8 to
-    21.0 in one night. updates.py keeps what is fetched at these versions too."""
+    21.0 in one night. updates.py keeps what is fetched at these versions too. phoonnx is
+    shipped now (#490), so only onnx-asr is offered."""
     try:
         return json.loads((Path(__file__).parent / "offered.json").read_text())
     except (OSError, ValueError):
@@ -24,11 +26,11 @@ def _offered(name: str, extra: str = "") -> str:
     return f"{name}{extra}=={version}" if version else name + extra
 
 
-#: what to install, and what speaks or listens without it
-PACKAGE = {"tts": _offered("phoonnx", "[espeak]"), "stt": _offered("ovos-stt-plugin-onnx-asr")}
+#: what to install, and what listens without it
+PACKAGE = {"stt": _offered("ovos-stt-plugin-onnx-asr")}
 PLUGIN = {"tts": speech.PHOONNX, "stt": speech.onnx_asr.PLUGIN}
-BEFORE = {"tts": "ovos-tts-plugin-piper-browser", "stt": "ovos-stt-plugin-whisper-browser"}
-NAMES = {"emkay": "Emkay", "emkayla": "Emkayla"}
+BEFORE = {"stt": "ovos-stt-plugin-whisper-browser"}
+NAMES = {"emkay": "Emkay", "emkayla": "Emkayla", "free": ""}
 
 _busy: set = set()
 _failed: dict = {}
@@ -50,16 +52,23 @@ def state() -> dict:
         now = (cfg.get(what) or {}).get("module")
         out |= {f"{what}_get": not have and not busy, f"{what}_busy": busy, f"{what}_now": now or "",
                 f"{what}_back": now == PLUGIN[what], f"{what}_use": have and now != PLUGIN[what]}
-    speaks = phoonnx_voices.who(cfg, speech.PHOONNX) if out["tts_back"] else ""
+    tts = (cfg.get("tts") or {}).get("module")
+    speaks = phoonnx_voices.who(cfg, speech.PHOONNX) if tts == speech.PHOONNX else ""
     own = ((cfg.get("tts") or {}).get(speech.PHOONNX) or {}).get("voice")
     if speaks and not phoonnx_voices.has(speaks, lang):
         speaks = "emkay"      # Emkayla has no voice here yet
-    if speaks:
-        out["tts_now"] = own or NAMES[speaks]
-    have = _installed("tts")
+    voice = own or (phoonnx_voices.voice_for(lang, speaks) if speaks else None)
+    out["tts_now"] = (own or NAMES[speaks] or _short(voice)) if speaks else (tts or "")
+    out["tts_licence"] = f"{phoonnx_voices.licence(voice)} ({_short(voice)})" if voice else ""
+    out["tts_nc"] = bool(voice) and phoonnx_voices.licence(voice) == phoonnx_voices.NC_ND
     emkayla = phoonnx_voices.has("emkayla", lang)
-    return out | {"say_emkay": have and speaks != "emkay", "say_emkayla": have and emkayla and speaks != "emkayla",
-                  "only_emkay": not emkayla}
+    return out | {"say_emkay": speaks != "emkay", "say_emkayla": emkayla and speaks != "emkayla",
+                  "say_free": speaks != "free", "only_emkay": not emkayla}
+
+
+def _short(voice) -> str:
+    """"OpenVoiceOS/pipertts_en-GB_miro" -> "pipertts_en-GB_miro", as it is called on Hugging Face."""
+    return str(voice or "").split("/")[-1]
 
 
 def start(bus, pip):
@@ -99,7 +108,7 @@ def start(bus, pip):
     def who(message):
         msg = _msg(message)
         name = (msg.data or {}).get("who")
-        if name in phoonnx_voices.WHO and _installed("tts"):
+        if name in phoonnx_voices.WHO:
             write({"tts": {"module": PLUGIN["tts"], PLUGIN["tts"]: {"who": name}}})
         bus.emit(msg.response(state()))
 

@@ -1,6 +1,6 @@
 {
  "ev.title": "Emkays stemme og ører",
- "ev.intro": "OpenVoiceOS' egne stemmer og talegenkendelse, på denne enhed. De er nye her og bliver prøvet af. Første gang skal en stemme eller ørerne hentes, og det tager lidt tid.",
+ "ev.intro": "Emkay taler med OpenVoiceOS' phoonnx, her på enheden. Som Emkay er det Miro, den samme mand på alle sprog; som Emkayla er det Dii. Første gang skal stemmen hentes, og det tager lidt tid. Ørerne fra OpenVoiceOS kan prøves herunder.",
  "ev.voice": "Stemmen",
  "ev.ears": "Ørerne",
  "ev.now": "Nu",
@@ -10,9 +10,10 @@
  "ev.get": "Hent",
  "ev.emkay": "Tal som Emkay",
  "ev.emkayla": "Tal som Emkayla",
- "ev.tts.what": "Hent programmet én gang, og vælg så, hvem der taler.",
- "ev.tts.back": "Tilbage til stemmen fra før",
  "ev.stt.what": "Hent programmet én gang, og vælg så at bruge det.",
  "ev.stt.use": "Lyt med det",
- "ev.stt.back": "Tilbage til ørerne fra før"
+ "ev.stt.back": "Tilbage til ørerne fra før",
+ "ev.free": "Tal med en fri stemme",
+ "ev.licence": "Licens",
+ "ev.nc": "Miro og Dii må bruges gratis, men ikke af en virksomhed uden at spørge TigreGotico, som har lavet dem. De frie stemmer må alle bruge."
 }

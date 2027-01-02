@@ -46,7 +46,7 @@ const KEY = "emkay-hivemind";
 const BROWSER_STT = "ovos-stt-plugin-browser";
 const WHISPER_STT = "ovos-stt-plugin-whisper-browser";
 
-/** As ovos-tts-plugin-piper-browser's VOICES and ovos-stt-plugin-whisper-browser's MODELS. */
+/** Piper's voices (piper.js), as Emkay had them before phoonnx (#490); and ovos-stt-plugin-whisper-browser's MODELS. */
 const VOICES = {
   "en-us": "en_US-joe-medium", "en-gb": "en_US-joe-medium", "da-dk": "da_DK-talesyntese-medium",
   "de-de": "de_DE-thorsten-medium", "es-es": "es_ES-davefx-medium", "fr-fr": "fr_FR-siwis-medium",

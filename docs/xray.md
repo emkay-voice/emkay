@@ -77,7 +77,7 @@ before it.
              "skill_id": "…", "intent": "…", "conf": 0.97},
   "not_tried": ["…"],
   "said": ["It's ten past twelve."], "speaker": "ovos-skill-date-time.openvoiceos",
-  "voice": {"module": "ovos-tts-plugin-piper-browser", "hosts": [], "place": "device"},
+  "voice": {"module": "ovos-tts-plugin-phoonnx", "hosts": [], "place": "device"},
   "network": [{"t": 0, "host": "…", "service": "…", "kind": "…", "who": "…", "for_this": true}],
   "local_only": false, "about_xray": false
 }

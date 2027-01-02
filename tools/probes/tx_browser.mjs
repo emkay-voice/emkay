@@ -74,10 +74,11 @@ try {
   // the voice first: on a fresh profile it is still downloading, and since #80
   // nothing stands in for it (the sentence would go unspoken)
   log(`voice: ${await js(`window.emkay.call("python_async", {code: ${JSON.stringify(
-    "import js\nfrom pyodide.ffi import run_sync\nfrom ovos_tts_plugin_piper_browser import voice_for\n" +
-    "v = voice_for('en-US')\nrun_sync(js.emkayPiper.synth('ready', v, 0))\nv")}}).then(String)`)}`);
+    "import asyncio\nfrom emkay_mobile import speech\n" +
+    "while speech._voice_state == 'opening':\n    await asyncio.sleep(1)\n" +
+    "speech._get_tts('ready', '/tmp/ready.wav', 'en-US')\nspeech.tts().voice_info.voice_id")}}).then(String)`)}`);
   // what a skill's speak() emits - through python_async, which can wait as a
-  // skill's handler can: Piper (run_sync) cannot in the synchronous "python",
+  // skill's handler can: the voice (run_sync) cannot in the synchronous "python",
   // and since #80 no server stands in for it
   const said = await js(`new Promise((ok) => {
     const orig = window.emkay.speaker.enqueue.bind(window.emkay.speaker);

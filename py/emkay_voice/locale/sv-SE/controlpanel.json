@@ -1,6 +1,6 @@
 {
  "ev.title": "Emkays röst och öron",
- "ev.intro": "OpenVoiceOS egna röster och taligenkänning, på den här enheten. De är nya här och håller på att prövas. Första gången tar det en stund att hämta dem.",
+ "ev.intro": "Emkay talar med OpenVoiceOS phoonnx, här på enheten. Som Emkay är det Miro, samma man på alla språk; som Emkayla är det Dii. Första gången laddas rösten ner en stund. Öronen från OpenVoiceOS kan provas nedan.",
  "ev.voice": "Rösten",
  "ev.ears": "Öronen",
  "ev.now": "Nu",
@@ -10,9 +10,10 @@
  "ev.get": "Hämta",
  "ev.emkay": "Tala som Emkay",
  "ev.emkayla": "Tala som Emkayla",
- "ev.tts.what": "Hämta programmet en gång och välj sedan vem som talar.",
- "ev.tts.back": "Tillbaka till rösten från förut",
  "ev.stt.what": "Hämta programmet en gång och välj sedan att använda det.",
  "ev.stt.use": "Lyssna med det",
- "ev.stt.back": "Tillbaka till öronen från förut"
+ "ev.stt.back": "Tillbaka till öronen från förut",
+ "ev.free": "Tala med en fri röst",
+ "ev.licence": "Licens",
+ "ev.nc": "Miro och Dii får användas gratis, men inte av ett företag utan att fråga TigreGotico, som har gjort dem. De fria rösterna får alla använda."
 }
