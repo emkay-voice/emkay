@@ -49,5 +49,6 @@ button.link { background: none; color: #9cd3f5; padding: 4px; text-decoration: u
 
 .note { color: #567; font-size: 12px; margin: 18px 0 0; }
 .note[hidden] { display: none; }
+#to-tests[hidden] { display: none; }
 .back { margin: 22px 0 0; font-size: 14px; }
 .back a { color: #9cd3f5; }

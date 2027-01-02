@@ -9,8 +9,6 @@ builds and the newest release, and /boot/ (web/boot/) lets you choose one:
     b/<n>/         every kept build, the newest one too
     stable/        the newest release (a vX.Y.Z GitHub release with the
                    site attached, see release.yml), if there is one
-    pr/<n>/        test builds: the newest build of each open pull request
-                   from a branch of this repository (#290), never from a fork
     builds.json    what /boot/ lists
 
 A build is ~200 MB, and a Pages site may be 1 GB, but most of it (Pyodide,
@@ -27,18 +25,17 @@ service worker that finds their shared files.
 
   python3 tools/kept_builds.py fetch KEPT_DIR
       the latest successful Pages builds of main (their emkay-site artifact,
-      kept 90 days), the newest release's site and the open pull requests'
-      test builds, unpacked into KEPT_DIR/<build>/, KEPT_DIR/stable/ and
-      KEPT_DIR/pr-<n>/; needs gh and GH_TOKEN. SKIP_BUILD (default
+      kept 90 days) and the newest release's site, unpacked into
+      KEPT_DIR/<build>/ and KEPT_DIR/stable/; needs gh and GH_TOKEN. SKIP_BUILD (default
       GITHUB_RUN_NUMBER) is the build being assembled, not fetched again.
   python3 tools/kept_builds.py newest SITE_DIR
-      the newest successful build of main, unpacked into SITE_DIR – for
-      putting the site together again without building (test-builds.yml)
-  python3 tools/kept_builds.py still-newest SITE_DIR
-      exits 1 if main has deployed a newer build than SITE_DIR's since it
-      was fetched (test-builds.yml then starts again instead of deploying)
+      the newest successful build of main, unpacked into SITE_DIR (a quick
+      test build is put on it, pages.yml)
   python3 tools/kept_builds.py assemble SITE OUT [KEPT_DIR]
       the Pages site: SITE (the newest build) with the kept builds
+
+Test builds of pull requests (#290) are on a site of their own, test.emkay.ai: emkay-voice/test
+puts it together with fetch_previews and assemble from here.
 """
 import hashlib
 import json
@@ -117,15 +114,6 @@ def newest_runs() -> list:
             seen.add(run["id"])
             runs.append(run)
     return sorted(runs, key=lambda r: r["run_number"], reverse=True)
-
-
-def still_newest(site: Path) -> bool:
-    """Is the build in site still main's newest? A main run that deployed while
-    the test builds were put together would otherwise be replaced by the one
-    before it (12 December 2026: build 410 by 405)."""
-    have = int(build_info(site).get("build") or 0)
-    newest = next((r["run_number"] for r in newest_runs() if site_artifact(r)), 0)
-    return have >= newest
 
 
 def site_artifact(run: dict) -> dict | None:
@@ -354,9 +342,8 @@ def assemble(site: Path, out: Path, kept_dir: Path | None):
             break
         # the oldest kept builds go first, but the one before the newest stays
         # (the way back when the newest breaks on a device); then the oldest
-        # test builds; that last kept build only when nothing else is left –
-        # or for the newest test build, where the release is the way back
-        if len(order) > KEEP_AT_LEAST or (order and stable and len(tests) == 1):
+        # test builds; that last kept build only when nothing else is left
+        if len(order) > KEEP_AT_LEAST:
             gone = f"build {order.pop()}"
         elif tests:
             gone = f"test build #{tests.pop()}"
@@ -392,11 +379,6 @@ def main():
         kept.mkdir(parents=True, exist_ok=True)
         fetch_builds(kept, skip=os.environ.get("SKIP_BUILD") or os.environ.get("GITHUB_RUN_NUMBER", ""))
         fetch_stable(kept)
-        fetch_previews(kept)
-    elif cmd == "still-newest" and len(args) == 1:
-        if not still_newest(Path(args[0])):
-            print("main has deployed a newer build since: not deploying this one")
-            sys.exit(1)
     elif cmd == "newest" and len(args) == 1:
         fetch_newest(Path(args[0]))
     elif cmd == "assemble" and len(args) in (2, 3):

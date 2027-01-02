@@ -119,27 +119,50 @@ def app():
 #: panel opens at once when it is asked for instead of being built then
 WARM_AFTER = 45.0
 
+#: what the panel's app is made of, imported one at a time before it is built
+#: (the rest of ovos_webui follows, module by module)
+_HEAVY = ("starlette.routing", "fastapi", "fastapi.responses", "pydantic")
+
+
+def _warm_steps():
+    """The panel's build in pieces: each library and each of ovos_webui's
+    modules is imported on its own turn of the event loop, then the app is
+    built and started. Built at once it held the one thread for 10-12 s
+    after every start (#505); in pieces a question finds room between them."""
+    import importlib
+    import pkgutil
+
+    def importer(name):
+        def step():
+            importlib.import_module(name)
+        step.__name__ = f"import {name}"
+        return step
+
+    # the helpers first: some of the panel's modules import them by name
+    steps = [_run_inline] + [importer(n) for n in _HEAVY] + [_bus_calls_inline]
+    try:
+        import ovos_webui
+        steps += [importer(f"ovos_webui.{m.name}") for m in pkgutil.iter_modules(ovos_webui.__path__)
+                  if not m.ispkg and m.name != "service"]
+        steps.append(importer("ovos_webui.pages"))
+    except ImportError:   # no panel: app() says so
+        pass
+    steps += [importer("ovos_webui.service"), app, _lifespan]
+    return steps
+
 
 def schedule_warm():
-    """Build the panel a while after the start. Built on its first request,
-    it kept the screen black for half a minute; built here, the first
-    request finds it ready. It runs on the page's one thread, so it waits
-    until Emkay has started and answered its first questions."""
-    import asyncio
-    import time
+    """Build the panel a while after the start, in pieces, when nobody is
+    waiting for an answer (settle.py). Built on its first request, it kept
+    the screen black for half a minute; built here, the first request finds
+    it ready."""
+    from . import settle
 
-    async def warm():
-        if _app is not None:
-            return
-        t = time.time()
-        try:
-            app()
-            await _lifespan()
-            print(f"[emkay] control panel ready in {time.time() - t:.1f}s")
-        except Exception as e:   # it is built on its first request instead
-            print(f"[emkay] control panel warm-up failed: {e!r}")
+    def done(seconds):
+        print(f"[emkay] control panel ready in {seconds:.1f}s")
 
-    asyncio.get_event_loop().call_later(WARM_AFTER, lambda: asyncio.ensure_future(warm()))
+    if _app is None:
+        settle.in_steps("control panel warm-up", _warm_steps(), after=WARM_AFTER, done=done)
 
 
 async def _lifespan():

@@ -514,6 +514,7 @@ const commands = {
   activity_setup: () => JSON.parse(main.activity_setup()),
   /** The last sentences step by step, for the x-ray (xray.js, ovos-xray). */
   xray_turns: () => JSON.parse(main.xray_turns()),
+  readiness: () => JSON.parse(main.readiness()),   // what Emkay still waits for before it can answer (settle.py)
   /** The code behind one step of a sentence ("Show the code", depth 2). */
   xray_code: ({ turn, part }) => JSON.parse(main.xray_code(turn || "", part)),
   /** A sentence's recorded code ("Follow the code", depth 3), and recording on or off. */

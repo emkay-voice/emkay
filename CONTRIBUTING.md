@@ -27,7 +27,7 @@ it:
 A bug fix adds a check to the probe that would have caught it, where one can.
 
 Every pull request also gets its own test build at
-`app.emkay.ai/pr/<n>/`, listed in `/boot/`, so it can be tried on a real
+`test.emkay.ai/pr/<n>/`, listed on [test.emkay.ai](https://test.emkay.ai), so it can be tried on a real
 phone or tablet before it's merged.
 
 ## Texts
