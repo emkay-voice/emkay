@@ -11,6 +11,10 @@ Only what OVOS' plugins use is here (ovos-ww-plugin-wakeforge's featurizer, phoo
 InferenceSession(path, options, providers), get_inputs/get_outputs (.name, .type, .shape),
 run(output_names, feeds) with numpy arrays, SessionOptions,
 GraphOptimizationLevel and get_available_providers.
+
+InferenceSession(..., durations=True) is Emkay's own: a voice model also gets
+its sound lengths as its last output (web/onnx-split.js), as phoonnx' own
+alignment surgery does with the onnx package, which Pyodide doesn't have (#499).
 """
 import enum
 
@@ -99,7 +103,7 @@ def _wait(promise):
 
 
 class InferenceSession:
-    def __init__(self, path_or_bytes, sess_options=None, providers=None, **kw):
+    def __init__(self, path_or_bytes, sess_options=None, providers=None, durations=False, **kw):
         from emkay_mobile import speech
         if not speech.jspi():
             raise RuntimeError("onnxruntime here needs JSPI (the browser can't wait for the model)")
@@ -108,6 +112,7 @@ class InferenceSession:
         else:
             with open(path_or_bytes, "rb") as f:
                 self._model = f.read()
+        self._durations = bool(durations)
         self._id = None
         self._inputs = self._outputs = None
 
@@ -117,7 +122,7 @@ class InferenceSession:
         if self._id is None:
             import js
             from pyodide.ffi import to_js
-            got = _wait(js.emkayOrt.create(to_js(self._model))).to_py()
+            got = _wait(js.emkayOrt.create(to_js(self._model), self._durations)).to_py()
             self._id, self._inputs, self._outputs = got["id"], [NodeArg(**x) for x in got["inputs"]], [NodeArg(**x) for x in got["outputs"]]
             self._model = None          # onnxruntime-web has it now
         return self._id

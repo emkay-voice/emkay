@@ -127,3 +127,97 @@ def set_pace(engine):
 
     engine.get_tts = get_tts
     return engine
+
+
+# --- how long each sound lasts: the mouth follows the sounds (#499) ---------------------------
+
+#: the pieces of the sentence being made, while get_tts runs: [(seconds, alignments or None)]
+_heard = None
+
+
+def sounds_in_sessions():
+    """phoonnx' voices open with their sound lengths as an output. phoonnx adds that output
+    itself with the onnx package, which Pyodide doesn't have; in the browser onnxruntime is
+    Emkay's stand-in, and web/onnx-split.js adds it as the model opens. Before the plugin is
+    made: it may open a voice at once."""
+    import types
+
+    import onnxruntime
+    if not str(getattr(onnxruntime, "__version__", "")).endswith("+emkay"):
+        return                          # a real onnxruntime: phoonnx does it itself, if it can
+    from phoonnx import providers
+    if getattr(providers.onnxruntime, "_emkay", False):
+        return
+
+    class Session(onnxruntime.InferenceSession):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, durations=True, **kwargs)
+
+    class Ort(types.ModuleType):
+        _emkay = True
+        InferenceSession = Session
+
+        def __getattr__(self, name):
+            return getattr(onnxruntime, name)
+
+    providers.onnxruntime = Ort("onnxruntime")
+
+
+def tell_sounds(engine):
+    """get_tts gives, as its phonemes, each sound with how long it lasts: [(IPA, seconds)],
+    and the plugin's viseme() makes the mouth from them (mouth.py). The audio is the same:
+    phoonnx reads the lengths from the same run of the model. In SSML a break is a closed
+    mouth. A voice without lengths gives no phonemes, so the mouth follows the letters as
+    before (speech.text_visemes)."""
+    from phoonnx import voice as pv
+    from . import mouth
+    if not getattr(pv.TTSVoice, "_emkay_sounds", False):
+        synthesize, write = pv.TTSVoice.synthesize, pv.write_wav
+
+        def synthesize_with(self, text, syn_config=None, include_alignments=False, **kwargs):
+            return synthesize(self, text, syn_config, include_alignments or _heard is not None, **kwargs)
+
+        def write_wav(chunks, wav_file, **kwargs):
+            return write(_noted(chunks), wav_file, **kwargs)
+
+        pv.TTSVoice.synthesize, pv.write_wav = synthesize_with, write_wav
+        pv.TTSVoice._emkay_sounds = True
+
+    speak = engine.get_tts
+
+    def get_tts(sentence, wav_file, lang=None, voice=None, **kwargs):
+        global _heard
+        _heard = []
+        try:
+            path, _ = speak(sentence, wav_file, lang=lang, voice=voice, **kwargs)
+            return path, _timeline(_heard)
+        finally:
+            _heard = None
+
+    engine.get_tts = get_tts
+    engine.viseme = lambda phonemes: mouth.visemes(phonemes) if isinstance(phonemes, list) else []
+    return engine
+
+
+def _noted(chunks):
+    for chunk in chunks:
+        if _heard is not None:
+            samples = len(chunk.audio_float_array) if chunk.audio_float_array is not None else 0
+            _heard.append((samples / float(chunk.sample_rate or 1), chunk.phoneme_alignments))
+        yield chunk
+
+
+def _timeline(pieces):
+    """The pieces as [(sound, seconds)]; a piece with no sounds (a break) is a silence ("").
+    None when no piece told its sounds. Each piece's sounds are fitted to its audio, which
+    a change of sample rate or a stretch may have made longer or shorter."""
+    if not pieces or not any(sounds for _, sounds in pieces):
+        return None
+    out = []
+    for seconds, sounds in pieces:
+        total = sum(s.num_samples for s in sounds or ())
+        if not total:
+            out.append(("", seconds))
+            continue
+        out.extend((s.phoneme, s.num_samples / total * seconds) for s in sounds)
+    return out

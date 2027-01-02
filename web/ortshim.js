@@ -33,10 +33,11 @@ const about = (names, metadata) => names.map((name, i) => {
   return { name, type: m?.type ?? null, shape: m?.shape ? m.shape.map((d) => d ?? null) : null };
 });
 
-/** A session for the model's bytes: {id, inputs, outputs}. */
-export async function create(bytes) {
+/** A session for the model's bytes: {id, inputs, outputs}. `durations`: a voice's
+ * sound lengths as its last output (onnx-split.js, #499). */
+export async function create(bytes, durations = false) {
   const o = await ort();
-  const s = await openSplit(o, bytes, { executionProviders: ["wasm"] });   // weights as external data
+  const s = await openSplit(o, bytes, { executionProviders: ["wasm"] }, { durations });   // weights as external data
   sessions.set(++ids, s);
   return { id: ids, inputs: about([...s.inputNames], s.inputMetadata), outputs: about([...s.outputNames], s.outputMetadata) };
 }

@@ -122,7 +122,7 @@ globalThis.emkayWhisper = {
 // ONNX models for Python plugins (py/emkay_mobile/shims/onnxruntime, web/ortshim.js):
 // copies, now, of what may be views into Pyodide's memory
 globalThis.emkayOrt = {
-  create: (bytes) => { const own = bytes.slice(); return speechCall("ort", "create", [own], [own.buffer]); },
+  create: (bytes, durations) => { const own = bytes.slice(); return speechCall("ort", "create", [own, !!durations], [own.buffer]); },
   release: (id) => { speechCall("ort", "release", [id]).catch(() => {}); },
   run: (id, names, feeds) => speechCall("ort", "run", [id, [...names],
     [...feeds].map((f) => ({ name: f.name, type: f.type, dims: [...f.dims], data: f.data.slice() }))]),
