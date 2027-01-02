@@ -295,6 +295,8 @@ jobs:
       # under its old name (web/app.js oneName, brains/hivemind-brain.js)
       - name: Fetch ovos-bus-names (JavaScript)
         run: python tools/fetch_bus_names.py
+      - name: The house's screens come and go (web/brains/house-gui.js)
+        run: node tools/probes/house_gui_node.mjs
       # the Pyodide packages from its CDN, kept between builds: most builds
       # download nothing, and a CDN outage only matters for new packages
       - uses: actions/cache@v4

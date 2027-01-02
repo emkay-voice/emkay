@@ -115,6 +115,9 @@ PROBES = [
     ("people_browser.mjs", {}, [], [
         r"without a house: speak: (?!Hi Andreas)",
         r"in a house: (?=.*speak: Hi Andreas)(?=.*here\.set: a1)",
+        r"badge: 🦉 ?Andreas",
+        r"page: .*Andreas",
+        r"badge: nobody",
         r"time: speak: ",
         r"done: (?=.*speak: Bye)(?=.*here\.set: None)",
     ]),

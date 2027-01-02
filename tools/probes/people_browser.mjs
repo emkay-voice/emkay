@@ -65,8 +65,19 @@ for _t in ("speak", "ovos.people.house.here.set"):
     boot._bus.remove_all_listeners(_t)
 1`);
   await py(`boot._bus.emit(Message("ovos.people.house.get.response", {"ok": True, "device": "peer:me", "whose": None, "here": {"id": None, "level": 0},
-    "people": [{"id": "a1", "name": "Andreas", "manages": True, "picture": "owl", "pictures": False}]}, {"peers": {"from": "house"}}))\n1`);
+    "people": [{"id": "a1", "name": "Andreas", "manages": True, "picture": "owl", "pictures": True}]}, {"peers": {"from": "house"}}))\n1`);
   log(`in a house: ${await say("it's Andreas now")}`);
+  // who is here, in the corner; a tap asks "Who is here?", and "it really is me" for the three pictures
+  const button = (words) => `[...document.querySelectorAll("#gui-web *")].findLast((e) => e.offsetParent && !e.closest(".gui-chip") && e.textContent.trim() === ${JSON.stringify(words)})`;
+  await until(`document.getElementById("who-is-here")?.textContent.includes("Andreas")`, 20, "the badge");
+  log(`badge: ${await js(`document.getElementById("who-is-here").textContent`)}`);
+  await js(`document.getElementById("who-is-here").click(); true`);
+  await until(`!!${button("Everybody")}`, 20, "the page");
+  log(`page: ${await js(`document.querySelector("#gui-web .gui1-display").innerText.replace(/\\s+/g, " ")`)}`);
+  await js(`${button("👥")}.click(); true`);
+  await until(`!document.getElementById("who-is-here").textContent.includes("Andreas")`, 20, "nobody on the badge");
+  log("badge: nobody");
+  await say("it's Andreas now");
   log(`time: ${await say("what time is it")}`);
   log(`done: ${await say("I'm done")}`);
 } catch (e) {

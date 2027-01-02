@@ -38,8 +38,9 @@
 import { HiveMindClient } from "./hivemind.js";
 import { t } from "../i18n.js";
 import { setBrain } from "./saved.js";
-import { Mirror, both } from "../vendor/ovos-bus-names.mjs";
+import { Mirror, both, legacy } from "../vendor/ovos-bus-names.mjs";
 import { chime, CHIME_MS } from "../chime.js";
+import { createHouseGui } from "./house-gui.js";
 import { createHouseMusic } from "./house-music.js";
 
 const KEY = "emkay-hivemind";
@@ -370,6 +371,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     c.addEventListener("close", () => {
       if (c !== client) return;   // let go on purpose (refused)
       fire("status", { key: "hivemind.lost", vars: { host: settings.host } });
+      gui.clear();
       setTimeout(() => reconnect(), 3000);
     });
   }
@@ -457,6 +459,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     // on the alpha channel sends a message under both (#131): the second is a
     // copy, for the screen, the page and the voice alike
     if (mirror.isCopy(msg.type, msg.data, msg.context)) return;
+    if (gui.onHouse(legacy(msg.type), msg.data)) return;
     const raw = JSON.stringify(msg);
     for (const fn of busListeners) fn(raw);
     fire("bus", { payload: raw });
@@ -500,6 +503,8 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     fire("phal", { payload: JSON.stringify({ volume: level.volume, muted: level.muted }) });
     toHouse("mycroft.volume.get.response", { percent: level.volume, muted: level.muted });
     toHouse("mycroft.mic.get_status.response", { muted: micMuted });
+    // the badge in the corner asks when the screen comes up; a house that was away is asked again
+    toHouse("ovos.gui-web.badge.get", { id: "people" });
   }
 
   function setLevel(next) {
@@ -576,6 +581,10 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
 
   // music the house found, played here (house-music.js, emkay-home#89)
   const music = createHouseMusic({ toPage: (type, data) => local(type, data), toHouse: (type, data) => toHouse(type, data) });
+
+  // the house skills' screens, shown here (house-gui.js, emkay-reference#1)
+  const gui = createHouseGui({ toScreen: (frame) => fire("gui", { payload: JSON.stringify(frame) }),
+                               toHouse: (type, data) => toHouse(type, data) });
 
   /** A question for the house. */
   async function ask_(text) {
@@ -687,17 +696,16 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     core_send: ({ raw }) => {
       const m = JSON.parse(raw);
       // A GUI client looks for ovos-gui with mycroft.gui.connected (#124).
-      // GUI pages don't come over HiveMind yet (docs/hivemind.md), so the
-      // answer is given here: the screen's GUI socket stays empty
-      // (gui_message), and the house isn't asked.
+      // The house's pages are kept here (house-gui.js), so the answer is
+      // given here too, and the house isn't asked.
       if (m.type === "mycroft.gui.connected") {
         local("mycroft.gui.port", { port: 18181, gui_id: m.data?.gui_id });
         return null;
       }
       return client?.emit(m.type, m.data, m.context);
     },
-    gui_message: () => null,
-    gui_sync: () => null,
+    gui_message: ({ raw }) => { gui.onScreen(JSON.parse(raw)); return null; },
+    gui_sync: () => { gui.sync(); return null; },
     sound_bytes: () => null,
     res_file: () => null,
     phal_event: () => null,
@@ -721,7 +729,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       if (!handlers.has(kind)) handlers.set(kind, new Set());
       handlers.get(kind).add(fn);
     },
-    emit: (type, data = {}, context = {}) => (music.onPlayer(type, data) ? undefined : client?.emit(type, data, context)),
+    emit: (type, data = {}, context = {}) => (music.onPlayer(type, data) || (type === "mycroft.gui.screen.close" && gui.back()) ? undefined : client?.emit(type, data, context)),
     onMessage(fn) { busListeners.add(fn); },
     offMessage(fn) { busListeners.delete(fn); },
     stop() { music.onHouse({ type: "mycroft.stop" }); client?.close(); },

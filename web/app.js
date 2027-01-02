@@ -341,6 +341,8 @@ function showScreen() {
  */
 const corners = () => [
   { name: "activity", id: "happened", open: () => openActivity() },
+  // who is here (ovos-people-plugin): what stands on it and what a tap opens are the plugin's
+  { name: "badge:people", id: "who-is-here" },
   { name: "listen", id: "privacy-chip", open: () => openWhere() },
   { name: "settings", id: "menu-button", label: t("menu"), open: () => openSettingsMenu() },
 ];
