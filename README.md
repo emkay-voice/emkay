@@ -419,8 +419,10 @@ Apache-2.0. Parts that come with their own licence: ovos-gui-web
 and scriptconv-copyleft (GPL-3.0) and text2spoken, whose data is partly
 CC BY-SA 4.0.
 
-**The voices Miro and Dii are CC BY-NC-ND 4.0** ([TigreGotico](https://huggingface.co/OpenVoiceOS)):
-free to use, but a business has to ask them first. The free voices are CC0,
+**The voices Miro and Dii are CC BY-NC-ND 4.0** ([TigreGotico](https://huggingface.co/OpenVoiceOS)).
+TigreGotico has said that they are free for private use, and for schools and
+clubs that don't charge. Anyone who charges for it, or sells it, asks them
+first (a small fee). The free voices are CC0,
 except French (Pierre, CC BY-SA 4.0), Italian (Giorgio) and Basque (Antton),
 CC BY 4.0, Catalan (Pau, Apache-2.0) and Galician (Brais, MIT). Each voice's
 own model card on Hugging Face has the last word.
