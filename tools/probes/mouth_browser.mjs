@@ -4,11 +4,11 @@
 // For Danish and English it checks that
 //   - the sounds and their lengths come back, and together are as long as the audio
 //   - an o gives the round mouth, and b, m, p the closed one
-//   - the named visemes go next to the codes (#503), from the sounds' features: wide for i, pushed
-//     for sh, the tongue for th and the soft Danish d, round for o; the codes as before, no IPA
+//   - the codes 7-11 of OpenVoiceOS/architecture#315 (#503), from the sounds' features: 10 (wide) for i,
+//     8 (pushed) for sh, 7 (the tongue) for th and the soft Danish d; round for o; no names, no IPA
 //   - each mouth starts before its sound, and is held long enough to reach its shape
 //   - the audio is the same with the durations output (the first run of each), and not slower to make
-//   - the real path (speak on the bus) sends those mouths to the screen, the codes and the names
+//   - the real path (speak on the bus) sends those codes to the screen
 // and with a frames dir it records the face (its canvas, in the page, with real
 // timing) while the sentence is said, large and as the badge beside the speech bubble:
 // <dir>/<lang>-large-<n>.webm, <dir>/<lang>-badge-<n>.webm, <dir>/<lang>.json.
@@ -132,7 +132,6 @@ path, sounds = speech._get_tts(text, "/tmp/mouth.wav", "${lang}")
 with wave.open(path) as w:
     seconds = w.getnframes() / w.getframerate()
 visemes = speech.tts().viseme(sounds) if sounds else []
-names = speech.tts().viseme_names(sounds) if sounds else []
 # the same model opened twice, with and without the durations output: the audio, and how long it takes
 engine = speech.tts()
 voice = engine.get_model(engine.get_default_voice("${lang}").voice_id)
@@ -151,7 +150,7 @@ for _ in range(10):                      # each first every other time
         audio.setdefault(name, made)
 voice.session = own
 json.dumps({"voice": voice.model_path.split("/")[-1], "seconds": seconds,
-            "sounds": sounds and [[s, round(d, 3)] for s, d in sounds], "visemes": visemes, "names": names,
+            "sounds": sounds and [[s, round(d, 3)] for s, d in sounds], "visemes": visemes,
             "outputs": [o.name for o in timed.get_outputs()],
             "same": bool(np.array_equal(audio["plain"], audio["timed"])),
             "plain_ms": round(min(took["plain"]) * 1000), "timed_ms": round(min(took["timed"]) * 1000)})
@@ -160,7 +159,6 @@ json.dumps({"voice": voice.model_path.split("/")[-1], "seconds": seconds,
     log(`${lang} ${out.voice}: "${SAY[lang]}" ${out.seconds.toFixed(3)} s`);
     log(`  sounds: ${(out.sounds || []).map(([s, d]) => `${s}:${Math.round(d * 1000)}`).join(" ")}`);
     log(`  codes:  ${JSON.stringify(out.visemes)}`);
-    log(`  names:  ${JSON.stringify(out.names)}`);
     const total = (out.sounds || []).reduce((n, [, d]) => n + d, 0);
     check(`${lang}: the voice tells its sounds`, !!out.sounds?.length, `${out.sounds?.length || 0} sounds`);
     check(`${lang}: the sounds are as long as the audio`, Math.abs(total - out.seconds) < 0.02, `${total.toFixed(3)} s of ${out.seconds.toFixed(3)} s`);
@@ -172,25 +170,22 @@ json.dumps({"voice": voice.model_path.split("/")[-1], "seconds": seconds,
       const t = startOf(i) + out.sounds[i][1] / 2 - 0.04;   // the mouth comes 40 ms before its sound
       return list.find(([, end]) => t < end)?.[0]; };
     const at = (sound) => during(out.visemes, sound);
-    // the named mouths shown while the sound is heard, from 40 ms before it: a short sound's mouth may come a little
+    // the codes shown while the sound is heard, from 40 ms before it: a short sound's mouth may come a little
     // late behind a mouth that is held long enough to be seen
-    const named = (sound) => { const i = index(sound); if (i < 0) return [];
+    const shown = (sound) => { const i = index(sound); if (i < 0) return [];
       const from = startOf(i) - 0.04, to = startOf(i) + out.sounds[i][1];
-      return out.names.filter(([, end], j) => end > from && (out.names[j - 1]?.[1] ?? 0) < to).map(([n]) => n); };
-    const shows = (sound, name) => named(sound).includes(name);
+      return out.visemes.filter(([, end], j) => end > from && (out.visemes[j - 1]?.[1] ?? 0) < to).map(([c]) => c); };
+    const shows = (sound, code) => shown(sound).includes(code);
     const o = lang === "da-DK" ? "o" : "ʊ";                     // English "roses": əʊ
     check(`${lang}: an o gives a round mouth`, ["2", "6"].includes(at(o)), `${o} → ${at(o)}`);
     if (lang === "en-US") check(`${lang}: b gives the closed mouth`, at("b") === "4", `b → ${at("b")}`);
-    // the named visemes (#503), next to the same codes as before
-    check(`${lang}: the names end where the codes do`, out.names.at(-1)?.[1] === last, `${out.names.at(-1)?.[1]} s`);
-    check(`${lang}: an o is named round`, shows(o, "round") || shows(o, "small_round"), `${o} → ${named(o)}`);
-    if (lang === "da-DK") check(`${lang}: the soft d shows the tongue`, shows("ð", "tongue"), `ð → ${named("ð")}`);
-    if (lang === "en-US") {
-      check(`${lang}: i is wide, sh pushed, th the tongue, b closed`,
-        shows("i", "wide") && shows("ʃ", "pushed") && shows("θ", "tongue") && shows("b", "closed"),
-        ["i", "ʃ", "θ", "b"].map((c) => `${c} → ${named(c)}`).join(", "));
-      check(`${lang}: and their codes are as before`, at("i") === "3" && at("ʃ") === "3" && at("θ") === "3", `${at("i")} ${at("ʃ")} ${at("θ")}`);
-    }
+    // the codes 7-11 (#503, OpenVoiceOS/architecture#315)
+    check(`${lang}: the codes are 0-11 only`, out.visemes.every(([c]) => /^(\d|10|11)$/.test(c)), out.visemes.map(([c]) => c).join(" "));
+    if (lang === "da-DK") check(`${lang}: the soft d shows the tongue (7)`, shows("ð", "7"), `ð → ${shown("ð")}`);
+    if (lang === "en-US")
+      check(`${lang}: i is 10 (wide), sh 8 (pushed), th 7 (the tongue), b 4 (closed)`,
+        shows("i", "10") && shows("ʃ", "8") && shows("θ", "7") && shows("b", "4"),
+        ["i", "ʃ", "θ", "b"].map((c) => `${c} → ${shown(c)}`).join(", "));
     // timing of the codes: a mouth starts before its sound, and stays long enough to reach its shape
     const o1 = index(o), oStart = startOf(o1);
     const k = out.visemes.findIndex(([c], j) => c === at(o) && (out.visemes[j - 1]?.[1] ?? 0) <= oStart + 0.001 && out.visemes[j][1] > oStart);
@@ -198,8 +193,6 @@ json.dumps({"voice": voice.model_path.split("/")[-1], "seconds": seconds,
     check(`${lang}: the ${o} mouth starts before its sound`, k > 0 && opens < oStart - 0.02, `mouth at ${opens.toFixed(3)} s, sound at ${oStart.toFixed(3)} s`);
     const short = out.visemes.slice(1, -1).map(([c, end], j) => [c, end - out.visemes[j][1]]).filter(([, d]) => d < 0.069);
     check(`${lang}: every mouth is held at least 70 ms`, !short.length, short.map(([c, d]) => `${c} ${Math.round(d * 1000)} ms`).join(", "));
-    const shortNames = out.names.slice(1, -1).map(([n, end], j) => [n, end - out.names[j][1]]).filter(([, d]) => d < 0.069);
-    check(`${lang}: and every named one`, !shortNames.length, shortNames.map(([n, d]) => `${n} ${Math.round(d * 1000)} ms`).join(", "));
     check(`${lang}: the model has the durations as its last output`, out.outputs.length === 2, out.outputs.join(", "));
     check(`${lang}: the audio is the same with the durations output`, out.same);
     check(`${lang}: and not slower to make`, out.timed_ms <= out.plain_ms * 1.1 + 15, `${out.timed_ms} ms, without ${out.plain_ms} ms`);
@@ -221,9 +214,7 @@ json.dumps({"voice": voice.model_path.split("/")[-1], "seconds": seconds,
       const got = shown ? await js(`window.__mouths[0]`) : null;
       check(`${lang}: speaking sends the sounds' mouths to the screen`, !!got && got.visemes.length > 3 && got.visemes.some(([c]) => c === "2"),
         got ? `${got.visemes.length} mouths` : "none");
-      check(`${lang}: and the names next to them`, !!got?.names?.length && got.names.at(-1)[1] === got.visemes.at(-1)[1],
-        got?.names ? `${got.names.length} names` : "none");
-      check(`${lang}: and no IPA`, !got?.phonemes, got?.phonemes ? "phonemes sent" : "");
+      check(`${lang}: and no names or IPA next to them`, !got?.names && !got?.phonemes, got?.names ? "viseme_names sent" : got?.phonemes ? "phonemes sent" : "");
       await sleep(400);
       const badge = await js(`document.querySelector("#gui-web [data-badge]")?.dataset.badge ?? "?"`);
       check(`${lang}: the face is ${size === "badge" ? "the badge" : "large"} while it speaks`, badge === String(size === "badge"), `data-badge ${badge}`);
@@ -234,7 +225,7 @@ json.dumps({"voice": voice.model_path.split("/")[-1], "seconds": seconds,
           r.stop(); }))).then(JSON.stringify)`));
         const name = lang.split("-")[0];
         videos.forEach((v, i) => writeFileSync(`${frames}/${name}-${size}-${i}.webm`, Buffer.from(v, "base64")));
-        writeFileSync(`${frames}/${name}.json`, JSON.stringify({ say: SAY[lang], codes: got?.visemes, names: got?.names, sounds: out.sounds,
+        writeFileSync(`${frames}/${name}.json`, JSON.stringify({ say: SAY[lang], codes: got?.visemes, sounds: out.sounds,
           mouths_after_ms: got ? got.at - asked : null }));
         log(`  ${videos.length} recordings in ${frames}/${name}-${size}-*.webm`);
       }

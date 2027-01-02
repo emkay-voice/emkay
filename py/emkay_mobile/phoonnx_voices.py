@@ -232,7 +232,6 @@ def tell_sounds(engine):
 
     engine.get_tts = get_tts
     engine.viseme = lambda phonemes: mouth.visemes(phonemes) if isinstance(phonemes, list) else []
-    engine.viseme_names = lambda phonemes: mouth.viseme_names(phonemes) if isinstance(phonemes, list) else []
     return engine
 
 

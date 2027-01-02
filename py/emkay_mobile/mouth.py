@@ -1,39 +1,37 @@
-"""The mouth from the sounds a voice made (#499, #503, #503).
+"""The mouth from the sounds a voice made (#499, #503).
 
 A voice that can tell how long each sound lasts (phoonnx, with its durations
 as an output: web/onnx-split.js) gives [(sound, seconds), ...] in IPA. Each
-sound becomes a named viseme, and each name has the Mycroft viseme code that
-a Mark II, the house and any face that knows only 0-6 draws:
+sound becomes a viseme code: Mycroft's 0-6, and 7-11 as proposed in
+OpenVoiceOS/architecture#315, each with a fallback to one of 0-6 for a face
+that draws only those (a Mark II draws a code it doesn't know as closed):
 
-    name          the mouth                              code   sounds, for example
-    rest          closed, at rest                          4    a pause
-    closed        the lips pressed together                4    p b m
-    lip_teeth     the lower lip to the upper teeth         5    f v ʋ
-    tongue        the tongue between the teeth             3    θ ð
-    pushed        rounded and pushed forward               3    ʃ ʒ tʃ dʒ ɕ
-    teeth         the teeth together, lips a little apart  3    s z
-    tongue_up     the tongue tip up behind the teeth       3    t d n l r
-    relaxed       a little open                            3    k g ŋ h ʁ
-    wide          the lips spread                          3    i ɪ e j
-    mid           half open                                0    ɛ ə ʌ
-    open          wide open                                0    a ɑ æ
-    round         rounded                                  2    o ɔ ø œ
-    small_round   small and round, pushed forward          6    u ʊ y w ɹ
+    mouth                                    code  fallback  sounds, for example
+    closed, at rest; the lips pressed          4              a pause; p b m
+    the lower lip to the upper teeth           5              f v ʋ
+    the tongue tip up; a little open           3              t d n l r; k g ŋ h ʁ
+    wide open                                  0              a ɑ æ
+    rounded                                    2              o ɔ ø œ
+    small and round, pushed forward            6              u ʊ y w ɹ
+    the tongue between the teeth               7      3       θ ð
+    rounded and pushed forward                 8      3       ʃ ʒ tʃ dʒ ɕ
+    the teeth together, lips a little apart    9      3       s z
+    the lips spread                           10      3       i ɪ e j
+    half open                                 11      0       ɛ ə ʌ
 
-The set follows the 15 visemes of MPEG-4 and Oculus (sil, PP, FF, TH, CH, SS,
-DD/nn, kk, ih, E, aa, oh, ou) and Preston Blair's names (MBP, FV, L, E, AI, O,
-U/WQ), with DD and nn as one mouth and the vowels by height and rounding.
+The set follows the 15 visemes of MPEG-4 and Oculus and Preston Blair's
+mouths; the sources are in OpenVoiceOS/architecture#315.
 
-A sound's name comes from its distinctive features (phonematcher's table,
+A sound's mouth comes from its distinctive features (phonematcher's table,
 from PanPhon), not from a list of letters: rounding, height, lips, teeth,
 tongue blade. So an allophone or a sound with a diacritic (ð̞, ɐ̯, tʰ, ʊ̃)
 gets the mouth of what it is, in every language.
 
 The message is ovos-audio's enclosure.mouth.viseme_list: "visemes", pairs of
-[code, seconds from the start to where that mouth ends], as always, and next
-to them "viseme_names", pairs of [name, end]. Both get a real mouth's timing:
-each mouth starts LEAD before its sound, and a short one is held MIN_HOLD,
-long enough for a face that eases 45 ms between mouths to reach its shape.
+[code, seconds from the start to where that mouth ends], with a real mouth's
+timing: each mouth starts LEAD before its sound, and a short one is held
+MIN_HOLD, long enough for a face that eases 45 ms between mouths to reach its
+shape.
 
 A voice that can't tell keeps speech.text_visemes, which spreads the letters
 over the sentence.
@@ -41,23 +39,24 @@ over the sentence.
 import unicodedata
 from functools import lru_cache
 
-#: each named viseme -> Mycroft's code, for a face that draws only 0-6
+#: each mouth -> its viseme code (OpenVoiceOS/architecture#315)
 CODE = {
     "rest": "4",
     "closed": "4",
     "lip_teeth": "5",
-    "tongue": "3",
-    "pushed": "3",
-    "teeth": "3",
+    "tongue": "7",
+    "pushed": "8",
+    "teeth": "9",
     "tongue_up": "3",
     "relaxed": "3",
-    "wide": "3",
-    "mid": "0",
+    "wide": "10",
+    "mid": "11",
     "open": "0",
     "round": "2",
     "small_round": "6",
 }
-NAMES = tuple(CODE)
+#: each code from 7 on -> the code from 0-6 a face that draws only those draws instead
+FALLBACK = {"7": "3", "8": "3", "9": "3", "10": "3", "11": "0"}
 
 #: stress, stød, length, the joiners and the gap between words: no mouth of their own
 KEEP = set("ˈˌʔːˑ‿ ‍‌")
@@ -88,7 +87,7 @@ def _pause(ch: str) -> bool:
 
 @lru_cache(maxsize=1024)
 def name_of(sound: str):
-    """The named viseme of one sound (IPA), or None for stress, stød and length: keep the one before.
+    """The mouth of one sound (IPA), by name, or None for stress, stød and length: keep the one before.
     "" and punctuation are the rest."""
     if not sound:
         return REST
@@ -234,12 +233,7 @@ def _pairs(timed):
     return out
 
 
-def viseme_names(timeline):
-    """[(sound, seconds), ...] -> [[name, end], ...]: the named visemes, timed for a mouth."""
-    return _pairs(_timed(_spans(timeline), rest=REST))
-
-
 def visemes(timeline):
-    """[(sound, seconds), ...] -> [[code, end], ...]: Mycroft's codes, timed on the codes, so that a
-    run of names with the same code is one mouth."""
+    """[(sound, seconds), ...] -> [[code, end], ...]: the viseme codes 0-11, timed on the codes, so
+    that a run of sounds with the same code is one mouth."""
     return _pairs(_timed(_spans(timeline, key=CODE.get), rest=CODE[REST]))

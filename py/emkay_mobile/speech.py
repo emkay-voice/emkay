@@ -811,12 +811,6 @@ def on_speak(message):
             visemes = [[str(c), float(d)] for c, d in tts().viseme(phonemes)]
         except Exception:
             visemes = None
-        try:   # the named visemes, for the faces that draw more than seven mouths (#503)
-            names = getattr(tts(), "viseme_names", None)
-            if visemes and names:
-                _names[ident] = [[str(n), float(d)] for n, d in names(phonemes)]
-        except Exception:
-            pass
     visemes = visemes or text_visemes(utterance, seconds)
     _pending[ident] = message
     print(f"[emkay] tts {time.time() - t:.1f}s for {seconds:.1f}s of audio")
@@ -832,30 +826,22 @@ except ImportError:  # pragma: no cover
                                       "recognizer_loop:audio_output_end")
 
 
-#: the named visemes of a sentence that is waiting to be played: {ident: [[name, end], ...]} (mouth.py)
-_names = {}
-
-
 def playback_started(ident: str, visemes=None):
     from ovos_bus_client.message import Message
     msg = _pending.get(ident) or Message("speak")
-    names = _names.pop(ident, None)
     from . import boot
     # the same message ovos-audio's PlaybackService sends (ovos-spec-tools);
     # ovos-media ducks the music on it, the face animates on it
     boot.bus().emit(msg.forward(_OUTPUT_STARTED))
     if visemes:
-        data = {"start": time.time(), "visemes": visemes}
-        if names:   # next to the codes, which a Mark II and the house draw as before
-            data["viseme_names"] = names
-        boot.bus().emit(msg.forward("enclosure.mouth.viseme_list", data))
+        boot.bus().emit(msg.forward("enclosure.mouth.viseme_list",
+                                    {"start": time.time(), "visemes": visemes}))
 
 
 def playback_ended(ident: str):
     from . import boot
     from ovos_bus_client.message import Message
     msg = _pending.pop(ident, None) or Message("speak")
-    _names.pop(ident, None)
     boot.bus().emit(msg.forward(_OUTPUT_ENDED))
     if msg.data.get("expect_response") or msg.data.get("listen"):   # a queued sound says "listen"
         boot.bus().emit(msg.forward("mycroft.mic.listen"))

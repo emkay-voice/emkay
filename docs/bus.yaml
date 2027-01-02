@@ -28,7 +28,7 @@ emits:
     data: '{error, lang, reason, utterance, what}'
   enclosure.mouth.viseme_list:
     when: the page started playing speech – the face's mouth moves with it
-    data: '{start, visemes, viseme_names}'
+    data: '{start, visemes}'
   intent.service.pipelines.reload:
     when: has ovos-core load the pipeline again after a change to it
   mycroft.audio.play_sound.response:
