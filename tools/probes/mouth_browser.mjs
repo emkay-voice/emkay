@@ -5,18 +5,20 @@
 // For Danish and English it checks that
 //   - the sounds and their lengths come back, and together are as long as the audio
 //   - an o gives the round mouth, and b, m, p the closed one
-//   - the audio is the same with the durations output, and not slower to make
+//   - the audio is the same with the durations output (the first run of each), and not slower to make
 //   - the real path (speak on the bus) sends those mouths to the screen
-// and with a frames dir it keeps the screen while "Otte røde roser" is said.
+// and with a frames dir it records the face (its canvas, in the page, with real
+// timing) while "Otte røde roser" is said: <dir>/<lang>-<n>.webm, <dir>/<lang>.json.
 //
 //   CHROME=... node tools/probes/mouth_browser.mjs [url] [frames dir]
 import { spawn } from "child_process";
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync, rmSync } from "fs";
 
 const url = process.argv[2] || "http://127.0.0.1:8080/";
 const frames = process.argv[3];
 if (frames) mkdirSync(frames, { recursive: true });
 const port = 9381;
+rmSync("/tmp/emkay-chrome-mouth", { recursive: true, force: true });   // a first start: phoonnx not chosen yet
 const chrome = spawn(process.env.CHROME, [
   "--headless=new", `--remote-debugging-port=${port}`, "--user-data-dir=/tmp/emkay-chrome-mouth",
   "--window-size=390,844", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream",
@@ -34,14 +36,9 @@ const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let id = 0;
 const pending = new Map();
-let filming = null;
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
   if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
-  if (m.method === "Page.screencastFrame") {
-    send("Page.screencastFrameAck", { sessionId: m.params.sessionId });
-    filming?.push({ at: m.params.metadata.timestamp * 1000, data: m.params.data });
-  }
 };
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const js = async (expression) => {
@@ -52,9 +49,14 @@ async function until(expression, seconds, what) {
   for (let i = 0; i < seconds * 2; i++) { if (await js(expression)) return true; await sleep(500); }
   throw new Error(`timed out waiting for ${what}`);
 }
-const py = (code) => js(`window.emkay.call("python_async", { code: ${JSON.stringify(code)} }).then(String)`);
+const py = (code) => js(`window.emkay.call("python_async", { code: ${JSON.stringify(code)} }).then(String,
+  (e) => "ERROR " + String(e?.message || e).split("\\n").slice(-6).join(" | "))`);
 let failed = 0;
 const check = (name, ok, detail = "") => { if (!ok) failed++; log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `  (${detail})` : ""}`); };
+
+/** What reaches the screen from now: the mouths and when they started. Again after a change of language, which starts the screen again. */
+const listen = () => js(`window.__mouths = []; window.emkayScreen.subscribe("core", (raw) => { const m = JSON.parse(raw);
+    if (m.type === "enclosure.mouth.viseme_list") window.__mouths.push({ at: performance.now(), visemes: m.data.visemes }); }); true`);
 
 const SAY = { "da-DK": "Otte røde roser.", "en-US": "Eight red roses. Bob may come home." };
 
@@ -65,10 +67,8 @@ try {
   await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 900, "OVOS boot");
   await js(`document.getElementById("start").click(); true`);
   await until(`!!document.querySelector("#gui-web canvas")`, 60, "the face");
-  // what reaches the screen: the mouths and when they started
-  await js(`window.__mouths = []; window.emkayScreen.subscribe("core", (raw) => { const m = JSON.parse(raw);
-    if (m.type === "enclosure.mouth.viseme_list") window.__mouths.push({ at: performance.now(), visemes: m.data.visemes }); }); true`);
-
+  // the screen's bridge welcomed before the worker is kept busy (pip): a welcome that times out is not tried again
+  await until(`document.querySelector("#gui-web .link")?.classList.contains("up")`, 60, "the screen's bridge");
   log(await py(`
 from emkay_mobile import pip
 pip.run(["install", "--pre", "phoonnx[espeak]"], print_logs=False)
@@ -92,22 +92,25 @@ visemes = speech.tts().viseme(sounds) if sounds else []
 # the same model opened twice, with and without the durations output: the audio, and how long it takes
 engine = speech.tts()
 voice = engine.get_model(engine.get_default_voice("${lang}").voice_id)
-utterance = next(iter(voice.prepare(text, SynthesisConfig())))
-request = voice._request(utterance.ids, SynthesisConfig(), utterance.streams, text)
 plain = onnxruntime.InferenceSession(voice.model_path)
 timed = onnxruntime.InferenceSession(voice.model_path, durations=True)
+own = voice.session
 audio, took = {}, {"plain": [], "timed": []}
-for _ in range(5):
-    for name, session in (("plain", plain), ("timed", timed)):
+pair = [("plain", plain), ("timed", timed)]
+for _ in range(10):                      # each first every other time
+    pair.reverse()
+    for name, session in pair:
+        voice.session = session
         t = time.time()
-        result = voice.adapter.synthesize(request, session)
+        made = np.concatenate([c.audio_float_array for c in voice.synthesize(text, SynthesisConfig())])
         took[name].append(time.time() - t)
-        audio.setdefault(name, result.audio)
+        audio.setdefault(name, made)
+voice.session = own
 json.dumps({"voice": voice.model_path.split("/")[-1], "seconds": seconds,
             "sounds": sounds and [[s, round(d, 3)] for s, d in sounds], "visemes": visemes,
             "outputs": [o.name for o in timed.get_outputs()],
             "same": bool(np.array_equal(audio["plain"], audio["timed"])),
-            "plain_ms": round(sorted(took["plain"])[2] * 1000), "timed_ms": round(sorted(took["timed"])[2] * 1000)})
+            "plain_ms": round(min(took["plain"]) * 1000), "timed_ms": round(min(took["timed"]) * 1000)})
 `).then((r) => { try { JSON.parse(r); return r; } catch { return JSON.stringify({ error: r }); } }));
     if (out.error || !out.seconds) throw new Error(JSON.stringify(out));
     log(`${lang} ${out.voice}: "${SAY[lang]}" ${out.seconds.toFixed(3)} s`);
@@ -129,36 +132,29 @@ json.dumps({"voice": voice.model_path.split("/")[-1], "seconds": seconds,
     check(`${lang}: and not slower to make`, out.timed_ms <= out.plain_ms * 1.1 + 15, `${out.timed_ms} ms, without ${out.plain_ms} ms`);
 
     // the real path: speak on the bus, the page plays it and the screen gets the mouths
-    await js(`window.__mouths = []; true`);
-    if (frames) { filming = []; await send("Page.startScreencast", { format: "png", everyNthFrame: 1 }); }
+    await listen();
+    if (frames) log(`  recording ${await js(`(() => { window.__rec = [...document.querySelectorAll("#gui-web canvas")].map((cv) => {
+      const r = new MediaRecorder(cv.captureStream(60), { mimeType: "video/webm;codecs=vp9", videoBitsPerSecond: 4e6 });
+      const parts = []; r.ondataavailable = (e) => parts.push(e.data); r.start(); return { r, parts }; });
+      return window.__rec.length; })()`)} canvases`);
     const asked = await js(`performance.now()`);
-    await py(`
-from ovos_bus_client.message import Message
-from emkay_mobile import boot
-boot.bus().emit(Message("speak", {"utterance": ${JSON.stringify(SAY[lang])}, "lang": "${lang}"}))
-"asked"`);
+    // as a skill says it: "speak" on the bus, through the screen's own door
+    await js(`window.emkayScreen.call("core_send", { raw: ${JSON.stringify(JSON.stringify({ type: "speak",
+      data: { utterance: SAY[lang], lang }, context: { skill_id: "probe.mouth", source: "probe.mouth" } }))} }).then(() => true)`);
     const shown = await until(`window.__mouths.length > 0`, 60, "the mouths on the screen").catch(() => false);
     const got = shown ? await js(`window.__mouths[0]`) : null;
     check(`${lang}: speaking sends the sounds' mouths to the screen`, !!got && got.visemes.length > 3 && got.visemes.some(([c]) => c === "2"),
       got ? `${got.visemes.length} mouths` : "none");
     if (frames) {
       await sleep(Math.max(0, (out.seconds + 0.8) * 1000));
-      await send("Page.stopScreencast");
+      const videos = JSON.parse(await js(`Promise.all(window.__rec.map(({ r, parts }) => new Promise((done) => {
+        r.onstop = () => { const f = new FileReader(); f.onload = () => done(String(f.result).split(",")[1]); f.readAsDataURL(new Blob(parts, { type: "video/webm" })); };
+        r.stop(); }))).then(JSON.stringify)`));
       const name = lang.split("-")[0];
-      const start = got ? got.at - asked : 0;
-      // performance.now() and the screencast clock differ: time the frames from the first one after the ask
-      const first = filming[0]?.at ?? 0;
-      const lines = [];
-      filming.forEach((f, i) => {
-        const file = `${name}-${String(i).padStart(3, "0")}.png`;
-        writeFileSync(`${frames}/${file}`, Buffer.from(f.data, "base64"));
-        lines.push(`file '${file}'\nduration ${(((filming[i + 1]?.at ?? f.at + 40) - f.at) / 1000).toFixed(3)}`);
-      });
-      writeFileSync(`${frames}/${name}.txt`, lines.join("\n") + "\n");
+      videos.forEach((v, i) => writeFileSync(`${frames}/${name}-${i}.webm`, Buffer.from(v, "base64")));
       writeFileSync(`${frames}/${name}.json`, JSON.stringify({ say: SAY[lang], mouths: got?.visemes, sounds: out.sounds,
-        mouths_after_ms: start, frames: filming.map((f) => f.at - first) }));
-      log(`  ${filming.length} frames in ${frames}/${name}-*.png`);
-      filming = null;
+        mouths_after_ms: got ? got.at - asked : null }));
+      log(`  ${videos.length} recordings in ${frames}/${name}-*.webm`);
     }
     await sleep(2000);
   }
