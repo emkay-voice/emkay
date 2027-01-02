@@ -7,7 +7,8 @@ from emkay_voice import PREFIX
 from . import phoonnx_voices, speech
 
 #: what to install, and what speaks or listens without it
-PACKAGE = {"tts": "phoonnx[espeak]", "stt": "ovos-stt-plugin-onnx-asr"}
+#: phoonnx by version: it changes fast (15.8 to 21.0 in one night), and this is the one Emkay is tried with
+PACKAGE = {"tts": "phoonnx[espeak]==21.0.1a1", "stt": "ovos-stt-plugin-onnx-asr"}
 PLUGIN = {"tts": speech.PHOONNX, "stt": speech.onnx_asr.PLUGIN}
 BEFORE = {"tts": "ovos-tts-plugin-piper-browser", "stt": "ovos-stt-plugin-whisper-browser"}
 NAMES = {"emkay": "Emkay", "emkayla": "Emkayla"}

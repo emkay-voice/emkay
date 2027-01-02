@@ -198,9 +198,9 @@ PROBES = [
     # Emkay's own pip, and it speaks on the phone with onnxruntime-web
     ("py_browser.mjs", {"ASYNC": "1", "PY": """
 import time, wave
-from emkay_mobile import boot, pip, speech
+from emkay_mobile import boot, pip, speech, voice_page
 from ovos_config import Configuration
-pip.run(["install", "--pre", "phoonnx[espeak]"], print_logs=False)
+pip.run(["install", "--pre", voice_page.PACKAGE["tts"]], print_logs=False)
 boot.write_user_config({"tts": {"module": "ovos-tts-plugin-phoonnx"}})
 Configuration.reload(); speech.reload()
 def seconds(text):

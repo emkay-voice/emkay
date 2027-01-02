@@ -112,7 +112,8 @@ def set_pace(engine):
     speak = engine.get_tts
 
     def get_tts(sentence, wav_file, lang=None, voice=None, **kwargs):
-        if kwargs.get("length_scale") is None and engine._cfg_opt(None, "length_scale", "length-scale") is None:
+        own = engine.config or {}
+        if kwargs.get("length_scale") is None and own.get("length_scale", own.get("length-scale")) is None:
             named = next((v for v in (voice, engine.voice) if v and v != "default"), None)
             try:
                 chosen = named or engine.get_default_voice(lang or engine.lang).voice_id
