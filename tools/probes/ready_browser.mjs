@@ -64,10 +64,13 @@ const slowLines = [];
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
   if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
-  if (m.method === "Target.attachedToTarget" && m.params.targetInfo.type === "worker") {
+  if (m.method === "Target.attachedToTarget") {
     const sessionId = m.params.sessionId;
-    ws.send(JSON.stringify({ id: ++id, method: "Runtime.enable", sessionId }));
-    if (cpu > 1) ws.send(JSON.stringify({ id: ++id, method: "Emulation.setCPUThrottlingRate", params: { rate: cpu }, sessionId }));
+    if (m.params.targetInfo.type === "worker") {   // OVOS' worker: its log
+      ws.send(JSON.stringify({ id: ++id, method: "Runtime.enable", sessionId }));
+      if (cpu > 1) ws.send(JSON.stringify({ id: ++id, method: "Emulation.setCPUThrottlingRate", params: { rate: cpu }, sessionId }));
+    }
+    // every target waits for this (the service worker of a kept build too, or the page hangs at "Loading…")
     ws.send(JSON.stringify({ id: ++id, method: "Runtime.runIfWaitingForDebugger", sessionId }));
   }
   if (m.method === "Runtime.consoleAPICalled" && m.sessionId) {
@@ -139,7 +142,8 @@ try {
   if (cpu > 1) await send("Emulation.setCPUThrottlingRate", { rate: cpu });
   log(`opening ${url} (${phone ? "phone" : "desktop"}, CPU x${cpu})`);
   await send("Page.navigate", { url });
-  await until(`!!window.emkay`, 120, "the page");
+  const screen = watchScreen();   // from the first second: the boot lines say how far it is
+  await until(`!!window.emkay`, 600, "the page");
   if (process.env.PREP) {
     // PREP=<python>: run it in a first start (python_async: it may wait), then
     // measure the next start in the same profile – a start with phoonnx chosen, say
@@ -153,9 +157,8 @@ try {
     log("prep: the next start");
     await send("Page.reload", { ignoreCache: false });
     await sleep(1000);
-    await until(`!!window.emkay`, 120, "the page again");
+    await until(`!!window.emkay`, 600, "the page again");
   }
-  const screen = watchScreen();
   await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 600 * cpu, "OVOS boot");
   const startShown = secs();
   log("start button shown");
