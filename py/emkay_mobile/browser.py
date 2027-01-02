@@ -59,11 +59,39 @@ WAITING_LOOPS = (
 #: (seconds asked, what, where) for every wait that was answered at once.
 SKIPPED_WAITS = []
 
-#: (seconds, what) for each thread body or timer that held the event loop
-#: for SLOW seconds or more (waits it really waited, JSPI, included): the one
+#: (seconds, what, seconds with its waits) for each thread body, timer or
+#: callback that held the event loop for SLOW seconds or more: the one
 #: thread does nothing else meanwhile, so what was said waits for it (#4).
+#: A wait it really waited (JSPI) does not hold the loop - the rest runs
+#: meanwhile - so it is left out of the first number (#505).
 SLOW_WORK = []
 SLOW = 0.5
+
+#: [the work being timed now]: run_sync adds the time its stack stood
+#: still to it. Every stack sets it again when it resumes, so a wait in one
+#: piece of work is never counted for another that ran meanwhile.
+_CURRENT = [None]
+
+
+class _Job:
+    __slots__ = ("waited",)
+
+    def __init__(self):
+        self.waited = 0.0
+
+
+def _note_slow(name, took, job):
+    """SLOW_WORK and the dev log, when the work held the loop SLOW s or more."""
+    held = took - job.waited
+    if held < SLOW:
+        return
+    SLOW_WORK.append((round(held, 2), name, round(took, 2)))
+    try:
+        from ovos_utils.log import LOG
+        waited = f" (and waited {job.waited:.1f} s)" if job.waited >= 0.05 else ""
+        LOG.info(f"slow on the event loop: {name} took {held:.1f} s{waited}")
+    except Exception:  # noqa: BLE001 - only a note
+        pass
 
 #: Seconds Python stood still at a breakpoint (Emkay Code's debugger,
 #: debugger.py): not counted as slow work.
@@ -73,17 +101,15 @@ PAUSED = 0.0
 def _timed(name, fn):
     """Run fn(); note it in SLOW_WORK (and the dev log) when it took SLOW s or more."""
     t0, p0 = time.monotonic(), PAUSED
+    job, outer = _Job(), _CURRENT[0]
+    _CURRENT[0] = job
     try:
         return fn()
     finally:
-        took = time.monotonic() - t0 - (PAUSED - p0)
-        if took >= SLOW:
-            SLOW_WORK.append((round(took, 2), name))
-            try:
-                from ovos_utils.log import LOG
-                LOG.info(f"slow on the event loop: {name} took {took:.1f} s")
-            except Exception:  # noqa: BLE001 - only a note
-                pass
+        _CURRENT[0] = outer
+        if outer is not None:   # its waits did not hold the work around it either
+            outer.waited += job.waited
+        _note_slow(name, time.monotonic() - t0 - (PAUSED - p0), job)
 
 #: threading.Thread.join as Python has it, for threads this module did not start.
 _ORIGINAL_JOIN = threading.Thread.join
@@ -130,6 +156,31 @@ def _really_wait(seconds):
     """Suspend this call stack for `seconds`; the worker runs on meanwhile."""
     from pyodide.ffi import run_sync
     run_sync(asyncio.sleep(max(0.0, seconds)))
+
+
+def _counting_run_sync(original):
+    """pyodide.ffi.run_sync that notes how long its stack stood still: that
+    time the rest ran (a wait of ours, a model run in onnxruntime's shim,
+    Pyodide loading a package), so it did not hold the loop (#505)."""
+    def run_sync(awaitable):
+        job, t0 = _CURRENT[0], time.monotonic()
+        try:
+            return original(awaitable)
+        finally:
+            _CURRENT[0] = job   # other work ran meanwhile and set its own
+            if job is not None:
+                job.waited += time.monotonic() - t0
+    run_sync._emkay_counting = True
+    return run_sync
+
+
+def _count_waits():
+    try:
+        import pyodide.ffi
+    except ImportError:   # not in Pyodide (tests, CPython)
+        return
+    if not getattr(pyodide.ffi.run_sync, "_emkay_counting", False):
+        pyodide.ffi.run_sync = _counting_run_sync(pyodide.ffi.run_sync)
 
 
 def _wait_until(done, timeout=None) -> bool:
@@ -440,22 +491,63 @@ def _time_handles():
     original = events.Handle._run
 
     def run(self):
+        # named first: a timer that cancels itself while it runs (peers plans
+        # its next look) leaves no callback to name afterwards
+        name = _callback_name(self)
         t0 = time.monotonic()
+        job, outer = _Job(), _CURRENT[0]
+        _CURRENT[0] = job
         try:
             return original(self)
         finally:
+            _CURRENT[0] = outer
+            if outer is not None:
+                outer.waited += job.waited
             took = time.monotonic() - t0
-            if took >= SLOW:
-                name = _callback_name(self)
+            if took - job.waited >= SLOW:
                 if not name.startswith(f"{__name__}."):   # _timed names its own
-                    SLOW_WORK.append((round(took, 2), name))
-                    try:
-                        from ovos_utils.log import LOG
-                        LOG.info(f"slow on the event loop: {name} took {took:.1f} s")
-                    except Exception:  # noqa: BLE001 - only a note
-                        pass
+                    _note_slow(name, took, job)
     run._emkay_timed = True
     events.Handle._run = run
+
+
+#: (the arguments) -> what importlib.metadata.entry_points gave for them.
+_ENTRY_POINTS = {}
+_ORIGINAL_ENTRY_POINTS = None
+_ORIGINAL_INVALIDATE = None
+
+
+def _entry_points(**params):
+    """importlib.metadata.entry_points, kept until something is installed.
+
+    Each call reads the entry_points.txt of every installed distribution -
+    hundreds here, and slow in WebAssembly. OVOS' plugin manager asks once
+    per kind of plugin, and ovos-PHAL-plugin-peers asks three times for each
+    thing it can lend, at its first look and every five minutes after:
+    23 s on the one thread at each of them (#505). The answer only changes
+    when a package is installed or removed, and every installer then calls
+    importlib.invalidate_caches (pip.py does), which empties this."""
+    key = tuple(sorted(params.items()))
+    if key not in _ENTRY_POINTS:
+        _ENTRY_POINTS[key] = _ORIGINAL_ENTRY_POINTS(**params)
+    return _ENTRY_POINTS[key]
+
+
+def _invalidate_caches():
+    _ENTRY_POINTS.clear()
+    return _ORIGINAL_INVALIDATE()
+
+
+def _keep_entry_points():
+    global _ORIGINAL_ENTRY_POINTS, _ORIGINAL_INVALIDATE
+    import importlib
+    import importlib.metadata
+    if _ORIGINAL_ENTRY_POINTS is not None:
+        return
+    _ORIGINAL_ENTRY_POINTS = importlib.metadata.entry_points
+    _ORIGINAL_INVALIDATE = importlib.invalidate_caches
+    importlib.metadata.entry_points = _entry_points
+    importlib.invalidate_caches = _invalidate_caches
 
 
 def install():
@@ -474,6 +566,8 @@ def install():
     threading.Thread.start = _thread_start
     threading.Thread.join = _thread_join
     _time_handles()
+    _count_waits()
+    _keep_entry_points()
     try:   # tqdm's own switch for its monitor thread (a loop that never ends here)
         import tqdm
         tqdm.tqdm.monitor_interval = 0

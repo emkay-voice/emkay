@@ -59,6 +59,11 @@
   <!-- passing messages, one place under the corners: a model download, the
        device's speech not ready yet (app.js modelStatus, speechWait) -->
   <div id="notices" class="notices">
+    <!-- not ready yet: what Emkay still waits for, under a sleepy face (app.js readiness, #505) -->
+    <div id="waking" class="model-status waking" role="status" aria-live="polite" hidden>
+      <div id="waking-text"></div>
+      <div class="model-bar" id="waking-bar" hidden><div></div></div>
+    </div>
     <div id="model-status" class="model-status" role="status" aria-live="polite" hidden>
       <div id="model-status-text"></div>
       <div class="model-bar" id="model-bar" hidden><div></div></div>

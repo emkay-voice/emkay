@@ -141,8 +141,18 @@ def start(js_post, user_config=None) -> str:
     # the control panel is built in the background, so it opens at once
     from . import panel
     panel.schedule_warm()
+    # what Emkay still waits for before it can answer: the page's sleepy face (settle.py, #505)
+    from . import settle
+    settle.post = lambda payload: _post("readiness", payload)
+    settle.start(bus)
     info["skipped_waits"] = browser.SKIPPED_WAITS[:]
     return json.dumps(info)
+
+
+def readiness() -> str:
+    """What Emkay still waits for before it can answer (settle.py), as JSON."""
+    from . import settle
+    return json.dumps(settle.state())
 
 
 def xray_turns() -> str:
@@ -654,6 +664,8 @@ def res_file(path: str):
 def say(text: str):
     """Typed input: handled exactly like a spoken utterance."""
     from .browser import hand_over
+    from . import settle
+    settle.busy_now()
     hand_over(lambda: boot.utterance(text))
 
 
