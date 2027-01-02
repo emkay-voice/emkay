@@ -38,6 +38,14 @@ PROBES = [
         r'broken: ok=false problems=\["Failed to load skill',
         r'unreadable: ok=false problems=\["__init__\.py, line 2: unterminated string literal',
     ]),
+    # not ready yet (#505): a sleepy face and what Emkay waits for until it can answer,
+    # "not quite ready" for a question asked before, and no long hold of the worker after the start
+    ("ready_browser.mjs", {"ASK": "what time is it", "WATCH_ALL": "1", "WATCH_S": "150", "HOLD_S": "12"}, [], [
+        r"waking: \S",
+        r'summary: early question got "I\'m not quite ready yet\.',
+        r'summary: readiness \{"done":true',
+        r"ok   nothing held the worker for 12 s or more",
+    ]),
     # ⚙ on the screen (#373, #383): the pinned pages, the whole menu with the OVOS control panel last,
     # a described page drawn, and the panel itself in a page without its own header
     ("settings_browser.mjs", {}, [], [

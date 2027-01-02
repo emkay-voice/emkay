@@ -997,7 +997,26 @@ def _warm_models_soon(delay: float = 2.0, low_delay: float = 10.0):
                     print(f"[emkay] {pid} model warm-up failed: {e!r}", file=sys.stderr)
 
     asyncio.get_event_loop().call_later(delay, warm)
-    asyncio.get_event_loop().call_later(low_delay, warm_low)
+    # only saves time for a sentence nobody understood: when nobody waits (settle.py, #505)
+    from . import settle
+    settle.when_quiet("m2v sentences", warm_low, after=low_delay)
+    settle.wait_for("sentences", _sentences_learned)
+
+
+def _sentences_learned() -> bool:
+    """Can OVOS understand what is said yet? Every pipeline plugin that trains
+    (padatious) has no training pass running or pending, and every one that
+    loads a model (m2v) has it (settle.py: the page shows "Learning the
+    sentences…" until then). Only reads their state."""
+    for plugin in (_manager.intents.pipeline_plugins if _manager and _manager.intents else {}).values():
+        trainer = getattr(plugin, "_background_trainer", None)
+        if trainer is not None and trainer.is_alive():
+            return False
+        if any(getattr(c, "needs_compile", False) for c in (getattr(plugin, "containers", None) or {}).values()):
+            return False
+        if callable(getattr(plugin, "_ensure_model", None)) and getattr(plugin, "model", True) is None:
+            return False
+    return True
 
 
 def _follow_config_changes(bus):

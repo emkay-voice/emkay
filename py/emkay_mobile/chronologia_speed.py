@@ -33,7 +33,14 @@ class OneLanguage:
 
 
 def install():
-    """Put OneLanguage in chronologia's loader, if it still uses LocaleResources."""
+    """Put OneLanguage in chronologia's loader, if it still uses LocaleResources.
+
+    chronologia 0.94 keeps one LocaleResources per tree, made through
+    `_locale_resources = lru_cache(LocaleResources)` when the loader is
+    imported, so putting OneLanguage in LocaleResources alone no longer
+    reached it: the first sentence after a start read all 61 languages
+    again, 30 s on the one thread (#505). Both are replaced."""
+    import functools
     try:
         from chronologia.extract import loader
     except ImportError:
@@ -41,4 +48,6 @@ def install():
     if getattr(loader, "LocaleResources", None) is None or loader.LocaleResources is OneLanguage:
         return False
     loader.LocaleResources = OneLanguage
+    if hasattr(loader, "_locale_resources"):
+        loader._locale_resources = functools.lru_cache(maxsize=None)(OneLanguage)
     return True
