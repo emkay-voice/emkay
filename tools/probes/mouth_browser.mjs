@@ -70,8 +70,8 @@ try {
   // the screen's bridge welcomed before the worker is kept busy (pip): a welcome that times out is not tried again
   await until(`document.querySelector("#gui-web .link")?.classList.contains("up")`, 60, "the screen's bridge");
   log(await py(`
-from emkay_mobile import pip
-pip.run(["install", "--pre", "phoonnx[espeak]"], print_logs=False)
+from emkay_mobile import pip, voice_page
+pip.run(["install", "--pre", voice_page.PACKAGE["tts"]], print_logs=False)
 "phoonnx installed"`));
 
   for (const lang of ["da-DK", "en-US"]) {
