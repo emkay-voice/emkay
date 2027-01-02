@@ -216,6 +216,22 @@ f"{type(speech.tts()).__name__} speaks: {1 < plain < 6}, a pause is longer: {pau
 """}, [], [
         r"PhoonnxTTSPlugin speaks: True, a pause is longer: True, OpenVoiceOS/pipertts_en-GB_miro, OpenVoiceOS/pipertts_en-GB_dii",
     ]),
+    # the mouth follows the sounds (#499): phoonnx tells how long each sound lasts (its
+    # durations as an output, web/onnx-split.js), the same audio as fast, and the mouth from it
+    ("mouth_browser.mjs", {}, [], [
+        r"ok   da-DK: the voice tells its sounds",
+        r"ok   da-DK: the sounds are as long as the audio",
+        r"ok   da-DK: the mouths end with the audio",
+        r"ok   da-DK: an o gives a round mouth",
+        r"ok   da-DK: the audio is the same with the durations output",
+        r"ok   da-DK: and not slower to make",
+        r"ok   da-DK: speaking sends the sounds' mouths to the screen",
+        r"ok   en-US: the voice tells its sounds",
+        r"ok   en-US: an o gives a round mouth",
+        r"ok   en-US: b and m give the closed mouth",
+        r"ok   en-US: speaking sends the sounds' mouths to the screen",
+        r"all ok",
+    ]),
     # onnx-asr (#492): OpenVoiceOS' own STT plugin, installed here, hears
     # Danish with NVIDIA's small Parakeet; English goes to Emkay's Whisper
     ("py_browser.mjs", {"ASYNC": "1", "PY": """
