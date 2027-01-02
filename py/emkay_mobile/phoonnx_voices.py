@@ -17,6 +17,7 @@ WHO = {
     "emkay": {
         "da": "OpenVoiceOS/phoonnx_da-DK_miro_espeak",
         "en": "OpenVoiceOS/pipertts_en-GB_miro",
+        "en-us": "OpenVoiceOS/pipertts_en-US_miro",
         "de": "OpenVoiceOS/pipertts_de-DE_miro",
         "es": "OpenVoiceOS/pipertts_es-ES_miro",
         "fr": "OpenVoiceOS/pipertts_fr-FR_miro",
@@ -31,6 +32,7 @@ WHO = {
     },
     "emkayla": {
         "en": "OpenVoiceOS/pipertts_en-GB_dii",
+        "en-us": "OpenVoiceOS/pipertts_en-GB_dii",              # no American Dii yet; named here, or Miro would speak
         "de": "OpenVoiceOS/pipertts_de-DE_dii",
         "es": "OpenVoiceOS/phoonnx_es-ES_dii_espeak",
         "it": "OpenVoiceOS/pipertts_it-IT_dii",

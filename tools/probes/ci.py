@@ -214,7 +214,7 @@ boot.write_user_config({"tts": {"ovos-tts-plugin-phoonnx": {"who": "emkayla"}}})
 Configuration.reload(); speech.reload()
 f"{type(speech.tts()).__name__} speaks: {1 < plain < 6}, a pause is longer: {pause > plain + 0.4}, {emkay}, {speech.tts().voice_info.voice_id}"
 """}, [], [
-        r"PhoonnxTTSPlugin speaks: True, a pause is longer: True, OpenVoiceOS/pipertts_en-GB_miro, OpenVoiceOS/pipertts_en-GB_dii",
+        r"PhoonnxTTSPlugin speaks: True, a pause is longer: True, OpenVoiceOS/pipertts_en-US_miro, OpenVoiceOS/pipertts_en-GB_dii",
     ]),
     # the mouth follows the sounds (#499): phoonnx tells how long each sound lasts (its
     # durations as an output, web/onnx-split.js), the same audio as fast, and the mouth from it
@@ -238,9 +238,9 @@ f"{type(speech.tts()).__name__} speaks: {1 < plain < 6}, a pause is longer: {pau
 import asyncio, wave
 import js
 from pyodide.ffi import run_sync
-from emkay_mobile import boot, pip, speech
+from emkay_mobile import boot, pip, speech, voice_page
 from ovos_config import Configuration
-pip.run(["install", "--pre", "ovos-stt-plugin-onnx-asr"], print_logs=False)
+pip.run(["install", "--pre", voice_page.PACKAGE["stt"]], print_logs=False)
 boot.write_user_config({"lang": "da-DK", "stt": {"module": "ovos-stt-plugin-onnx-asr"}})
 Configuration.reload(); speech.reload()
 while not run_sync(js.emkayPiper.ready("da_DK-talesyntese-medium")):
