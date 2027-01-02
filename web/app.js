@@ -28,7 +28,6 @@ import { createLock } from "./lock.js";
 import { createTerminal } from "./terminal.js";
 import * as readySetup from "./setup.js";
 import * as wholeEmkay from "./whole.js";
-import { chooseSpeech } from "./speech-choice.js";
 import { drawSpeechPlaces } from "./speech-places.js";
 import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
@@ -73,20 +72,15 @@ const privacy = createPrivacy({ t, $, tell: (type, data) => toScreen(type, data)
       call("privacy_page", { state }).catch(() => { privacyTold = ""; });
     } catch { privacyTold = ""; }
   },
-  /** Where `kind` is changed: Emkay's own choosers; `back` when they close (the page, or the old card). */
+  /** Where `kind` is changed; `back` when Emkay's own chooser closes (the page, or the old card). */
   openRow: (kind, back = null) => {
+    // where Emkay listens and speaks is chosen on the page itself (#500): the lists under these lines
+    const list = kind === "think" ? null : $("speech-places").querySelector(`[data-what="${kind === "hear" ? "stt" : "tts"}"]`);
+    if (brain.can.speech && list?.offsetParent) return list.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (kind !== "think" && brain.can.speech) return openWhere();
+    // where it thinks: Emkay's own chooser
     screenView?.display?.closePage();
-    back ??= () => openWhere();
-    // where Emkay listens and speaks: Emkay's own menus, like where it thinks (#151) –
-    // with the house too: in the house, here on the device, or the browser's own
-    if (kind === "think" || !brain.can.speech) return chooseBrain(brain.kind, back, () => lock.allow());
-    chooseSpeech(kind === "hear" ? "stt" : "tts", { call, t, lock,
-      browserCan: { stt: !!SpeechRecognitionAPI, tts: () => browserVoice.canSpeak(ovosLang),
-        sttLocal: () => sttLocalStatus(), sttInstall: () => sttLocalInstall(),
-        ttsLocal: async () => !(await browserVoice.voiceOnNet(ovosLang, { localOnly: privacy.isLocalOnly })) },
-      // the control panel's voice settings: the OVOS here has them; with the house, its own panel does
-      more: brain.can.panel ? () => openFromMenu("panel", () => openPanel("voice-all"), "where") : null,
-      onClose: back });
+    chooseBrain(brain.kind, back ?? (() => openWhere()), () => lock.allow());
   } });
 onLangChange(() => { privacy.render(); screenView?.corners?.render(); if (homeWanted) homeButton(); });
 const params = new URLSearchParams(location.search);
