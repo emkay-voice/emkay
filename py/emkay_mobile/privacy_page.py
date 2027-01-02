@@ -36,7 +36,7 @@ _post = None
 #: the page's words for the parts: "hear" is stt, "voice" is tts
 PARTS = {"hear": "stt", "voice": "tts"}
 #: the places, in the order they are shown; the icon of each (pictures/)
-ICONS = {"house": "house", "device": "device", "servers": "external"}
+ICONS = {"house": "house.svg", "device": "device.svg", "servers": "external.svg"}
 
 
 def state() -> dict:
@@ -82,7 +82,7 @@ def places(part: str, options: dict = None) -> dict:
         if place == "browser":
             local = _browser[f"{what}_local"]
             on_device = local is True or local == "available"
-            item.update(place=f"browser_{what}", icon="browser-device" if on_device else "browser-external")
+            item.update(place=f"browser_{what}", icon="browser-device.svg" if on_device else "browser-external.svg")
             if on_device:
                 item["hint"] = f"{what}_browser_local"
             elif local == "downloading":
