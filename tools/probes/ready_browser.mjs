@@ -13,6 +13,8 @@
 // WATCH_S how long to watch
 // after the start button (default 180). ASK=<sentence> types a question
 // right after the start button, to see what a too-early question gets.
+// PREP=<python> runs in a first start (installs phoonnx, say); the start
+// measured is the next one, in the same profile.
 //
 // Logs, with seconds since the page was opened:
 //   - every change of the boot line, the caption, the model note and the
@@ -138,6 +140,21 @@ try {
   log(`opening ${url} (${phone ? "phone" : "desktop"}, CPU x${cpu})`);
   await send("Page.navigate", { url });
   await until(`!!window.emkay`, 120, "the page");
+  if (process.env.PREP) {
+    // PREP=<python>: run it in a first start (python_async: it may wait), then
+    // measure the next start in the same profile – a start with phoonnx chosen, say
+    await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 600, "the first start");
+    await js(`document.getElementById("start").click(); true`);
+    await sleep(3000);
+    log("prep: running");
+    const out = await js(`window.emkay.call("python_async", {code: ${JSON.stringify(process.env.PREP)}}).catch((e) => "error: " + e)`);
+    log(`prep: ${String(out).slice(0, 300)}`);
+    await sleep(3000);   // what it saved reaches IndexedDB
+    log("prep: the next start");
+    await send("Page.reload", { ignoreCache: false });
+    await sleep(1000);
+    await until(`!!window.emkay`, 120, "the page again");
+  }
   const screen = watchScreen();
   await until(`!!document.getElementById("start") && !document.getElementById("start").hidden`, 600 * cpu, "OVOS boot");
   const startShown = secs();
