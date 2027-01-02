@@ -29,6 +29,7 @@ import { createTerminal } from "./terminal.js";
 import * as readySetup from "./setup.js";
 import * as wholeEmkay from "./whole.js";
 import { chooseSpeech } from "./speech-choice.js";
+import { drawSpeechPlaces } from "./speech-places.js";
 import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
@@ -1197,6 +1198,7 @@ async function learnBrowserSpeech() {
   const ttsLocal = tts && !(await browserVoice.voiceOnNet(ovosLang, { localOnly: privacy.isLocalOnly }).catch(() => true));
   browserSpeech = { stt, tts, stt_local: sttLocalNow, tts_local: ttsLocal };
   privacy.render();
+  return browserSpeech;
 }
 
 /**
@@ -2431,6 +2433,11 @@ function openWhere() {
   // with the house or Home Assistant (no panel of its own here): Emkay's own card, as a page on the screen
   localOnlySwitch();
   profileSwitch();
+  // where it listens and speaks: the brain's places, chosen on this page (#500)
+  $("speech-places").hidden = true;
+  if (brain.can.speech) {
+    drawSpeechPlaces($("speech-places"), { call, t, lock, browser: learnBrowserSpeech, install: () => sttLocalInstall() });
+  }
   cardAsPage("where", t("privacy.title"), "where", { own: true });
   lock.refresh().then(() => { lockBars(); privacy.render(); });
 }

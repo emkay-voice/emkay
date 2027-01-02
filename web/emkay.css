@@ -439,6 +439,11 @@ body { font-family: system-ui, sans-serif; color: #fff; -webkit-tap-highlight-co
   border-radius: 9px; background: #000; color: #ddd; }
 .speech-icon svg { width: 30px; height: 30px; }
 .speech-icon.external { color: #f0b429; }
+/* with the house: where it listens and speaks, on the page itself (speech-places.js, #500) */
+.speech-places-box { display: flex; flex-direction: column; gap: 14px; margin: 14px 0 6px; }
+.speech-places { display: flex; flex-direction: column; gap: 8px; }
+.speech-places-title { margin: 0 0 2px; font-size: 15px; font-weight: 600; color: #cfd8e3; }
+.speech-places .speech-install { align-self: flex-start; }
 /* a quiet link-like button in a card (the control panel's voice settings, Show log) */
 .menu-card button.link { background: none; color: #9cd3f5; padding: 8px; font-size: 14px; }
 
