@@ -3,7 +3,12 @@ page and OVOS.
 
 Where Emkay hears, speaks and thinks is the page's to know (web/privacy.js):
 it tells this side after every change (``privacy_page``), in the words it
-shows, and the panel is answered from that. "Local only" goes on the bus as
+shows, and the panel is answered from that. So is what only the browser
+knows: whether it can hear and speak the language, and whether it does so
+on the device (``browser``). The places Emkay can hear and speak in are
+chosen on the page itself (#500), as a plain configuration change
+(worker_main.set_speech), so it works the same in the control panel and
+on Emkay's own screen, locked by the settings' code. "Local only" goes on the bus as
 ``ovos.local_only``, as "go offline" by voice does; Emkay Light is set here
 and the page starts again. What was sent out is read from the network log
 on the device (web/netlog.js): the address, the size and who asked – never
@@ -23,7 +28,15 @@ KINDS = {"self", "models", "weather", "wikipedia", "maps", "stt", "store", "tran
 
 #: as the page says it; before it has, the default: everything on the device
 _state = {"hear": "", "voice": "", "think": "", "room": False, "local_only": False}
+#: what only the browser knows (web/app.js): it can hear (stt) and speak (tts) the language, and whether on the
+#: device – recognition "available", "downloadable", "downloading" … (processLocally), a voice true or false
+_browser = {"stt": False, "tts": False, "stt_local": "", "tts_local": False}
 _post = None
+
+#: the page's words for the parts: "hear" is stt, "voice" is tts
+PARTS = {"hear": "stt", "voice": "tts"}
+#: the places, in the order they are shown; the icon of each (pictures/)
+ICONS = {"house": "house.svg", "device": "device.svg", "servers": "external.svg"}
 
 
 def state() -> dict:
@@ -40,6 +53,56 @@ def page_state(raw: str):
     for k in ("room", "local_only"):
         if isinstance(data.get(k), bool):
             _state[k] = data[k]
+    browser = data.get("browser")
+    if isinstance(browser, dict):
+        for k in ("stt", "tts", "tts_local"):
+            _browser[k] = bool(browser.get(k))
+        local = browser.get("stt_local")
+        _browser["stt_local"] = local[:20] if isinstance(local, str) else ""
+
+
+def _options() -> dict:
+    from . import worker_main
+    return json.loads(worker_main.speech_options())
+
+
+def places(part: str, options: dict = None) -> dict:
+    """Where Emkay can hear ("hear") or speak ("voice"), each saying what leaves the device: the page's list.
+    `options`: worker_main.speech_options(), for a test."""
+    what = PARTS[part]
+    opts = (options or _options()).get(what) or {}
+    offered, now = opts.get("places") or {}, opts.get("now")
+    items = []
+    for place in ("house", "device", "browser", "servers"):
+        module = offered.get(place)
+        if not module or (place == "browser" and not _browser[what]):
+            continue
+        item = {"id": f"{part}.{place}", "place": place, "hint": f"{what}_{place}", "icon": ICONS.get(place),
+                "now": "yes" if module == now else "", "install": False}
+        if place == "browser":
+            local = _browser[f"{what}_local"]
+            on_device = local is True or local == "available"
+            item.update(place=f"browser_{what}", icon="browser-device.svg" if on_device else "browser-external.svg")
+            if on_device:
+                item["hint"] = f"{what}_browser_local"
+            elif local == "downloading":
+                item["hint"] = "stt_browser_installing"
+            item["install"] = what == "stt" and local == "downloadable"
+        items.append(item)
+    return {"items": items}
+
+
+def use(key: str, options: dict = None) -> bool:
+    """Hear or speak in a place ("hear.device"): the module written as the control panel does."""
+    part, _, place = str(key).partition(".")
+    if part not in PARTS:
+        return False
+    what = PARTS[part]
+    module = ((options or _options()).get(what) or {}).get("places", {}).get(place)
+    if not module:
+        return False
+    from . import worker_main
+    return bool(worker_main.set_speech(what, module))
 
 
 def _entries() -> list:
@@ -139,11 +202,34 @@ def start(bus, post):
         bus.emit(_msg(message).response({}))
 
     def change(message):
-        # Emkay's own screen opens its chooser in the tap (onTap); anywhere else there is nothing to open
+        # where it thinks: Emkay's own screen opens its chooser in the tap (onTap); anywhere else there is nothing to open
         bus.emit(_msg(message).response({"error": "Change this on Emkay's own screen."}))
+
+    def place_list(part):
+        def answer(message):
+            bus.emit(_msg(message).response(places(part)))
+        return answer
+
+    def use_place(message):
+        msg = _msg(message)
+        if not use((msg.data or {}).get("id", "")):
+            return bus.emit(msg.response({"error": "ep.use.failed"}))
+        # kept in mycroft.conf for the next start, as the page keeps it (worker.js set_speech)
+        _post({"type": "emkay.privacy", "data": {"sync": True}})
+        bus.emit(msg.response({}))
+
+    def browser_install(message):
+        # the browser downloads the language for recognition on the device; the page says how it goes
+        _post({"type": "emkay.privacy", "data": {"install_stt": True}})
+        _browser["stt_local"] = "downloading"
+        bus.emit(_msg(message).response({}))
 
     bus.on(PREFIX + "get", get)
     bus.on(PREFIX + "change", change)
+    bus.on(PREFIX + "hear.places", place_list("hear"))
+    bus.on(PREFIX + "voice.places", place_list("voice"))
+    bus.on(PREFIX + "use", use_place)
+    bus.on(PREFIX + "browser.install", browser_install)
     bus.on(PREFIX + "local", local)
     bus.on(PREFIX + "light", light)
     bus.on(PREFIX + "net", net_read)

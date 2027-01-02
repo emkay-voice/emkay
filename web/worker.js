@@ -523,7 +523,7 @@ const commands = {
   /** How alike m2v finds sentences, or the intents nearest one (AI Teacher, embeddings). */
   xray_meaning: ({ sentence, others, lang }) =>
     JSON.parse(main.xray_meaning(sentence || "", others ? py.toPy(others) : null, lang || null)),
-  /** Where Emkay listens and speaks, now and can (#151, web/speech-choice.js). */
+  /** Where Emkay listens and speaks, now and can (#151): the privacy page's places (privacy_page.py, #500). */
   speech_options: () => JSON.parse(main.speech_options()),
   set_speech: ({ what, module }) => {
     const ok = main.set_speech(what, module);

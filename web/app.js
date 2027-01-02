@@ -28,7 +28,7 @@ import { createLock } from "./lock.js";
 import { createTerminal } from "./terminal.js";
 import * as readySetup from "./setup.js";
 import * as wholeEmkay from "./whole.js";
-import { chooseSpeech } from "./speech-choice.js";
+import { drawSpeechPlaces } from "./speech-places.js";
 import * as browserVoice from "./browser-voice.js";
 import { capture, screen } from "./screenlog.js";
 import { createPeers } from "./peers.js";
@@ -58,31 +58,29 @@ onLangChange(() => { apply(); bootStatus(lastStatus.key, undefined, lastStatus.v
  * what only Emkay knows about where things go.
  */
 let privacyTold = "";
+// what only the browser knows about speech in OVOS' language, told to the page with the rest (learnBrowserSpeech, #500)
+let browserSpeech = { stt: false, tts: false, stt_local: "", tts_local: false };
 const privacy = createPrivacy({ t, $, tell: (type, data) => toScreen(type, data),
   isLocked: () => { try { return lock.locked; } catch { return false; } },   // lock: made with the brain, below
   // how things stand, for the control panel's page (py/emkay_privacy): told when it changes
   onRender: (now) => {
-    const said = JSON.stringify(now);
+    const state = { ...now, browser: browserSpeech };
+    const said = JSON.stringify(state);
     try {
       if (said === privacyTold || brain.kind !== "local") return;   // brain and call: made below
       privacyTold = said;
-      call("privacy_page", { state: now }).catch(() => { privacyTold = ""; });
+      call("privacy_page", { state }).catch(() => { privacyTold = ""; });
     } catch { privacyTold = ""; }
   },
-  /** Where `kind` is changed: Emkay's own choosers; `back` when they close (the page, or the old card). */
+  /** Where `kind` is changed; `back` when Emkay's own chooser closes (the page, or the old card). */
   openRow: (kind, back = null) => {
+    // where Emkay listens and speaks is chosen on the page itself (#500): the lists under these lines
+    const list = kind === "think" ? null : $("speech-places").querySelector(`[data-what="${kind === "hear" ? "stt" : "tts"}"]`);
+    if (brain.can.speech && list?.offsetParent) return list.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (kind !== "think" && brain.can.speech) return openWhere();
+    // where it thinks: Emkay's own chooser
     screenView?.display?.closePage();
-    back ??= () => openWhere();
-    // where Emkay listens and speaks: Emkay's own menus, like where it thinks (#151) –
-    // with the house too: in the house, here on the device, or the browser's own
-    if (kind === "think" || !brain.can.speech) return chooseBrain(brain.kind, back, () => lock.allow());
-    chooseSpeech(kind === "hear" ? "stt" : "tts", { call, t, lock,
-      browserCan: { stt: !!SpeechRecognitionAPI, tts: () => browserVoice.canSpeak(ovosLang),
-        sttLocal: () => sttLocalStatus(), sttInstall: () => sttLocalInstall(),
-        ttsLocal: async () => !(await browserVoice.voiceOnNet(ovosLang, { localOnly: privacy.isLocalOnly })) },
-      // the control panel's voice settings: the OVOS here has them; with the house, its own panel does
-      more: brain.can.panel ? () => openFromMenu("panel", () => openPanel("voice-all"), "where") : null,
-      onClose: back });
+    chooseBrain(brain.kind, back ?? (() => openWhere()), () => lock.allow());
   } });
 onLangChange(() => { privacy.render(); screenView?.corners?.render(); if (homeWanted) homeButton(); });
 const params = new URLSearchParams(location.search);
@@ -1267,6 +1265,18 @@ async function sttLocalInstall(lang = ovosLang) {
 async function browserSTTWhere() {
   sttLocal = (await sttLocalStatus()) === "available";
   privacy.hearLocal(sttLocal);
+  learnBrowserSpeech();
+}
+
+/** Can the browser hear and speak OVOS' language, and on the device? For the privacy page's places (#500). */
+async function learnBrowserSpeech() {
+  const stt = !!SpeechRecognitionAPI;
+  const tts = await browserVoice.canSpeak(ovosLang).catch(() => false);
+  const sttLocalNow = stt ? String((await sttLocalStatus()) || "") : "";
+  const ttsLocal = tts && !(await browserVoice.voiceOnNet(ovosLang, { localOnly: privacy.isLocalOnly }).catch(() => true));
+  browserSpeech = { stt, tts, stt_local: sttLocalNow, tts_local: ttsLocal };
+  privacy.render();
+  return browserSpeech;
 }
 
 /**
@@ -2504,6 +2514,11 @@ function openWhere() {
   // with the house or Home Assistant (no panel of its own here): Emkay's own card, as a page on the screen
   localOnlySwitch();
   profileSwitch();
+  // where it listens and speaks: the brain's places, chosen on this page (#500)
+  $("speech-places").hidden = true;
+  if (brain.can.speech) {
+    drawSpeechPlaces($("speech-places"), { call, t, lock, browser: learnBrowserSpeech, install: () => sttLocalInstall() });
+  }
   cardAsPage("where", t("privacy.title"), "where", { own: true });
   lock.refresh().then(() => { lockBars(); privacy.render(); });
 }
@@ -2541,6 +2556,10 @@ lock.onChange(() => { lockBars(); privacy.render(); });
  * or the network log was cleared (what is not written yet goes too). */
 async function onPrivacyPage(data) {
   if (data.clear) await call("net_clear").catch(() => {});
+  // a place to hear or speak in was chosen on the page: kept in mycroft.conf for the next start
+  if (data.sync) await call("sync").catch(() => {});
+  // the browser downloads the language for recognition on the device; the page follows (learnBrowserSpeech)
+  if (data.install_stt) await sttLocalInstall();
   if (data.restart) {
     caption(t("light.restart"), null, 4000);
     await call("sync").catch(() => {});

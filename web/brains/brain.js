@@ -24,7 +24,7 @@
  * @property {{panel?: boolean, store?: boolean, install?: boolean,
  *             netlog?: boolean, gui?: boolean, activity?: boolean, speech?: boolean, xray?: boolean}} can  what it
  *             offers beyond the bus (activity: what happened to a question – activity.js;
- *             speech: where it listens and speaks can be chosen – speech-choice.js;
+ *             speech: where it listens and speaks can be chosen – on the privacy page, #500;
  *             xray: how a sentence was understood – xray.js, ovos-xray; known after boot)
  * @property {(type: string, data?: object, context?: object) => Promise<any>} emit
  *           send a bus message from the page

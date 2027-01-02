@@ -9,8 +9,14 @@ from that. "Local only" is the same bus message as "go offline" by voice
 network log on the device (web/netlog.js, ~/.local/state/emkay/network.jsonl):
 only the address, the size and who asked, never what was asked.
 
+Where it hears and speaks is chosen on the page itself (#500): the places,
+each saying what leaves the device, and what only the browser knows (can it
+hear or speak the language, and on the device) told by the page as the rest.
+
 Bus (``ovos.emkay.privacy.``): ``get`` -> {hear, voice, think, room,
-local_only, light, can_light}; ``local`` {enabled}; ``light`` {enabled};
+local_only, light, can_light}; ``hear.places`` / ``voice.places`` ->
+{items: [{id, place, hint, icon, now, install}]}; ``use`` {id} ("hear.device");
+``browser.install``; ``change`` {kind: "think"}; ``local`` {enabled}; ``light`` {enabled};
 ``net`` -> {services, calls, size, blocked, items}; ``net.file`` -> {file}
 (the log as JSON, base64); ``net.clear``.
 """

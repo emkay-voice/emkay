@@ -20,7 +20,7 @@
 // key is the HiveMind key. If the house doesn't answer, the phone does it
 // itself, as before – Emkay never goes quiet because the house is busy.
 // Where it listens and where it speaks are chosen apart (emkay-voice/emkay#…),
-// with the same menus as Emkay with its own OVOS (speech-choice.js): in the
+// on the same page as Emkay with its own OVOS (speech-places.js, #500): in the
 // house (when it offers it), here on the device (Whisper, Piper), or the
 // browser's own (recognition, voices) – settings.sttWhere / ttsWhere. An
 // Emkay paired before has neither: the house when it offers speech (and
@@ -651,7 +651,7 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
       if (text) await ask_(text);
       return text;
     },
-    // "Where should Emkay listen?" / "… speak?" (speech-choice.js), as for the OVOS here –
+    // "Where should Emkay listen?" / "… speak?" on the privacy page (speech-places.js), as for the OVOS here –
     // the places are the modules: "house", "device", "browser"
     speech_options: () => {
       const offered = !!(settings.speech?.stt && settings.speech?.tts);

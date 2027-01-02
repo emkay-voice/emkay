@@ -359,7 +359,7 @@ SPEECH_TRIED = {"stt": speech.onnx_asr.PLUGIN}
 
 def speech_options() -> str:
     """Where Emkay listens and speaks now, and where it can (JSON), for
-    "Where should Emkay listen?" and "… speak?" (web/speech-choice.js):
+    "Where should Emkay listen?" and "… speak?" on the privacy page (privacy_page.py, #500):
     {"stt": {"now": module, "places": {place: module}}, "tts": …}."""
     from ovos_config import Configuration
     from ovos_plugin_manager.stt import find_stt_plugins
@@ -383,8 +383,13 @@ def set_speech(what: str, module: str) -> bool:
     if module not in (*SPEECH_PLACES.get(what, {}).values(), SPEECH_TRIED.get(what)):
         return False
     from ovos_bus_client.message import Message
-    boot.write_user_config({what: {"module": module}})
-    boot.bus().emit(Message("configuration.updated"))
+    conf = boot.write_user_config({what: {"module": module}})
+    bus = boot.bus()
+    # the control panel leaves the user layer as a patch on top once it has saved anything (configuration.patch),
+    # which would keep the old module: renewed, as the panel does it
+    bus.emit(Message("configuration.patch.clear"))
+    bus.emit(Message("configuration.patch", {"config": conf}))
+    bus.emit(Message("configuration.updated"))
     return True
 
 

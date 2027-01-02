@@ -121,9 +121,9 @@ pairing link (`speech: {"stt": "https://…/speech/stt/stt", "tts":
 key is the Bearer token. If the house doesn't answer within 20 s, the phone
 does it itself, as before.
 
-Where it listens and where it speaks are chosen apart, with the same menus
-as Emkay with its own OVOS – *Where should Emkay listen?* and *… speak?*
-(Hears and Speaks in "Where does Emkay hear, speak and think?"): **in the
+Where it listens and where it speaks are chosen apart, on "Where does Emkay
+hear, speak and think?" itself, as with Emkay's own OVOS – the lists *Where
+should Emkay listen?* and *… speak?*, locked by the settings' code: **in the
 house** (when it offers speech), **here on the device** (Whisper, Piper) or
 **the browser's own** (its recognition, its voices) – `sttWhere` and
 `ttsWhere` in the settings. A phone paired before has neither and uses the

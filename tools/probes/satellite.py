@@ -38,6 +38,8 @@ EXPECT = [
     (r"started; wake word", "it starts when tapped"),
     (r'said: \["You said what time is it', "the house's answer is said"),
     (r"\] played", "to the end"),
+    (r'places: \["Where should Emkay listen\?: .*Here on the device.*","Where should Emkay speak\?: .*Here on the device',
+     "where it listens and speaks is chosen on the privacy page"),
 ]
 #: and what it must not
 REFUSE = [(r"EXCEPTION .*", "an error on the page"), (r"FAILED: .*", "the probe gave up")]

@@ -34,28 +34,56 @@
    ],
    "actions": [
     {
-     "label": "ep.change.hear",
-     "send": "ovos.emkay.privacy.change",
-     "data": {
-      "kind": "hear"
-     },
-     "privileged": false
-    },
-    {
-     "label": "ep.change.voice",
-     "send": "ovos.emkay.privacy.change",
-     "data": {
-      "kind": "voice"
-     },
-     "privileged": false
-    },
-    {
      "label": "ep.change.think",
      "send": "ovos.emkay.privacy.change",
      "data": {
       "kind": "think"
      },
      "privileged": false
+    }
+   ]
+  },
+  {
+   "type": "list",
+   "heading": "ep.hear.where",
+   "query": "ovos.emkay.privacy.hear.places",
+   "refresh": 3,
+   "key": "id",
+   "title": "{place@ep.place}",
+   "text": "{hint@ep.hint}",
+   "meta": "ep.meta",
+   "picture": "icon",
+   "empty": "ep.places.none",
+   "actions": [
+    {
+     "label": "ep.use",
+     "send": "ovos.emkay.privacy.use",
+     "when": "!now"
+    },
+    {
+     "label": "ep.browser.install",
+     "send": "ovos.emkay.privacy.browser.install",
+     "when": "install",
+     "privileged": false
+    }
+   ]
+  },
+  {
+   "type": "list",
+   "heading": "ep.voice.where",
+   "query": "ovos.emkay.privacy.voice.places",
+   "refresh": 3,
+   "key": "id",
+   "title": "{place@ep.place}",
+   "text": "{hint@ep.hint}",
+   "meta": "ep.meta",
+   "picture": "icon",
+   "empty": "ep.places.none",
+   "actions": [
+    {
+     "label": "ep.use",
+     "send": "ovos.emkay.privacy.use",
+     "when": "!now"
     }
    ]
   },
@@ -182,5 +210,6 @@
     }
    ]
   }
- ]
+ ],
+ "pictures": "pictures"
 }
