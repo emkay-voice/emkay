@@ -1,14 +1,31 @@
 """Emkay's voice and ears in the control panel (emkay_voice): fetch OpenVoiceOS' phoonnx and
 onnx-asr, use them or go back, and choose who speaks, Emkay or Emkayla (#490, #492, #494)."""
 import asyncio
+import json
+from pathlib import Path
 
 from emkay_voice import PREFIX
 
 from . import phoonnx_voices, speech
 
+
+def offered() -> dict:
+    """{package: version}: the newest there was when this Emkay was built, the one it is tested
+    with (tools/build_site.py offered_versions). They change fast: phoonnx went from 15.8 to
+    21.0 in one night. updates.py keeps what is fetched at these versions too."""
+    try:
+        return json.loads((Path(__file__).parent / "offered.json").read_text())
+    except (OSError, ValueError):
+        return {}                       # run from the source, not from a build
+
+
+def _offered(name: str, extra: str = "") -> str:
+    version = offered().get(name)
+    return f"{name}{extra}=={version}" if version else name + extra
+
+
 #: what to install, and what speaks or listens without it
-#: phoonnx by version: it changes fast (15.8 to 21.0 in one night), and this is the one Emkay is tried with
-PACKAGE = {"tts": "phoonnx[espeak]==21.0.1a1", "stt": "ovos-stt-plugin-onnx-asr"}
+PACKAGE = {"tts": _offered("phoonnx", "[espeak]"), "stt": _offered("ovos-stt-plugin-onnx-asr")}
 PLUGIN = {"tts": speech.PHOONNX, "stt": speech.onnx_asr.PLUGIN}
 BEFORE = {"tts": "ovos-tts-plugin-piper-browser", "stt": "ovos-stt-plugin-whisper-browser"}
 NAMES = {"emkay": "Emkay", "emkayla": "Emkayla"}
