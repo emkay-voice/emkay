@@ -23,32 +23,20 @@
      "value": "{tts_now}"
     },
     {
-     "text": "ev.busy",
-     "when": "tts_busy"
+     "label": "ev.licence",
+     "value": "{tts_licence}",
+     "when": "tts_licence"
     },
     {
-     "text": "ev.tts.what",
-     "when": "tts_get"
+     "text": "ev.nc",
+     "when": "tts_nc"
     },
     {
      "text": "ev.only",
      "when": "only_emkay"
-    },
-    {
-     "label": "ev.failed",
-     "value": "{error_tts}",
-     "when": "error_tts"
     }
    ],
    "actions": [
-    {
-     "label": "ev.get",
-     "send": "ovos.emkay.voice.install",
-     "data": {
-      "what": "tts"
-     },
-     "when": "tts_get"
-    },
     {
      "label": "ev.emkay",
      "send": "ovos.emkay.voice.who",
@@ -66,12 +54,12 @@
      "when": "say_emkayla"
     },
     {
-     "label": "ev.tts.back",
-     "send": "ovos.emkay.voice.back",
+     "label": "ev.free",
+     "send": "ovos.emkay.voice.who",
      "data": {
-      "what": "tts"
+      "who": "free"
      },
-     "when": "tts_back"
+     "when": "say_free"
     }
    ]
   },

@@ -28,7 +28,7 @@ device gets, on the **alpha** channel, compiled to WebAssembly with
 |---|---|
 | Core | `ovos-core[plugins]` – SkillManager, IntentService and the pipeline plugins (m2v, padatious, adapt, …) on an in-process bus |
 | Skills | the installer's default skills (ovos-core's essential, internet and audio groups), named one by one so those that cannot work in a browser are not shipped, plus skills that answer without servers (calculator, geography, geometry, NATO alphabet, morse code), short facts from Wikidata (who leads a country, where places are), jokes, reading aloud (Andersen, Grimm and 1001 Nights from Wikisource and their own sites, and your own documents), internet radio and the news, your own music from a folder on the device (the control panel's Local media page; played where the files are, nothing copied), music made on the device (karaoke, the jam band and the MIDI instrument), an exercise coach with moving pictures and the jam band playing along, good manners about swearing and auto volume (both listening to the room on the device), and Emkay's own (about Emkay, Guardian, the skill store, kiosk). The plugins of ovos-core's "plugins" group are named one by one too, without padacioso, the translation plugins (OVOS' translation servers, which a web page may not ask) and persona. Left out because they cannot work in a browser, and installable from the control panel all the same: DuckDuckGo and Wolfram Alpha (servers a web page may not read), speedtest, audio recording, dictation, IP address, diagnostics and boot-finished (they need the device itself); ovos-skill-personal gives way to Emkay's own about-emkay, and hello world (a demo) and the horoscopes (they need translation) are left out. See [`requirements/browser.txt`](requirements/browser.txt) and `boot.py`. |
-| Speech | on the device: `ovos-stt-plugin-whisper-browser` (Whisper, Røst for Danish) and `ovos-tts-plugin-piper-browser` (Piper), with OpenVoiceOS' public servers (`ovos-stt-plugin-server`, `ovos-tts-plugin-server`) only when the user chooses them, also while the models download the first time; "Hey Emkay" as the wake word. Emkay's choice as a device (defaults v13, `boot.py`): what is said stays on the device, and the public servers are not used for every sentence. All of it can be changed in the settings. |
+| Speech | on the device: `ovos-stt-plugin-whisper-browser` (Whisper, Røst for Danish) and `ovos-tts-plugin-phoonnx` (OpenVoiceOS' phoonnx: Miro's voice), with OpenVoiceOS' public servers (`ovos-stt-plugin-server`, `ovos-tts-plugin-server`) only when the user chooses them, also while the models download the first time; "Hey Emkay" as the wake word. Emkay's choice as a device (defaults v13, `boot.py`): what is said stays on the device, and the public servers are not used for every sentence. All of it can be changed in the settings. |
 | Screen | `ovos-gui` + `ovos-skill-homescreen`, drawn by [ovos-gui-web](https://github.com/emkay-voice/ovos-gui-web) (face packs, skills' own pages, the screensavers full screen) |
 | Setup | the stock `ovos-control-panel`, in the ⚙ menu |
 | Network | a log of everything Emkay contacts, by day and service, under the listening icon ([docs/network-log.md](docs/network-log.md)) |
@@ -298,28 +298,19 @@ forces a workaround:
   reaches a skill that is reading aloud. Without JSPI (older browsers)
   waits return at once, and a question back is asked but not waited
   for ([#20](https://github.com/emkay-voice/emkay/issues/20)). Emkay's own
-  ears and voice on the device (Whisper, Piper) need JSPI too, so there
+  ears and voice on the device (Whisper, phoonnx) need JSPI too, so there
   Emkay says so at the first tap, downloads no model it can't use, and
   offers OpenVoiceOS' servers for that browser – saying first that what you
   say is then sent to them (`tools/probes/nojspi_browser.mjs` checks it).
-- **Speech can be made on the phone** with Piper: choose
-  [`ovos-tts-plugin-piper-browser`](https://github.com/emkay-voice/ovos-tts-plugin-piper-browser) as the TTS (the control panel's voice
-  settings). It is Emkay's stand-in for ovos-tts-plugin-piper, which needs
-  onnxruntime and espeak-ng: here piper-phonemize (espeak-ng) and the voice
-  run as WebAssembly in the worker (`web/piper.js`, onnxruntime-web; the plugin is its own package). The
-  voice for OVOS' language (or `voice` in the plugin's config, a
-  [piper-voices](https://huggingface.co/rhasspy/piper-voices) name) is
-  downloaded the first time, about 63 MB plus 18 MB of espeak-ng data, and
-  kept; until then `tts.fallback_module` speaks. After that nothing leaves the
-  phone to speak, and a sentence takes well under a second on a laptop
-  ([#3](https://github.com/emkay-voice/emkay/issues/3)). It is not the default yet.
-- **[phoonnx](https://github.com/TigreGotico/phoonnx), OpenVoiceOS' new TTS, can be tried** ([#490](https://github.com/emkay-voice/emkay/issues/490)).
-  It is not shipped. Fetch it in the control panel, under *Setup* → *Emkay's voice and ears* (or in the terminal:
-  `pip install "phoonnx[espeak]"`), and choose who speaks: Emkay with Miro's voice, or Emkayla
-  ([#494](https://github.com/emkay-voice/emkay/issues/494)) with Dii's. Both are OpenVoiceOS' own, where they have the language
-  (`py/emkay_mobile/phoonnx_voices.py`), and CC BY-NC-ND 4.0. `voice` and `lang2voice` in the settings win.
-  It runs on a stand-in for onnxruntime (`py/emkay_mobile/shims/onnxruntime`), its voices are kept in the browser's cache like
-  Piper's (`web/hub.js`), and it needs JSPI too.
+- **Emkay speaks with [phoonnx](https://github.com/TigreGotico/phoonnx), OpenVoiceOS' TTS** ([#490](https://github.com/emkay-voice/emkay/issues/490), defaults v28).
+  As *Emkay* it is Miro, OpenVoiceOS' own man, in 13 of the 14 languages; as *Emkayla* ([#494](https://github.com/emkay-voice/emkay/issues/494)) it is Dii, where she has the language;
+  and there is a free voice for every language. Norwegian has no Miro yet, so a free voice (talesyntese, CC0) speaks there. Choose in
+  *Setup* → *Emkay's voice and ears*, which also shows the voice's licence. `voice` and `lang2voice` in the settings win
+  (`py/emkay_mobile/phoonnx_voices.py`).
+  The voice is downloaded the first time, about 64 MB, and kept in the browser's cache (`web/hub.js`). It opens in steps after the start
+  (`speech._open_phoonnx`, `settle.py`), so the worker keeps answering, and the page says "Fetching the voice…" until it is open. It runs on a
+  stand-in for onnxruntime (`py/emkay_mobile/shims/onnxruntime`, onnxruntime-web), and it needs JSPI.
+  Piper (`web/piper.js`) is now only the voice of a phone whose brain is a house or Home Assistant, where no OVOS runs in the page.
 - **onnx-asr, OpenVoiceOS' STT for a device, can be tried** ([#492](https://github.com/emkay-voice/emkay/issues/492)). It is not shipped.
   Install it in the terminal with `pip install ovos-stt-plugin-onnx-asr` and choose it as the STT. In Danish it hears with NVIDIA's
   Parakeet 110M (135 MB, [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)),
@@ -424,8 +415,17 @@ Apache-2.0. Parts that come with their own licence: ovos-gui-web
 (Apache-2.0), precise-onnx-js (Apache-2.0), onnxruntime-web
 (MIT), piper-wasm (MIT; it contains espeak-ng and its data, GPL-3.0, in
 `piper/`), HiveMind-js (Apache-2.0) and @noble/ciphers and @noble/hashes
-(MIT) in `hivemind-js/`, and the Piper voices, each with the licence in its
-model card ([a list of them](https://github.com/emkay-voice/ovos-tts-plugin-piper-browser#the-voices)).
+(MIT) in `hivemind-js/`. phoonnx (Apache-2.0) makes the sounds with espyak
+and scriptconv-copyleft (GPL-3.0) and text2spoken, whose data is partly
+CC BY-SA 4.0.
+
+**The voices Miro and Dii are CC BY-NC-ND 4.0** ([TigreGotico](https://huggingface.co/OpenVoiceOS)).
+TigreGotico has said that they are free for private use, and for schools and
+clubs that don't charge. Anyone who charges for it, or sells it, asks them
+first (a small fee). The free voices are CC0,
+except French (Pierre, CC BY-SA 4.0), Italian (Giorgio) and Basque (Antton),
+CC BY 4.0, Catalan (Pau, Apache-2.0) and Galician (Brais, MIT). Each voice's
+own model card on Hugging Face has the last word.
 
 **The wake word models are not for commercial use.** *Hey Emkay* and
 openWakeWord's own are CC BY-NC-SA 4.0. If you build something you sell on

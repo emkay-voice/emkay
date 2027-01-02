@@ -119,7 +119,7 @@ def start(js_post, user_config=None) -> str:
     boot.report("boot.services", 0.85)
     _report_status(bus)
     remember_speech_settings()   # later changes apply without a restart (_settings_changed)
-    # a local STT/TTS (Whisper, Røst, Piper) starts loading its model now, from
+    # a local STT/TTS (Whisper, Røst, phoonnx) starts loading its model now, from
     # the phone's cache, so the first question does not wait for it; for
     # server plugins this does nothing
     speech.prewarm()
@@ -349,12 +349,12 @@ def activity_setup() -> str:
 SPEECH_PLACES = {
     "stt": {"device": "ovos-stt-plugin-whisper-browser", "browser": "ovos-stt-plugin-browser",
             "servers": "ovos-stt-plugin-server"},
-    "tts": {"device": "ovos-tts-plugin-piper-browser", "browser": "ovos-tts-plugin-browser",
+    "tts": {"device": speech.PHOONNX, "browser": "ovos-tts-plugin-browser",
             "servers": "ovos-tts-plugin-server"},
 }
-#: OpenVoiceOS' own plugins for a device, not shipped (#490, #492): one that is
-#: installed takes the place "here on the device"
-SPEECH_TRIED = {"stt": speech.onnx_asr.PLUGIN, "tts": speech.PHOONNX}
+#: OpenVoiceOS' own ears for a device, not shipped (#492): installed, they
+#: take the place "here on the device"
+SPEECH_TRIED = {"stt": speech.onnx_asr.PLUGIN}
 
 
 def speech_options() -> str:

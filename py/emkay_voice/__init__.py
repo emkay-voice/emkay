@@ -1,5 +1,6 @@
-"""Emkay's voice and ears, as a control panel page (controlpanel.json): OpenVoiceOS' phoonnx
-(#490) and onnx-asr (#492), fetched and chosen there, and who speaks, Emkay or Emkayla (#494).
+"""Emkay's voice and ears, as a control panel page (controlpanel.json): who speaks with
+OpenVoiceOS' phoonnx, Emkay's voice (#490) - Emkay, Emkayla (#494) or a free voice - and its
+licence; OpenVoiceOS' onnx-asr (#492), fetched and chosen there.
 
 Answered by emkay_mobile/voice_page.py.
 

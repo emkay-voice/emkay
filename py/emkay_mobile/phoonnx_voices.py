@@ -1,13 +1,16 @@
-"""The voices Emkay speaks with through phoonnx (#490): Emkay or Emkayla (#494).
+"""The voices Emkay speaks with through phoonnx, its default TTS (#490): Emkay,
+Emkayla (#494) or a free voice.
 
 Emkay is Miro and Emkayla is Dii, OpenVoiceOS' own man and woman, so each of
 them is the same person in every language. Where one of them is missing, the
-voice in VOICES speaks: a man, about 60 MB, with a free licence. Without a list
-phoonnx takes its own choice, in Danish Supertonic, far too heavy for a browser.
+voice in VOICES speaks: a man, about 60 MB, with a free licence. "free" speaks
+with VOICES everywhere. Without a list phoonnx takes its own choice, in Danish
+Supertonic, far too heavy for a browser.
 
 Miro and Dii are CC BY-NC-ND 4.0, from TigreGotico: free to use, but a business
 has to ask them. The licences in VOICES are from the voices' own model cards;
 the licence field in phoonnx' list says MIT for many voices that are not.
+Emkay shows them (licence()) in its voice page, and the manual has them too.
 
 What the user has set in mycroft.conf (`voice`, `lang2voice`, `speaker`) wins.
 """
@@ -62,6 +65,24 @@ VOICES = {
     "nb": "piper/no_NO-talesyntese-medium-v2",
 }
 
+#: the licence of each voice, as its model card says
+LICENCES = {
+    "piper/fr_FR-upmc-medium": "CC BY-SA 4.0",
+    "piper_community/kirys79/it-IT_Giorgio": "CC BY 4.0",
+    "piper_community/itzune/eu-antton-medium-v2": "CC BY 4.0",
+    "hitz/ca_pau-vits": "Apache-2.0",
+    "proxectonos/brais": "MIT",
+}
+NC_ND = "CC BY-NC-ND 4.0"
+
+
+def licence(voice_id: str) -> str:
+    """The licence of a voice Emkay names: Miro and Dii are CC BY-NC-ND, the free ones mostly CC0."""
+    if voice_id.startswith("OpenVoiceOS/"):
+        return NC_ND
+    return LICENCES.get(voice_id, "CC0")
+
+
 #: who speaks, in a voice with more than one
 SPEAKERS = {"piper/fr_FR-upmc-medium": "pierre"}
 
@@ -70,20 +91,35 @@ SPEAKERS = {"piper/fr_FR-upmc-medium": "pierre"}
 PACE = {"OpenVoiceOS/phoonnx_da-DK_miro_espeak": 1.3}
 
 
+#: a free voice in every language
+WHO["free"] = {}
+
+
 def who(config, module: str) -> str:
-    """"emkay" or "emkayla", as the user chose."""
+    """"emkay", "emkayla" or "free", as the user chose."""
     chosen = str(((config.get("tts") or {}).get(module) or {}).get("who") or "").lower()
     return chosen if chosen in WHO else "emkay"
 
 
 def has(name: str, lang: str) -> bool:
-    """Does Emkay or Emkayla have a voice of their own in this language?"""
-    return (lang or "").split("-")[0].lower() in WHO.get(name, {})
+    """Does Emkay or Emkayla have a voice of their own in this language? (A free voice always.)"""
+    return name == "free" or (lang or "").split("-")[0].lower() in WHO.get(name, {})
+
+
+def voices_of(name: str) -> dict:
+    """{language: voice} for who speaks. Emkay speaks where Emkayla can't yet; "free" is VOICES."""
+    return dict(VOICES) if name == "free" else {**VOICES, **WHO["emkay"], **WHO[name]}
+
+
+def voice_for(lang: str, name: str = "emkay"):
+    """The voice for a language ("da-DK", "pt-BR"), or None where Emkay has none."""
+    voices, lang = voices_of(name), (lang or "").lower().replace("_", "-")
+    return voices.get(lang) or voices.get(lang.split("-")[0])
 
 
 def with_voices(config, module: str) -> dict:
     """A copy of the configuration where phoonnx knows Emkay's voices."""
-    voices = {**VOICES, **WHO["emkay"], **WHO[who(config, module)]}   # Emkay speaks where Emkayla can't yet
+    voices = voices_of(who(config, module))
     config = dict(config)
     tts = config["tts"] = dict(config.get("tts") or {})
     own = tts[module] = dict(tts.get(module) or {})

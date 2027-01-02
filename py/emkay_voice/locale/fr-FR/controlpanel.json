@@ -1,6 +1,6 @@
 {
  "ev.title": "La voix et les oreilles d'Emkay",
- "ev.intro": "Les voix et la reconnaissance vocale d'OpenVoiceOS, sur cet appareil. Elles sont nouvelles ici et à l'essai. La première fois, le téléchargement prend un moment.",
+ "ev.intro": "Emkay parle avec phoonnx d'OpenVoiceOS, ici sur cet appareil. En tant qu'Emkay, c'est Miro, le même homme dans toutes les langues ; en tant qu'Emkayla, c'est Dii. La première fois, la voix se télécharge pendant un moment. Les oreilles d'OpenVoiceOS peuvent être essayées plus bas.",
  "ev.voice": "La voix",
  "ev.ears": "Les oreilles",
  "ev.now": "Maintenant",
@@ -10,9 +10,10 @@
  "ev.get": "Télécharger",
  "ev.emkay": "Parler comme Emkay",
  "ev.emkayla": "Parler comme Emkayla",
- "ev.tts.what": "Téléchargez le programme une fois, puis choisissez qui parle.",
- "ev.tts.back": "Revenir à la voix d'avant",
  "ev.stt.what": "Téléchargez le programme une fois, puis choisissez de l'utiliser.",
  "ev.stt.use": "Écouter avec",
- "ev.stt.back": "Revenir aux oreilles d'avant"
+ "ev.stt.back": "Revenir aux oreilles d'avant",
+ "ev.free": "Parler avec une voix libre",
+ "ev.licence": "Licence",
+ "ev.nc": "Miro et Dii sont gratuits pour un usage privé, et pour les écoles et les clubs qui ne font pas payer. Qui fait payer ou vend, demande d'abord à TigreGotico, qui les a créés. Les voix libres peuvent être utilisées par tous."
 }

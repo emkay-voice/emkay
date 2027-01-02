@@ -1,5 +1,4 @@
-// The mouth follows the sounds (#499): with phoonnx, installed here with Emkay's
-// own pip, the voice tells how long each sound lasts (its durations as an output,
+// The mouth follows the sounds (#499): with phoonnx, Emkay's voice (#490), the voice tells how long each sound lasts (its durations as an output,
 // web/onnx-split.js), and the face's mouth is made from those sounds.
 //
 // For Danish and English it checks that
@@ -117,10 +116,6 @@ try {
   await until(`!!document.querySelector("#gui-web canvas")`, 60, "the face");
   // the screen's bridge welcomed before the worker is kept busy (pip): a welcome that times out is not tried again
   await until(`document.querySelector("#gui-web .link")?.classList.contains("up")`, 60, "the screen's bridge");
-  log(await py(`
-from emkay_mobile import pip, voice_page
-pip.run(["install", "--pre", voice_page.PACKAGE["tts"]], print_logs=False)
-"phoonnx installed"`));
 
   for (const lang of ["da-DK", "en-US"]) {
     const out = JSON.parse(await py(`

@@ -46,6 +46,21 @@ PROBES = [
         r'summary: readiness \{"done":true',
         r"ok   nothing held the worker for 12 s or more",
     ]),
+    # Emkay's voice is phoonnx (#490): Miro opens by itself on a fresh phone, in steps that
+    # leave room for a question, speaks with his sounds for the mouth, and shows his licence
+    ("voice_browser.mjs", {"PHONE": "1"}, [], [
+        r"ok   the voice is phoonnx, with nothing installed",
+        r"ok   and it is Miro",
+        r"ok   a question while the voice opens gets an answer",
+        r"ok   the voice opens by itself",
+        r"ok   the page said it was fetching the voice",
+        r"ok   no step of opening the voice held the worker",
+        r"ok   a sentence is spoken with it",
+        r"ok   with its sounds for the mouth",
+        r"ok   the voice page shows Miro's licence",
+        r"ok   no speech server was asked",
+        r"all ok",
+    ]),
     # ⚙ on the screen (#373, #383): the pinned pages, the whole menu with the OVOS control panel last,
     # a described page drawn, and the panel itself in a page without its own header
     ("settings_browser.mjs", {}, [], [
@@ -65,8 +80,8 @@ PROBES = [
         r"wake step shown: false",              # browser-honest wizard
         r"guide on the screen: true",           # the guide on the screen like the rest (#373)
         # Emkay as a distribution of the panel (boot.py DISTRIBUTION): its
-        # own recommendations (Whisper and Piper in the browser) and store
-        r"setup text:[\s\S]*ovos-stt-plugin-whisper-browser[\s\S]*ovos-tts-plugin-piper-browser",
+        # own recommendations (Whisper and phoonnx in the browser) and store
+        r"setup text:[\s\S]*ovos-stt-plugin-whisper-browser[\s\S]*ovos-tts-plugin-phoonnx",
         r'/api/stores: \{"stores":\[\{"name":"Emkay"',   # the panel shows a store by its name
     ]),
     ("lang_browser.mjs", {"PHONE_LANG": "da-DK"}, [], [
@@ -202,14 +217,13 @@ PROBES = [
         r'"ovos-audio-transformer-plugin-overheard-manners": \{"ready": true',
         r'"window_ms": [0-9]+, "pronunciations": [1-9]',     # its model really runs (one 1.5 s window, ms)
     ]),
-    # phoonnx (#490), OpenVoiceOS' new TTS: not shipped, installed here with
-    # Emkay's own pip, and it speaks on the phone with onnxruntime-web
+    # phoonnx (#490), OpenVoiceOS' TTS, is Emkay's voice: it speaks on the phone with
+    # onnxruntime-web, as Emkay (Miro) and Emkayla (Dii)
     ("py_browser.mjs", {"ASYNC": "1", "PY": """
 import time, wave
-from emkay_mobile import boot, pip, speech, voice_page
+from emkay_mobile import boot, speech
 from ovos_config import Configuration
-pip.run(["install", "--pre", voice_page.PACKAGE["tts"]], print_logs=False)
-boot.write_user_config({"tts": {"module": "ovos-tts-plugin-phoonnx"}})
+assert Configuration()["tts"]["module"] == "ovos-tts-plugin-phoonnx"
 Configuration.reload(); speech.reload()
 def seconds(text):
     speech._get_tts(text, "/tmp/phoonnx.wav", "en-US")
@@ -313,14 +327,15 @@ said = ("start karaoke", "start some breathing exercises", "play some jazz", "st
         r"play some jazz: media \| start the radio: media \| play the news: media \| play p3: media \| start playing music: media",
         r"put on some music: media \| turn on the light: a skill \| when does it start getting dark: a skill",      # #440
     ]),
-    # its voice and ears in the control panel (emkay_voice): not fetched, so "Fetch it" is offered
+    # its voice and ears in the control panel (emkay_voice): Emkay speaks, with Miro's licence;
+    # the ears are not fetched, so "Fetch it" is offered
     ("py_browser.mjs", {"PY": """
 from emkay_mobile import voice_page
 import importlib.metadata
 s = voice_page.state()
-f"page {importlib.metadata.version('emkay-voice') != ''} get {s['tts_get']} {s['stt_get']} emkayla {not s['only_emkay']} now {s['tts_now']}"
+f"page {importlib.metadata.version('emkay-voice') != ''} get {s['stt_get']} emkayla {s['say_emkayla']} free {s['say_free']} now {s['tts_now']} licence {s['tts_licence']} nc {s['tts_nc']}"
 """}, [], [
-        r"page True get True True emkayla True now ovos-tts-plugin-piper-browser",
+        r"page True get True emkayla True free True now Emkay licence CC BY-NC-ND 4\.0 \(pipertts_en-US_miro\) nc True",
     ]),
     # taps (#279): the face and pages that only show something listen; a
     # page with controls of its own keeps its taps

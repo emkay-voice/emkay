@@ -46,7 +46,7 @@ const KEY = "emkay-hivemind";
 const BROWSER_STT = "ovos-stt-plugin-browser";
 const WHISPER_STT = "ovos-stt-plugin-whisper-browser";
 
-/** As ovos-tts-plugin-piper-browser's VOICES and ovos-stt-plugin-whisper-browser's MODELS. */
+/** Piper's voices (piper.js), as Emkay had them before phoonnx (#490); and ovos-stt-plugin-whisper-browser's MODELS. */
 const VOICES = {
   "en-us": "en_US-joe-medium", "en-gb": "en_US-joe-medium", "da-dk": "da_DK-talesyntese-medium",
   "de-de": "de_DE-thorsten-medium", "es-es": "es_ES-davefx-medium", "fr-fr": "fr_FR-siwis-medium",
@@ -562,8 +562,10 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     if (sp) {
       try { wav = await houseVoice(sp, text, l); } catch (e) { console.warn("[emkay] the house's voice – the phone's instead", e); }
     }
-    // the house's voice here too, when the house couldn't answer
-    const voice = voiceOf(settings.speech, l);
+    // the house's voice here too, when the house couldn't answer – if it is a Piper voice:
+    // a house with phoonnx names Emkay's (OpenVoiceOS/…_miro), which piper.js can't open
+    const house = voiceOf(settings.speech, l);
+    const voice = house && !house.includes("/") ? house : voiceFor(l) || voiceFor(lang);
     if (!wav && !voice) return console.warn(`[emkay] no Piper voice for ${l}`);
     try {
       if (!wav) wav = await (await import("../piper.js")).synth(text, voice);

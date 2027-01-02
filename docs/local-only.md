@@ -10,7 +10,7 @@ state is kept, so it lasts across restarts. (#23)
 | | online (default) | local only |
 |---|---|---|
 | speech recognition | what you chose; by default `ovos-stt-plugin-whisper-browser` (Whisper, or Røst for Danish, in the phone), with OpenVoiceOS' servers as the fallback | `ovos-stt-plugin-whisper-browser`, no fallback: it waits for its model |
-| voice | what you chose; by default `ovos-tts-plugin-piper-browser` (Piper in the phone), with the servers as the fallback | `ovos-tts-plugin-piper-browser`, no fallback |
+| voice | what you chose; by default `ovos-tts-plugin-phoonnx` (phoonnx in the phone), with the servers as the fallback | `ovos-tts-plugin-phoonnx`, no fallback |
 | network | everything (skills reach their services) | refused, except Emkay's own site and GET downloads of the models and voices above |
 
 With the defaults, speech already stays on the phone; local only also

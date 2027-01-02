@@ -8,9 +8,9 @@
 //   * onnxruntime-web, which Emkay already ships for the wake word (ort/)
 //   * the voice itself, from rhasspy's piper-voices on Hugging Face, only
 //     when that voice is chosen, and kept in the Cache API afterwards
-// The OVOS side is ovos-tts-plugin-piper-browser (its own package),
-// which calls synth() through JSPI and gets a WAV back, as a device's
-// ovos-tts-plugin-piper writes one.
+// Emkay's own OVOS speaks with phoonnx (#490). This is the voice of a phone
+// whose brain is a house or Home Assistant (web/brains/), where no OVOS runs
+// in the page, and the browser tests make the sentences they hear with it.
 
 import { LEAN, oneAtATime } from "./model-queue.js";
 import { open as openSplit } from "./onnx-split.js";
