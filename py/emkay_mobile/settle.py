@@ -64,7 +64,11 @@ def state() -> dict:
 
 
 def wait_for(what: str, done):
-    """Emkay is not ready until done() is true (looked at every _LOOK s)."""
+    """Emkay is not ready until done() is true (looked at every _LOOK s).
+    Once Emkay has been ready this start, it does nothing: a voice changed in
+    the settings later is the model note's business, not the start's."""
+    if _started and _ready:
+        return
     _waiting[what] = time.monotonic()
     _checks[what] = done
     _say()
