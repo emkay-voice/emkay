@@ -48,14 +48,36 @@ ws.onmessage = (e) => {
   if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); }
   else if (m.method === "Fetch.requestPaused") serveGuiWeb(m.params);
 };
+/**
+ * GUI_WEB, the service worker's requests too: it takes charge of the page at once and fetches the screen's files
+ * itself. On the browser's own connection every new worker is held at its start until it is watched.
+ */
+async function watchWorkers() {
+  const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  const bws = new WebSocket(version.webSocketDebuggerUrl);
+  await new Promise((r) => (bws.onopen = r));
+  let n = 0;
+  const bsend = (method, params = {}, sessionId) => bws.send(JSON.stringify({ id: ++n, method, params, ...(sessionId && { sessionId }) }));
+  bws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.method === "Target.attachedToTarget") {
+      const { sessionId, targetInfo } = m.params;
+      if (targetInfo.type === "service_worker") bsend("Fetch.enable", { patterns: [{ urlPattern: "*/gui-web/*" }] }, sessionId);
+      bsend("Runtime.runIfWaitingForDebugger", {}, sessionId);
+    } else if (m.method === "Fetch.requestPaused") serveGuiWeb(m.params, (method, params) => bsend(method, params, m.sessionId));
+  };
+  bsend("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: "service_worker" }] });
+}
+
 /** GUI_WEB: the screen's files from a local build, the rest as it is. */
 const TYPES = { js: "text/javascript", css: "text/css", json: "application/json", png: "image/png", svg: "image/svg+xml" };
-function serveGuiWeb({ requestId, request }) {
+function serveGuiWeb({ requestId, request }, reply = send) {
   const file = `${process.env.GUI_WEB}/${new URL(request.url).pathname.split("/gui-web/").pop()}`;
-  if (!existsSync(file)) return send("Fetch.continueRequest", { requestId });
-  send("Fetch.fulfillRequest", { requestId, responseCode: 200, body: readFileSync(file).toString("base64"),
+  if (!existsSync(file)) return reply("Fetch.continueRequest", { requestId });
+  reply("Fetch.fulfillRequest", { requestId, responseCode: 200, body: readFileSync(file).toString("base64"),
     responseHeaders: [{ name: "Content-Type", value: TYPES[file.split(".").pop()] || "application/octet-stream" },
-      { name: "Cache-Control", value: "no-store" }] });
+      { name: "Cache-Control", value: "no-store" }, { name: "Cross-Origin-Resource-Policy", value: "cross-origin" }] });
+  log(`  the screen's ${file.split("/").pop()} from GUI_WEB`);
 }
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const js = async (expression) => {
@@ -84,9 +106,9 @@ try {
   await send("Runtime.enable");
   await send("Page.enable");
   if (process.env.GUI_WEB) {
-    await send("Network.enable");
-    await send("Network.setBypassServiceWorker", { bypass: true });
+    // the page's own requests (a fresh profile: the service worker, which makes up some of Emkay's files, isn't in charge yet)
     await send("Fetch.enable", { patterns: [{ urlPattern: "*/gui-web/*" }] });
+    await watchWorkers();
     log(`the screen from ${process.env.GUI_WEB}`);
   }
   await send("Page.navigate", { url });
@@ -152,7 +174,7 @@ json.dumps({"voice": voice.model_path.split("/")[-1], "seconds": seconds,
     const startOf = (i) => out.sounds.slice(0, i).reduce((n, [, d]) => n + d, 0);
     const index = (sound) => out.sounds.findIndex(([s]) => s.replace(/[ˈˌː]/g, "") === sound);
     const during = (list, sound) => { const i = index(sound); if (i < 0) return null;
-      const t = startOf(i) + out.sounds[i][1] / 2;
+      const t = startOf(i) + out.sounds[i][1] / 2 - 0.04;   // the mouth comes 40 ms before its sound
       return list.find(([, end]) => t < end)?.[0]; };
     const at = (sound) => during(out.visemes, sound);
     const has = (sound) => out.phonemes.some(([s]) => s.replace(/[ˈˌːʔ]/g, "") === sound);
