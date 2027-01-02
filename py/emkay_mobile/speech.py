@@ -21,6 +21,8 @@ import re
 import tempfile
 import time
 
+from . import onnx_asr
+
 _stt = None
 _tts = None
 _post_audio = None   # callable(wav_bytes, meta_dict) into the page
@@ -42,8 +44,11 @@ _names = {"stt": None, "tts": None}
 def stt():
     global _stt
     if _stt is None:
-        from ovos_plugin_manager.stt import OVOSSTTFactory
-        _stt = OVOSSTTFactory.create(_config())
+        if _config().get("stt", {}).get("module") == onnx_asr.PLUGIN:
+            _stt = onnx_asr.create(_config())
+        else:
+            from ovos_plugin_manager.stt import OVOSSTTFactory
+            _stt = OVOSSTTFactory.create(_config())
         _names["stt"] = _config().get("stt", {}).get("module")
     return _stt
 
@@ -52,13 +57,23 @@ def tts():
     global _tts
     if _tts is None:
         from ovos_plugin_manager.tts import OVOSTTSFactory
-        _tts = OVOSTTSFactory.create(_config())
+        if _config().get("tts", {}).get("module") == PHOONNX:
+            from . import hub_cache, phoonnx_voices
+            hub_cache.install()
+            phoonnx_voices.sounds_in_sessions()
+            _tts = phoonnx_voices.tell_sounds(phoonnx_voices.set_pace(phoonnx_voices.name_speakers(
+                OVOSTTSFactory.create(phoonnx_voices.with_voices(_config(), PHOONNX)))))
+        else:
+            _tts = OVOSTTSFactory.create(_config())
         _names["tts"] = _config().get("tts", {}).get("module")
     return _tts
 
 
+#: OpenVoiceOS' TTS, Emkay's voice on the device (#490; phoonnx_voices.py)
+PHOONNX = "ovos-tts-plugin-phoonnx"
+
 #: the plugins that run on the device itself; anything else talks to a server
-_ON_DEVICE = ("ovos-stt-plugin-whisper-browser", "ovos-tts-plugin-piper-browser")
+_ON_DEVICE = ("ovos-stt-plugin-whisper-browser", PHOONNX, onnx_asr.PLUGIN)
 
 
 def _keep_previous(what: str) -> bool:
@@ -143,8 +158,8 @@ def servers_meanwhile(on: bool = True, remember: str = ""):
 
 def jspi() -> bool:
     """True when this browser has JavaScript Promise Integration (worker.js
-    emkayJSPI). Whisper and Piper on the device wait for whisper.js and
-    piper.js (pyodide's run_sync), which needs it: without it (Safari before
+    emkayJSPI). Whisper and phoonnx on the device wait for whisper.js and
+    onnxruntime-web (pyodide's run_sync), which needs it: without it (Safari before
     27, for one) they can't run at all, however long one waits. Outside a
     browser (tests) there is nothing to miss."""
     try:
@@ -173,7 +188,7 @@ def blocked_parts() -> list:
 
 def _check_browser(what: str):
     """Raise NoJSPI before the device's own plugin is even made or called
-    where the browser can't run it: Whisper and Piper start downloading their
+    where the browser can't run it: Whisper and phoonnx start downloading their
     model on first use, which here would only cost data and memory."""
     if _blocked(what):
         raise NoJSPI(f"this browser can't run {what} on the device (no JSPI)")
@@ -182,7 +197,7 @@ def _check_browser(what: str):
 def _reason(what: str, lang: str) -> str:
     """Why the device's own plugin can't do it: "browser" when this browser
     can't run Emkay's speech on the device at all (no JSPI), "language" when
-    Emkay has no model on the device for this language at all (a Piper voice,
+    Emkay has no model on the device for this language at all (a voice,
     a Whisper language), else "loading" (still downloading, or the download
     failed)."""
     cfg = _config().get(what, {})
@@ -190,9 +205,9 @@ def _reason(what: str, lang: str) -> str:
         return "browser"
     base = (lang or "en").split("-")[0].lower()
     try:
-        if what == "tts" and cfg.get("module") == "ovos-tts-plugin-piper-browser":
-            from ovos_tts_plugin_piper_browser import voice_for
-            if not voice_for(lang):
+        if what == "tts" and cfg.get("module") == PHOONNX:
+            from . import phoonnx_voices
+            if not phoonnx_voices.voice_for(lang):
                 return "language"
         if what == "stt" and cfg.get("module") == "ovos-stt-plugin-whisper-browser":
             from ovos_stt_plugin_whisper_browser import LANGUAGES, MODELS
@@ -273,13 +288,15 @@ def _for(engine, utterance: str) -> str:
 def _get_tts(utterance, path, lang):
     """The configured TTS; if it fails, the plugin from before the last
     settings change, else a stand-in (_stand_in), as ovos-audio does with its
-    fallback. A plugin that runs on the phone (Piper) can fail where a server
+    fallback. A plugin that runs on the phone (phoonnx) can fail where a server
     plugin does not: its voice still downloading, no network for that first
     download, a language it has no voice for. With no stand-in it raises
     SpeechNotReady."""
     global _fallback
     try:
         _check_browser("tts")
+        if _voice_state == "opening" and _config().get("tts", {}).get("module") == PHOONNX:
+            raise RuntimeError("the voice is still being fetched and opened")
         engine = tts()
         out = engine.get_tts(_for(engine, utterance), path, lang=lang)
         _previous["tts"] = None      # the new one works: the old one can go
@@ -310,7 +327,7 @@ def reload(keep_previous: bool = False):
     settings change: settings_changed()); without it they go at once (local
     only switches to plugins that wait for their models instead).
     """
-    global _stt, _tts, _dialog_tx, _tts_tx, _fallback, _stt_fallback
+    global _stt, _tts, _dialog_tx, _tts_tx, _fallback, _stt_fallback, _whisper, _voice_state
     if keep_previous:
         for what, cur in (("stt", _stt), ("tts", _tts)):
             if cur is not None:
@@ -319,13 +336,89 @@ def reload(keep_previous: bool = False):
         _previous["stt"] = _previous["tts"] = None
         _previous_names["stt"] = _previous_names["tts"] = None
     _interim_said.clear()
-    _stt = _tts = _fallback = _stt_fallback = None
+    _stt = _tts = _fallback = _stt_fallback = _whisper = None
+    _voice_state = None              # the next prewarm opens the voice the settings name now
     for service in (_dialog_tx, _tts_tx):
         try:
             service and service.shutdown()
         except Exception:
             pass
     _dialog_tx = _tts_tx = None
+
+
+#: phoonnx' voice: None (not opened yet), "opening" (the steps below), "open" or "failed"
+_voice_state = None
+_voice_round = 0      # one more for each opening: a step of an earlier one is skipped
+
+
+def _voice_steps():
+    """Opening phoonnx' voice, in steps with room between them for the page and the bus (#505):
+    phoonnx itself, the engine, the model (fetched by the page into the browser's cache, then
+    opened by onnxruntime-web; both waits let the rest run), one inference, and one sentence,
+    which reads the text frontend's tables. Each piece of Python is short; together they are
+    what the first sentence used to pay."""
+    def phoonnx_itself():
+        import phoonnx.opm  # noqa: F401 - the import is the work
+
+    def engine():
+        tts()
+
+    def model():
+        _tts.get_model(_tts.voice_info.voice_id)
+
+    def inference():
+        _tts.get_model(_tts.voice_info.voice_id).warmup()
+
+    def sentence():
+        path = os.path.join(tempfile.gettempdir(), "emkay-voice-warm.wav")
+        _tts.get_tts(".", path, lang=_config().get("lang", "en-US"))
+        os.remove(path)
+
+    return [phoonnx_itself, engine, model, inference, sentence]
+
+
+def _timed(name, fn):
+    try:
+        from .browser import _timed as timed
+    except ImportError:          # not in a browser (tests)
+        return fn()
+    return timed(name, fn)
+
+
+def _open_phoonnx():
+    """Fetch and open phoonnx' voice now, not at the first sentence, without holding the worker
+    (#505): settle runs the steps and the page says "Fetching the voice…" until it is open. A
+    sentence meanwhile is shown as text (_get_tts: SpeechNotReady)."""
+    global _voice_state, _voice_round
+    if _voice_state in ("opening", "open"):
+        return
+    from . import settle
+    _voice_state = "opening"
+    _voice_round += 1
+    this = _voice_round
+    t0 = time.monotonic()
+
+    def done(_seconds):
+        global _voice_state
+        if _voice_state == "opening" and _voice_round == this:
+            _voice_state = "open"
+            print(f"[emkay] the voice is open, {time.monotonic() - t0:.1f} s after it began")
+
+    steps = []
+    for step in _voice_steps():
+        def guarded(step=step):
+            global _voice_state
+            if _voice_state != "opening" or _voice_round != this:   # failed, or the settings changed
+                return
+            try:
+                _timed(f"the voice: {step.__name__}", step)    # by its name in browser.SLOW_WORK
+            except Exception as e:  # noqa: BLE001 - said, and the voice is tried again at the next sentence
+                _voice_state = "failed"
+                print(f"[emkay] tts prewarm ({step.__name__}): {e!r}")
+        guarded.__name__ = f"voice: {step.__name__}"
+        steps.append(guarded)
+    settle.wait_for("voice", lambda: _voice_state != "opening")
+    settle.in_steps("the voice", steps, done=done, only_when_quiet=False)
 
 
 def prewarm():
@@ -351,14 +444,16 @@ def prewarm():
             model = plugin_cfg.get("model") \
                 or model_for(lang.split("-")[0].lower(), bool(plugin_cfg.get("light")))   # boot.py v17
             js.emkayWhisper.ready(model)          # starts the download; not awaited
+        elif stt_cfg.get("module") == onnx_asr.PLUGIN:
+            model = onnx_asr.model_for(lang)
+            if model and not onnx_asr.chosen_by_user(cfg, lang):
+                import asyncio
+                asyncio.ensure_future(_open_onnx_asr(model))
     except Exception as e:
         print(f"[emkay] stt prewarm: {e!r}")
     try:
-        if tts_cfg.get("module") == "ovos-tts-plugin-piper-browser":
-            from ovos_tts_plugin_piper_browser import voice_for
-            voice = (tts_cfg.get("ovos-tts-plugin-piper-browser") or {}).get("voice") or voice_for(lang)
-            if voice:
-                js.emkayPiper.ready(voice)
+        if tts_cfg.get("module") == PHOONNX:
+            _open_phoonnx()
     except Exception as e:
         print(f"[emkay] tts prewarm: {e!r}")
 
@@ -378,6 +473,45 @@ def transcribe(pcm16: bytes, sample_rate: int = 16000, lang: str = None) -> str:
 _stt_fallback = None
 
 
+_whisper = None
+
+
+def _onnx_asr_ears(lang):
+    """With onnx-asr chosen: Whisper for a language it has no model for here,
+    None for the plugin itself - once its model is here (RuntimeError until then)."""
+    global _whisper
+    cfg = _config()
+    if cfg.get("stt", {}).get("module") != onnx_asr.PLUGIN:
+        return None
+    if not onnx_asr.serves(cfg, lang):
+        if _whisper is None:
+            from ovos_plugin_manager.stt import OVOSSTTFactory
+            name = "ovos-stt-plugin-whisper-browser"
+            _whisper = OVOSSTTFactory.create({"stt": {"module": name, name: cfg["stt"].get(name, {})}, "lang": lang})
+        return _whisper
+    home = cfg.get("lang", "en-US")
+    model = onnx_asr.model_for(home)
+    if _stt is None and model and not onnx_asr.chosen_by_user(cfg, home):
+        from pyodide.ffi import run_sync
+        if not run_sync(onnx_asr.ready(model)) and not cfg["stt"].get(onnx_asr.PLUGIN, {}).get("wait_for_download"):
+            raise RuntimeError(f"the speech model {model['repo']} is still downloading")
+    return None
+
+
+async def _open_onnx_asr(model):
+    """Fetch the model, then open it, so the first sentence doesn't wait for it."""
+    import asyncio
+    for _ in range(1200):
+        if await onnx_asr.ready(model):
+            break
+        await asyncio.sleep(1)
+    try:
+        from ovos_plugin_manager.utils.audio import AudioData
+        stt().execute(AudioData(bytes(16000), 16000, 2), language=_config().get("lang"))   # half a second of nothing
+    except Exception as e:
+        print(f"[emkay] stt prewarm: {e!r}")
+
+
 def _execute_stt(audio, lang):
     """The configured STT; if it fails, the plugin from before the last
     settings change, else `stt.fallback_module`, as ovos-dinkum-listener does. A plugin that runs on the phone (Whisper)
@@ -385,7 +519,7 @@ def _execute_stt(audio, lang):
     global _stt_fallback
     try:
         _check_browser("stt")
-        text = stt().execute(audio, language=lang)
+        text = (_onnx_asr_ears(lang) or stt()).execute(audio, language=lang)
         _previous["stt"] = None      # the new one works: the old one can go
         return text
     except Exception as e:
@@ -672,11 +806,17 @@ def on_speak(message):
     seconds = _wav_seconds(data)
     utterance = _ssml(utterance)[0]   # the caption and the mouth: the words, without markup
     visemes = None
-    if phonemes and not _blocked("tts"):   # a stand-in spoke: don't make Piper for its visemes
+    if phonemes and not _blocked("tts"):   # a stand-in spoke: don't make the voice for its visemes
         try:
             visemes = [[str(c), float(d)] for c, d in tts().viseme(phonemes)]
         except Exception:
             visemes = None
+        try:   # the sounds themselves, for the faces that draw more than seven mouths (#503)
+            sounds = getattr(tts(), "phonemes", None)
+            if visemes and sounds:
+                _sounds[ident] = [[str(n), float(d)] for n, d in sounds(phonemes)]
+        except Exception:
+            pass
     visemes = visemes or text_visemes(utterance, seconds)
     _pending[ident] = message
     print(f"[emkay] tts {time.time() - t:.1f}s for {seconds:.1f}s of audio")
@@ -692,22 +832,30 @@ except ImportError:  # pragma: no cover
                                       "recognizer_loop:audio_output_end")
 
 
+#: the sounds of a sentence that is waiting to be played: {ident: [[IPA, end], ...]} (mouth.py)
+_sounds = {}
+
+
 def playback_started(ident: str, visemes=None):
     from ovos_bus_client.message import Message
     msg = _pending.get(ident) or Message("speak")
+    sounds = _sounds.pop(ident, None)
     from . import boot
     # the same message ovos-audio's PlaybackService sends (ovos-spec-tools);
     # ovos-media ducks the music on it, the face animates on it
     boot.bus().emit(msg.forward(_OUTPUT_STARTED))
     if visemes:
-        boot.bus().emit(msg.forward("enclosure.mouth.viseme_list",
-                                    {"start": time.time(), "visemes": visemes}))
+        data = {"start": time.time(), "visemes": visemes}
+        if sounds:   # next to the codes, which a Mark II and the house draw as before
+            data["phonemes"] = sounds
+        boot.bus().emit(msg.forward("enclosure.mouth.viseme_list", data))
 
 
 def playback_ended(ident: str):
     from . import boot
     from ovos_bus_client.message import Message
     msg = _pending.pop(ident, None) or Message("speak")
+    _sounds.pop(ident, None)
     boot.bus().emit(msg.forward(_OUTPUT_ENDED))
     if msg.data.get("expect_response") or msg.data.get("listen"):   # a queued sound says "listen"
         boot.bus().emit(msg.forward("mycroft.mic.listen"))
@@ -721,7 +869,7 @@ def _once(m):
 
     The bus runs handlers one after the other, so the mirror arrives after
     on_speak() returns, which takes as long as the TTS: seconds the first
-    time, or while a Piper voice downloads. The window is therefore counted
+    time, or while a voice downloads. The window is therefore counted
     from when the sentence was handled, not from when it arrived; counted
     from the start, a slow TTS let the mirror through and the answer was
     said twice."""

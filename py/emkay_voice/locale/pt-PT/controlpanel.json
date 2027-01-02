@@ -1,0 +1,19 @@
+{
+ "ev.title": "A voz e os ouvidos do Emkay",
+ "ev.intro": "O Emkay fala com o phoonnx do OpenVoiceOS, aqui neste dispositivo. Como Emkay é o Miro, o mesmo homem em todas as línguas; como Emkayla é a Dii. Da primeira vez, a voz demora algum tempo a descarregar. Os ouvidos do OpenVoiceOS podem ser experimentados abaixo.",
+ "ev.voice": "A voz",
+ "ev.ears": "Os ouvidos",
+ "ev.now": "Agora",
+ "ev.busy": "A transferir. Demora um minuto ou dois.",
+ "ev.only": "Nesta língua só existe por agora a voz do Emkay, não a da Emkayla.",
+ "ev.failed": "Não funcionou",
+ "ev.get": "Transferir",
+ "ev.emkay": "Falar como Emkay",
+ "ev.emkayla": "Falar como Emkayla",
+ "ev.stt.what": "Transfira o programa uma vez e escolha usá-lo.",
+ "ev.stt.use": "Ouvir com ele",
+ "ev.stt.back": "Voltar aos ouvidos de antes",
+ "ev.free": "Falar com uma voz livre",
+ "ev.licence": "Licença",
+ "ev.nc": "O Miro e a Dii são gratuitos para uso privado e para escolas e clubes que não cobram. Quem cobrar ou vender, pergunta primeiro à TigreGotico, que os criou. As vozes livres podem ser usadas por todos."
+}

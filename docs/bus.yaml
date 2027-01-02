@@ -18,6 +18,8 @@ emits:
   emkay.listen_mode:
     when: tells the page the listening mode (wakeword, hybrid, continuous, sleeping)
     data: '{mode}'
+  ovos.listener.awoken:
+    when: 'Emkay wakes up again after "go to sleep" (naptime), as ovos-dinkum-listener says it; the bus mirrors it as mycroft.awoken'
   emkay.speech.interim:
     when: speech fell back to another plugin while a model loads – the page shows which
     data: '{module, using, what}'
@@ -120,6 +122,10 @@ emits:
     when: 'the page has started, where the x-ray is: a screen that can show it is here'
     data: '{id, on}'
 listens:
+  ovos.listener.sleep:
+    does: 'puts the listener to sleep (naptime''s "go to sleep"; the bus mirrors the old recognizer_loop:sleep): a spoken sentence only wakes it, typed ones go to OVOS as always'
+  recognizer_loop:wake_up:
+    does: wakes the listener, back to its listening mode, and says ovos.listener.awoken – also when it was not asleep
   complete_intent_failure:
     does: shows in "what happened" that no skill understood the sentence
   configuration.cache.clear:

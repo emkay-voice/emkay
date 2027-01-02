@@ -13,8 +13,7 @@
 //     Face the first time, kept in the browser's cache afterwards
 //
 // The OVOS side is ovos-stt-plugin-whisper-browser (its own package), which
-// calls transcribe() through JSPI, as ovos-tts-plugin-piper-browser calls
-// web/piper.js.
+// calls transcribe() through JSPI, as phoonnx calls onnxruntime-web (ortshim.js).
 
 import { LEAN, oneAtATime } from "./model-queue.js";
 import { split } from "./onnx-split.js";

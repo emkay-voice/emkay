@@ -100,8 +100,8 @@ globalThis.emkayNet.setLocalOnly = (on) => {
   speechWorker?.postMessage({ kind: "local-only", on: !!on });
 };
 
-// Piper TTS (web/piper.js), for ovos-tts-plugin-piper-browser through `js`;
-// loaded the first time a Piper voice speaks
+// Piper TTS (web/piper.js) through `js`. Emkay's own OVOS speaks with phoonnx
+// (#490); the browser tests make the sentences they hear with this
 globalThis.emkayPiper = {
   // speed: 1 is normal, 0.8 a little slower (SSML <prosody rate>, emkay-voice/blocks#3)
   synth: (text, voice, speaker, speed) => speechCall("piper", "synth", [String(text), String(voice), Number(speaker ?? 0), Number(speed ?? 1) || 1]),
@@ -122,9 +122,16 @@ globalThis.emkayWhisper = {
 // ONNX models for Python plugins (py/emkay_mobile/shims/onnxruntime, web/ortshim.js):
 // copies, now, of what may be views into Pyodide's memory
 globalThis.emkayOrt = {
-  create: (bytes) => { const own = bytes.slice(); return speechCall("ort", "create", [own], [own.buffer]); },
+  create: (bytes, durations) => { const own = bytes.slice(); return speechCall("ort", "create", [own, !!durations], [own.buffer]); },
+  release: (id) => { speechCall("ort", "release", [id]).catch(() => {}); },
   run: (id, names, feeds) => speechCall("ort", "run", [id, [...names],
     [...feeds].map((f) => ({ name: f.name, type: f.type, dims: [...f.dims], data: f.data.slice() }))]),
+};
+
+// Hugging Face files for Python plugins, kept in the browser's cache (py/emkay_mobile/hub_cache.py, web/hub.js)
+globalThis.emkayHub = {
+  get: (url, name, what) => speechCall("hub", "get", [String(url), String(name), String(what ?? "tts")]),
+  ready: (urls, name) => speechCall("hub", "ready", [[...urls].map(String), String(name)]),
 };
 
 // Machine translation for Emkay Dev's "Add language" (web/mt.js), for
@@ -507,6 +514,7 @@ const commands = {
   activity_setup: () => JSON.parse(main.activity_setup()),
   /** The last sentences step by step, for the x-ray (xray.js, ovos-xray). */
   xray_turns: () => JSON.parse(main.xray_turns()),
+  readiness: () => JSON.parse(main.readiness()),   // what Emkay still waits for before it can answer (settle.py)
   /** The code behind one step of a sentence ("Show the code", depth 2). */
   xray_code: ({ turn, part }) => JSON.parse(main.xray_code(turn || "", part)),
   /** A sentence's recorded code ("Follow the code", depth 3), and recording on or off. */

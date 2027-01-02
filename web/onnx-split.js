@@ -20,6 +20,12 @@
 // open() does that for onnxruntime-web directly (piper.js, mt.js, ortshim.js);
 // whisper.js uses split() under transformers.js.
 //
+// With { durations: true } the graph also gets the voice's sound lengths as an
+// output (#499). Every VITS voice (Piper, phoonnx) rounds them with one Ceil
+// node; its output becomes the graph's last output, as phoonnx' own
+// `add-alignment` does with the onnx package. A model with no Ceil, or more
+// than one, is left as it is.
+//
 // Only the protobuf fields that can hold tensors are walked (onnx.proto3):
 //   ModelProto     7 graph, 25 functions
 //   GraphProto     1 node, 5 initializer
@@ -91,10 +97,34 @@ function concat(parts) {
   return out;
 }
 
-/** The message [start, end) of `kind`, rewritten: a list of byte pieces. */
-async function message(r, start, end, kind, location, moved) {
+const decode = new TextDecoder();
+/** The name (field 1) of a ValueInfoProto. */
+function nameOf(bytes) {
+  let pos = 0;
+  while (pos < bytes.length) {
+    let tag = 0, mul = 1, b;
+    do { b = bytes[pos++]; tag += (b & 0x7f) * mul; mul *= 128; } while (b & 0x80);
+    const wire = tag & 7;
+    if (wire === 0) { while (bytes[pos++] & 0x80); continue; }
+    if (wire === 1) { pos += 8; continue; }
+    if (wire === 5) { pos += 4; continue; }
+    let len = 0; mul = 1;
+    do { b = bytes[pos++]; len += (b & 0x7f) * mul; mul *= 128; } while (b & 0x80);
+    if (tag === 1 * 8 + 2) return decode.decode(bytes.subarray(pos, pos + len));
+    pos += len;
+  }
+  return "";
+}
+
+/**
+ * The message [start, end) of `kind`, rewritten: a list of byte pieces.
+ * `top`: this is the model's own graph, or one of its nodes; `seen` gathers
+ * their op types, node outputs and graph outputs (for durations).
+ */
+async function message(r, start, end, kind, location, moved, seen = null, top = false) {
   const fields = kind === "model" ? MODEL : KINDS[kind] || {};
   const pieces = [];
+  const node = kind === "node" && top ? { op: "", out: [] } : null;
   let raw = null, external = false;
   let pos = start;
   while (pos < end) {
@@ -112,11 +142,21 @@ async function message(r, start, end, kind, location, moved) {
       pos += len;
       if (kind === "tensor" && field === 9 && len >= MIN) { raw = [body, len]; continue; }   // not read
       if (kind === "tensor" && field === 13) external = true;
+      if (seen && (node || (kind === "graph" && top && field === 12))) {
+        await r.need(body, len);
+        const b = r.bytes(body, len);
+        if (node && field === 4) node.op = decode.decode(b);
+        else if (node && field === 2) node.out.push(decode.decode(b));
+        else if (!node) seen.outputs.add(nameOf(b));
+      }
       const inner = fields[field];
       if (inner) {
-        const sub = await message(r, body, pos, inner, location, moved);
+        // the model's graph and that graph's nodes are "top"; functions and subgraphs are not
+        const down = seen && ((kind === "model" && field === 7) || (kind === "graph" && top && field === 1));
+        const sub = await message(r, body, pos, inner, location, moved, seen, !!down);
         const size = sub.reduce((n, p) => n + p.length, 0);
-        pieces.push(putVarint(tag), putVarint(size), ...sub);
+        pieces.push(putVarint(tag), putVarint(size));
+        for (const p of sub) pieces.push(p);         // one by one: a big graph's pieces are too many arguments for a worker's stack
         continue;
       }
     } else {
@@ -124,6 +164,14 @@ async function message(r, start, end, kind, location, moved) {
     }
     await r.need(at, pos - at);
     pieces.push(r.bytes(at, pos - at));
+  }
+  if (node?.op === "Ceil") node.out.forEach((o) => seen.ceil.add(o));
+  if (kind === "graph" && top && seen.ceil.size === 1) {          // one duration tensor: an output
+    const [name] = seen.ceil;
+    if (!seen.outputs.has(name)) {
+      pieces.push(...bytesField(12, concat(bytesField(1, text.encode(name)))));
+      seen.added = name;
+    }
   }
   if (raw && external) throw new Error("a tensor with both raw_data and external_data");
   if (external) moved.external++;
@@ -142,19 +190,21 @@ async function message(r, start, end, kind, location, moved) {
  * Uint8Array or Blob): keep no other reference to it, so it can go once the
  * session is made. moved.count is 0 when there was nothing to move (a model
  * that is split already – moved.external – or a tiny one): then use `data` as
- * it is.
+ * it is. With { durations: true }, `durations` is the name of the output
+ * that was added (null if none): then open `graph` even when nothing moved.
  */
-export async function split(src, location = "model.onnx_data") {
+export async function split(src, location = "model.onnx_data", { durations = false } = {}) {
   if (!(src instanceof Blob) && !(src instanceof Uint8Array)) {
     src = ArrayBuffer.isView(src) ? new Uint8Array(src.buffer, src.byteOffset, src.byteLength) : new Uint8Array(src);
   }
   const r = new Reader(src);
   const moved = { count: 0, bytes: 0, external: 0 };
-  const graph = concat(await message(r, 0, r.size, "model", location, moved));
+  const seen = durations ? { ceil: new Set(), outputs: new Set(), added: null } : null;
+  const graph = concat(await message(r, 0, r.size, "model", location, moved, seen));
   // published split already (its weights in a file of its own, a few small
   // ones maybe still inside): left as it is, its own data file is the data
-  if (moved.external) return { graph: null, data: src, moved: { count: 0, bytes: 0, external: moved.external } };
-  return { graph, data: src, moved };
+  if (moved.external) return { graph: null, data: src, moved: { count: 0, bytes: 0, external: moved.external }, durations: null };
+  return { graph, data: src, moved, durations: seen?.added ?? null };
 }
 
 /** One opening at a time per onnxruntime: each one unmounts every external data file when done. */
@@ -165,21 +215,22 @@ let names = 0;
  * ort.InferenceSession.create(bytes, options), with the weights as external
  * data (split()). A model with nothing to move is opened as it is; one
  * split() can't read, or onnxruntime won't open split, too: never worse
- * than before.
+ * than before. `how`: { durations } as for split().
  */
-export function open(ort, bytes, options = {}) {
+export function open(ort, bytes, options = {}, how = {}) {
   const turn = (opening.get(ort) ?? Promise.resolve()).then(async () => {
     const location = `emkay-split-${++names}.onnx_data`;
     let s;
     try {
-      s = await split(bytes, location);
+      s = await split(bytes, location, how);
     } catch (e) {
       console.warn("[emkay] onnx-split:", e.message);
       return ort.InferenceSession.create(bytes, options);
     }
     bytes = null;                                // nothing here keeps the file once opened
-    if (!s.moved.count) return ort.InferenceSession.create(s.data, options);
-    return ort.InferenceSession.create(s.graph, { ...options, externalData: [{ path: location, data: s.data }] })
+    if (!s.moved.count && !s.durations) return ort.InferenceSession.create(s.data, options);
+    const extra = s.moved.count ? { externalData: [{ path: location, data: s.data }] } : {};
+    return ort.InferenceSession.create(s.graph, { ...options, ...extra })
       .catch((e) => {
         console.warn("[emkay] onnx-split: opening it split failed, opening it whole:", e.message);
         return ort.InferenceSession.create(s.data, options);

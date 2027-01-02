@@ -7,7 +7,7 @@ and the screen shows what is going on.
 
 | You change | What happens |
 |---|---|
-| Speech recognition (STT) or voice (TTS) | The new plugin is used from the next sentence. If it has a model to fetch (Whisper, Røst, Piper), the download starts at once, and a line at the top shows it: "Fetching the voice … 45 %", then "The voice is ready". |
+| Speech recognition (STT) or voice (TTS) | The new plugin is used from the next sentence. If it has a model to fetch (Whisper, Røst, phoonnx), the download starts at once, and a line at the top shows it: "Fetching the voice … 45 %", then "The voice is ready". |
 | Wake word, or its settings | The page stops the old wake word and starts the new one: "Loading the wake word "hey emkay" …", then "… is ready". |
 | Language | Emkay's own texts change at once, and speech reloads so the new language's voice and recognition models download meanwhile (the server speaks until then). Skills and intents are loaded for the language when Emkay starts, as on a device, so if this start has no intents for it, a button offers the restart ("Restart to use English"); nothing restarts by itself, so the setup can go on. |
 

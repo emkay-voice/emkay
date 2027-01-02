@@ -1,0 +1,19 @@
+{
+ "ev.title": "Emkays stemme og ører",
+ "ev.intro": "Emkay snakker med OpenVoiceOS' phoonnx, her på enheten. Som Emkay er det Miro, den samme mannen på alle språk; som Emkayla er det Dii. Første gang lastes stemmen ned en stund. Ørene fra OpenVoiceOS kan prøves nedenfor.",
+ "ev.voice": "Stemmen",
+ "ev.ears": "Ørene",
+ "ev.now": "Nå",
+ "ev.busy": "Henter. Det tar et minutt eller to.",
+ "ev.only": "På dette språket finnes bare Emkays stemme foreløpig, ikke Emkaylas.",
+ "ev.failed": "Det gikk ikke",
+ "ev.get": "Hent",
+ "ev.emkay": "Snakk som Emkay",
+ "ev.emkayla": "Snakk som Emkayla",
+ "ev.stt.what": "Hent programmet én gang, og velg så å bruke det.",
+ "ev.stt.use": "Lytt med det",
+ "ev.stt.back": "Tilbake til ørene fra før",
+ "ev.free": "Snakk med en fri stemme",
+ "ev.licence": "Lisens",
+ "ev.nc": "Miro og Dii er gratis til privat bruk og for skoler og klubber som ikke tar betalt. Den som tar betalt eller selger det, spør først TigreGotico, som har laget dem. De frie stemmene kan alle bruke. På norsk har Miro ingen stemme ennå, så en fri stemme snakker."
+}

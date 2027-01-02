@@ -1,0 +1,118 @@
+{
+ "controlpanel": 1,
+ "id": "emkay-voice",
+ "title": "ev.title",
+ "heading": "ev.title",
+ "group": "voice",
+ "order": 1,
+ "icon": "controlpanel.svg",
+ "bus": "ovos.emkay.voice.",
+ "blocks": [
+  {
+   "type": "text",
+   "text": "ev.intro"
+  },
+  {
+   "type": "status",
+   "heading": "ev.voice",
+   "query": "ovos.emkay.voice.get",
+   "refresh": 2,
+   "rows": [
+    {
+     "label": "ev.now",
+     "value": "{tts_now}"
+    },
+    {
+     "label": "ev.licence",
+     "value": "{tts_licence}",
+     "when": "tts_licence"
+    },
+    {
+     "text": "ev.nc",
+     "when": "tts_nc"
+    },
+    {
+     "text": "ev.only",
+     "when": "only_emkay"
+    }
+   ],
+   "actions": [
+    {
+     "label": "ev.emkay",
+     "send": "ovos.emkay.voice.who",
+     "data": {
+      "who": "emkay"
+     },
+     "when": "say_emkay"
+    },
+    {
+     "label": "ev.emkayla",
+     "send": "ovos.emkay.voice.who",
+     "data": {
+      "who": "emkayla"
+     },
+     "when": "say_emkayla"
+    },
+    {
+     "label": "ev.free",
+     "send": "ovos.emkay.voice.who",
+     "data": {
+      "who": "free"
+     },
+     "when": "say_free"
+    }
+   ]
+  },
+  {
+   "type": "status",
+   "heading": "ev.ears",
+   "query": "ovos.emkay.voice.get",
+   "refresh": 2,
+   "rows": [
+    {
+     "label": "ev.now",
+     "value": "{stt_now}"
+    },
+    {
+     "text": "ev.busy",
+     "when": "stt_busy"
+    },
+    {
+     "text": "ev.stt.what",
+     "when": "stt_get"
+    },
+    {
+     "label": "ev.failed",
+     "value": "{error_stt}",
+     "when": "error_stt"
+    }
+   ],
+   "actions": [
+    {
+     "label": "ev.get",
+     "send": "ovos.emkay.voice.install",
+     "data": {
+      "what": "stt"
+     },
+     "when": "stt_get"
+    },
+    {
+     "label": "ev.stt.use",
+     "send": "ovos.emkay.voice.use",
+     "data": {
+      "what": "stt"
+     },
+     "when": "stt_use"
+    },
+    {
+     "label": "ev.stt.back",
+     "send": "ovos.emkay.voice.back",
+     "data": {
+      "what": "stt"
+     },
+     "when": "stt_back"
+    }
+   ]
+  }
+ ]
+}

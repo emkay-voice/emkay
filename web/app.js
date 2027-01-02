@@ -492,7 +492,7 @@ async function start() {
   // a kiosk (#326) listens when the microphone is tapped – no wake word heard in a public room
   if (!bootInfo?.setup?.tap_to_talk) wake.start(bootInfo?.wake_word).catch((e) => { wake.state = `error: ${e.message || e}`; });
   else wake.state = "off: tap to talk (kiosk)";
-  warmingWatch();
+  readiness.watch();
   if (bootInfo?.confirm_listening && bootInfo.start_listening_sound) {
     call("sound_bytes", { uri: bootInfo.start_listening_sound })
       .then((bytes) => audioCtx.decodeAudioData(bytes.buffer))
@@ -926,7 +926,6 @@ const mic = {
     presenceActive();
     this.busy = true;
     let failed = false;
-    questionsAsked++;
     $("mic").className = "mic listening";
     caption(t("mic.listening"), 0);
     // OVOS' confirm-listening sound, before the recording (so it is not in it).
@@ -950,7 +949,7 @@ const mic = {
         $("mic").className = "mic thinking";
         if (!text) quiet ? ($("caption").hidden = true) : caption(t("mic.nothing"), null, 4000);
         else {
-          caption(`“${text}”`, null, 6000);
+          if (!readiness.tooEarly()) caption(`“${text}”`, null, 6000);
           const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
           const asleep = listenMode === "sleeping";
           requestLang = null;   // answered
@@ -971,7 +970,7 @@ const mic = {
         if (quiet) $("caption").hidden = true;
         else caption(t("mic.nothing"), null, 4000);
       } else {
-        caption(t("mic.thinking"));
+        if (!readiness.tooEarly()) caption(t("mic.thinking"));
         const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
         const asleep = listenMode === "sleeping";
         const text = await call("heard", { pcm: pcm.buffer, rate: 16000 }, [pcm.buffer]);
@@ -1065,7 +1064,6 @@ const recording = {
 
 let stream = null;
 let captionTimer = null;
-let questionsAsked = 0;   // typed or spoken; ends the warm-up note
 let utterancesHandled = 0;   // ovos.utterance.handled seen (unanswered() waits for one)
 
 /**
@@ -1110,36 +1108,122 @@ async function afterQuestion(text, before, handled, asked) {
     seconds: s.seconds ?? null });
 }
 
+// ------------------------------------------------------- not ready yet (#505)
 /**
- * Right after start OVOS still prepares its intent matching in the
- * background (padatious' padaos compiles its regexes: half a minute or more
- * in WebAssembly). A question asked meanwhile is answered when that is
- * done; until then the caption says "Warming up…", so silence is not
- * mistaken for not listening. The worker is pinged for the first minutes;
- * a slow answer means it is still busy.
+ * Emkay is not ready the moment its face is up. OVOS in the worker still
+ * learns its sentences (padatious trains, m2v loads its model), the voice
+ * and the ears may still be on their way, and a busy worker answers nothing
+ * meanwhile. Until all of that is done the face is sleepy and a line under
+ * the corners says what it waits for – "Fetching the voice … 40 %",
+ * "Learning the sentences…", or "Waking up…" when the worker is busy with
+ * something that has no name. A question asked meanwhile gets "I'm not
+ * quite ready yet" at once, and is answered when Emkay is.
+ *
+ * What the worker still waits for comes from settle.py ("readiness": {waiting,
+ * ready}); the downloads from modelStatus; a busy worker from pinging it.
+ * All of it is drawn here in the page, so it shows also while the worker is
+ * too busy to say anything. Once ready it does not come back: a later
+ * download (a new language) is modelStatus' own note again.
  */
-async function warmingWatch(seconds = 150) {
-  const end = performance.now() + seconds * 1000;
-  const asked = () => speaker.spoken > 0 || mic.busy || questionsAsked > 0;
-  let shown = false, wasSlow = false;
-  // hide the warm-up line only if it is still the one shown (an answer shown
-  // as text meanwhile – speechWait – must not be written over)
-  const hideWarming = () => { if ($("caption-text").textContent === t("warming")) $("caption").hidden = true; };
-  while (performance.now() < end && !asked()) {
-    const slow = setTimeout(() => {
-      wasSlow = true;
-      if (!asked() && $("caption").hidden) { caption(t("warming")); shown = true; }
-    }, 700);
-    const t0 = performance.now();
-    await call("python", { code: "1" }).catch(() => {});
-    clearTimeout(slow);
-    const fast = performance.now() - t0 < 300;
-    if (shown && fast) { hideWarming(); shown = false; }
-    if (wasSlow && fast) return;   // the warm-up is over
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  if (shown) hideWarming();
-}
+const readiness = {
+  done: brain.kind !== "local",   // another brain says itself whether it answers
+  watching: false,
+  worker: { waiting: [], ready: false },
+  models: new Map(),   // "tts" | "stt" | "ww" -> progress 0..1, or null, while loading
+  slow: false,         // the last ping took longer than SLOW_PING
+  since: 0,
+  SLOW_PING: 700,
+  /** Give up on a worker that never says it is ready (the downloads are still waited for). */
+  LONGEST: 300e3,
+  /** What it waits for now, first the one a user notices most: [text key, progress or null]. */
+  current() {
+    for (const what of ["tts", "stt", "ww"]) if (this.models.has(what)) return [`model.loading.${what}`, this.models.get(what)];
+    // a voice or ears OVOS opens in the worker itself (phoonnx, onnx-asr: settle.wait_for("voice"))
+    if (this.worker.waiting.includes("voice")) return ["model.loading.tts", null];
+    if (this.worker.waiting.includes("ears")) return ["model.loading.stt", null];
+    if (this.worker.waiting.includes("sentences")) return ["ready.sentences", null];
+    return ["ready.waking", null];
+  },
+  /** From settle.py, over the worker. */
+  fromWorker(payload) {
+    this.worker = payload;
+    this.check();
+  },
+  /** From modelStatus: a download (or a read from the device) is going on, or over. */
+  model(what, state, progress) {
+    if (this.done) return;
+    if (state === "loading" || state === "reading") this.models.set(what, progress);
+    else this.models.delete(what);
+    this.check();
+  },
+  ready() {
+    const workerDone = this.worker.ready || performance.now() - this.since > this.LONGEST;
+    return workerDone && !this.models.size && !this.slow;
+  },
+  check() {
+    if (this.done) return;
+    if (this.watching && this.ready()) return this.finish();
+    this.draw();
+  },
+  draw() {
+    if (this.done || !this.watching) return;
+    const [key, progress] = this.current();
+    const pct = progress === null || progress === undefined ? "" : `${Math.round(progress * 100)} %`;
+    $("waking-text").textContent = t(key, { name: "", pct });
+    $("waking-bar").hidden = progress === null || progress === undefined;
+    if (!$("waking-bar").hidden) $("waking-bar").firstChild.style.width = `${Math.round(progress * 100)}%`;
+    $("waking").hidden = false;
+  },
+  /** The face: sleepy, held a little longer than until the next time it is said. */
+  sleepy() {
+    if (this.done || speaker.playing || mic.busy) return;
+    const raw = JSON.stringify({ type: "ovos.face.expression", data: { name: "sleepy", seconds: 5 } });
+    for (const f of coreListeners) f(raw);
+  },
+  finish() {
+    this.done = true;
+    this.watching = false;
+    $("waking").hidden = true;
+    if ($("caption-text").textContent === t("ready.notyet")) $("caption").hidden = true;
+    const raw = JSON.stringify({ type: "ovos.face.expression", data: { name: "rest" } });
+    if (!speaker.playing && !mic.busy) for (const f of coreListeners) f(raw);
+  },
+  /**
+   * The first tap: show it until ready, and ping the worker every second –
+   * an answer that takes longer than SLOW_PING means it is busy.
+   */
+  async watch() {
+    if (this.done || this.watching) return;
+    this.watching = true;
+    this.since = performance.now();
+    this.check();   // ready already (the start screen was left open a while): nothing to show
+    if (this.done) return;
+    this.sleepy();
+    const face = setInterval(() => this.sleepy(), 4000);
+    while (!this.done) {
+      const slow = setTimeout(() => { this.slow = true; this.draw(); }, this.SLOW_PING);
+      const t0 = performance.now();
+      await call("python", { code: "1" }).catch(() => {});
+      clearTimeout(slow);
+      this.slow = performance.now() - t0 >= this.SLOW_PING;
+      this.check();
+      if (!this.done) await new Promise((r) => setTimeout(r, 1000));
+    }
+    clearInterval(face);
+  },
+  /** A question before Emkay is ready: say so now, instead of nothing. True when it was too early. */
+  tooEarly() {
+    if (this.done) return false;
+    caption(t("ready.notyet"), null, 8000);
+    return true;
+  },
+  /** For the probes. */
+  state() {
+    return { done: this.done, waiting: this.worker.waiting, worker_ready: this.worker.ready,
+      models: Object.fromEntries(this.models), slow: this.slow, showing: $("waking").hidden ? "" : $("waking-text").textContent };
+  },
+};
+brain.on("readiness", (d) => readiness.fromWorker(JSON.parse(d.payload)));
 
 // ovos-stt-plugin-browser: the browser's own speech recognition, chosen as
 // OVOS' STT plugin (stt.module). Kept up to date from boot and config changes.
@@ -1622,6 +1706,9 @@ const modelStatus = {
   hideTimer: null,
   show({ what, name, progress, state, detail = "" }) {
     const key = `${what}:${name}`;
+    // until Emkay is ready the readiness line says what is on its way (#505)
+    readiness.model(what, state, progress);
+    if ((state === "loading" || state === "reading") && !readiness.done) return;
     if (state === "loading" || state === "reading") {
       if (!this.shown.has(key)) {
         if (progress !== null && !this.pending.has(key)) {
@@ -1975,7 +2062,7 @@ function askedFor(mode, lang) {
 /** A typed question (here, or from the page driving a dev Emkay): asked, and how it went told (afterQuestion). */
 function askTyped(text) {
   const before = speaker.spoken, handled = utterancesHandled, asked = Date.now();
-  questionsAsked++;
+  readiness.tooEarly();
   return call("say", { text }).then(() => { afterQuestion(text, before, handled, asked); });
 }
 $("type").onsubmit = (e) => {
@@ -3398,7 +3485,7 @@ $("activity-xray").onclick = () => {
   xray.show();
 };
 
-window.emkay = { whole: wholeEmkay, installFromStore, lock, setUpLike, call, mic, speaker, media, localMedia, wake, room, activity, privacy, toScreen, xray, terminal, sound, releaseMic,
+window.emkay = { readiness: () => readiness.state(), whole: wholeEmkay, installFromStore, lock, setUpLike, call, mic, speaker, media, localMedia, wake, room, activity, privacy, toScreen, xray, terminal, sound, releaseMic,
   stt: () => sttModule,
   // the whole control panel in its frame, as "All settings" opens it (the probes; ⚙ draws the menu on the screen)
   panel: (page = "") => openPanel(page) };

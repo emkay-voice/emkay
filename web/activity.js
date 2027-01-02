@@ -21,7 +21,7 @@ const PLACES = [
   // the browser's own speech recognition (Web Speech API): Chrome sends the
   // audio to Google, Safari and Edge to their makers – not this device
   [/stt-plugin-browser$|web-?speech/i, "browser"],
-  [/browser|whisper|piper|vosk|onnx|openwakeword|oww|silero|precise|kokoro|nos|roest|rost/i, "device"],
+  [/browser|whisper|piper|phoonnx|vosk|onnx|openwakeword|oww|silero|precise|kokoro|nos|roest|rost/i, "device"],
   [/./, "server"],
 ];
 export const place = (module) => (module ? PLACES.find(([re]) => re.test(module))[1] : "");

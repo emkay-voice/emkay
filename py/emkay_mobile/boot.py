@@ -57,7 +57,7 @@ HEY_EMKAY = {"module": "ovos-ww-plugin-openwakeword", "threshold": 0.8, "listen"
 
 #: Emkay's own defaults as a device (defaults v13): speech on the device and
 #: its own wake word. Speech recognition (Whisper, Røst for Danish) and the
-#: voice (Piper) run in the browser, so what is said stays on the device and
+#: voice (OpenVoiceOS' phoonnx, defaults v28) run in the browser, so what is said stays on the device and
 #: OpenVoiceOS' public servers are not used for every sentence. Since v15
 #: they are not a silent fallback either: while a model downloads, or for a
 #: language with no model on the device, Emkay says so and the user may
@@ -65,7 +65,9 @@ HEY_EMKAY = {"module": "ovos-ww-plugin-openwakeword", "threshold": 0.8, "listen"
 #: Only a setting still at the installer's default is changed; everything
 #: can be set back in the control panel.
 LOCAL_STT = "ovos-stt-plugin-whisper-browser"
-LOCAL_TTS = "ovos-tts-plugin-piper-browser"
+LOCAL_TTS = "ovos-tts-plugin-phoonnx"
+#: Emkay's voice before phoonnx (defaults v28 moves it)
+PIPER_TTS = "ovos-tts-plugin-piper-browser"
 SERVER_STT = "ovos-stt-plugin-server"
 SERVER_TTS = "ovos-tts-plugin-server"
 EMKAY_WAKE_WORD = "hey_emkay"
@@ -95,7 +97,7 @@ INSTALLER_PIPELINE = (
 
 #: Version of the one-time defaults below; each step is written once, so a
 #: phone set up by an older build gets only the steps it has not had yet.
-DEFAULTS_VERSION = 27
+DEFAULTS_VERSION = 28
 #: the package index the control panel searches (defaults v7)
 STORE_INDEX = "https://store.emkay.ai"
 
@@ -185,7 +187,7 @@ DISTRIBUTION = {
     "webui": {
         "branding": {"name": "Emkay", "logo": LOGO_PATH, "colors_dark": EMKAY_COLORS},
         "theme": "dark",
-        "setup": {"steps": ["token", "language", "voice", "speak", "tryit"]},
+        "setup": {"steps": ["token", "language", "voice", "emkay-voice", "speak", "tryit"]},
         "stores": [STORE],
         "recommends": RECOMMENDS_PATH,
         # the device controls come from the browser PHAL plugin ("provides" in
@@ -194,8 +196,8 @@ DISTRIBUTION = {
         "companions": [],
         "pages": {
             # Emkay's own pages: local media (emkay_local_media), where it hears, speaks and thinks
-            # (emkay_privacy); and how the screen looks, ovos-gui-web's own page (its python/ package)
-            "packages": ["emkay-local-media", "emkay-privacy", "ovos-gui-web"],
+            # (emkay_privacy), its voice and ears (emkay_voice); and how the screen looks, ovos-gui-web's own page (its python/ package)
+            "packages": ["emkay-local-media", "emkay-privacy", "emkay-voice", "ovos-gui-web"],
             # ovos-media-provider-local's own page (its folders, ~/Music) has
             # no use here: Emkay's Local media page chooses the folder (#108).
             # Send over sound (ggwave) plays a sound from the browser for a device
@@ -543,6 +545,9 @@ def _browser_defaults(done: int) -> dict:
      26. "it's Emma now", with the people of the house this Emkay is in (PEOPLE)
      27. a sentence no stage took is compared with the skills' own sentences,
          right before common query (M2V_LOW). m2v had loaded them already
+     28. Emkay speaks with OpenVoiceOS' phoonnx (LOCAL_TTS, #490): Miro, the
+         same man in every language, where Piper spoke before. Piper's
+         plugin is no longer shipped, so its settings go too
     The m2v model folders and the unused pipeline plugins are written on
     every boot, since they follow whatever the site shipped and the
     pipeline the user chose.
@@ -697,6 +702,10 @@ def _browser_defaults(done: int) -> dict:
         pipeline = _with_m2v_low(list(before))
         if pipeline:
             out.setdefault("intents", {})["pipeline"] = pipeline
+    if done < 28:
+        cfg = Configuration()
+        if cfg.get("tts", {}).get("module") in (None, PIPER_TTS):
+            out.setdefault("tts", {})["module"] = LOCAL_TTS
     if done < 17 and _small_device():
         if Configuration().get("stt", {}).get("module") == LOCAL_STT and \
                 "light" not in (read_user_config().get("stt", {}).get(LOCAL_STT) or {}):
@@ -736,6 +745,15 @@ def _browser_defaults(done: int) -> dict:
         bl = (user.get("skills") or {}).get("blacklisted_skills")
         if isinstance(bl, list) and HYGGE in bl:
             bl.remove(HYGGE)
+            _write_whole_user_config(user)
+    # defaults v28: Piper's plugin is no longer shipped (phoonnx speaks), so
+    # its settings go, and a fallback to it too
+    if done < 28 and isinstance(user.get("tts"), dict):
+        tts = user["tts"]
+        if PIPER_TTS in tts or tts.get("fallback_module") == PIPER_TTS:
+            tts.pop(PIPER_TTS, None)
+            if tts.get("fallback_module") == PIPER_TTS:
+                del tts["fallback_module"]
             _write_whole_user_config(user)
     loc = user.get("location")
     if isinstance(loc, dict) and list(loc) == ["timezone"] and \
@@ -997,7 +1015,26 @@ def _warm_models_soon(delay: float = 2.0, low_delay: float = 10.0):
                     print(f"[emkay] {pid} model warm-up failed: {e!r}", file=sys.stderr)
 
     asyncio.get_event_loop().call_later(delay, warm)
-    asyncio.get_event_loop().call_later(low_delay, warm_low)
+    # only saves time for a sentence nobody understood: when nobody waits (settle.py, #505)
+    from . import settle
+    settle.when_quiet("m2v sentences", warm_low, after=low_delay)
+    settle.wait_for("sentences", _sentences_learned)
+
+
+def _sentences_learned() -> bool:
+    """Can OVOS understand what is said yet? Every pipeline plugin that trains
+    (padatious) has no training pass running or pending, and every one that
+    loads a model (m2v) has it (settle.py: the page shows "Learning the
+    sentences…" until then). Only reads their state."""
+    for plugin in (_manager.intents.pipeline_plugins if _manager and _manager.intents else {}).values():
+        trainer = getattr(plugin, "_background_trainer", None)
+        if trainer is not None and trainer.is_alive():
+            return False
+        if any(getattr(c, "needs_compile", False) for c in (getattr(plugin, "containers", None) or {}).values()):
+            return False
+        if callable(getattr(plugin, "_ensure_model", None)) and getattr(plugin, "model", True) is None:
+            return False
+    return True
 
 
 def _follow_config_changes(bus):
@@ -1061,7 +1098,7 @@ def _recommendations(root: str = RECOMMENDS_PATH) -> None:
     """Emkay's recommendations, from OVOS' own (ovos-config's registry), for
     every language OVOS has: its base settings (units, formats) without the
     wake words a browser has no listener for; on the device, Whisper and
-    Piper in the browser where they have the language; the servers as the
+    phoonnx in the browser where they have the language; the servers as the
     online choice. Written at every start, so they follow OVOS and the
     plugins, and kept nowhere else."""
     import shutil
@@ -1069,7 +1106,7 @@ def _recommendations(root: str = RECOMMENDS_PATH) -> None:
     try:
         from ovos_webui.recommends import registry_root
         from ovos_stt_plugin_whisper_browser import LANGUAGES as WHISPER
-        from ovos_tts_plugin_piper_browser import voice_for
+        from .phoonnx_voices import voice_for
     except ImportError as e:
         print(f"[emkay] no recommendations: {e!r}")
         return

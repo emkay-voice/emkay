@@ -1,6 +1,6 @@
 // Emkay – the speech models are opened one at a time.
 //
-// Whisper (whisper.js) and Piper (piper.js) both start loading as soon as
+// Whisper (whisper.js) and a voice (piper.js, hub.js) both start loading as soon as
 // OVOS is up (speech.prewarm). Opening a model holds its download in
 // JavaScript while ONNX Runtime copies it into WebAssembly memory and builds
 // the session; two at once put both of those peaks on top of each other,

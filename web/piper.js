@@ -8,9 +8,9 @@
 //   * onnxruntime-web, which Emkay already ships for the wake word (ort/)
 //   * the voice itself, from rhasspy's piper-voices on Hugging Face, only
 //     when that voice is chosen, and kept in the Cache API afterwards
-// The OVOS side is ovos-tts-plugin-piper-browser (its own package),
-// which calls synth() through JSPI and gets a WAV back, as a device's
-// ovos-tts-plugin-piper writes one.
+// Emkay's own OVOS speaks with phoonnx (#490). This is the voice of a phone
+// whose brain is a house or Home Assistant (web/brains/), where no OVOS runs
+// in the page, and the browser tests make the sentences they hear with it.
 
 import { LEAN, oneAtATime } from "./model-queue.js";
 import { open as openSplit } from "./onnx-split.js";
@@ -32,9 +32,9 @@ const modelProgress = (what, name, progress, state = "loading") =>
  * Bytes of `url`, from the Cache API when we have them. `onProgress(f)`, if
  * given, hears how much of a download has come (0..1); a cache hit is quiet.
  */
-async function cached(url, onProgress) {
+export async function cached(url, onProgress, name = CACHE) {
   let cache = null;
-  try { cache = await caches.open(CACHE); } catch {}
+  try { cache = await caches.open(name); } catch {}
   let res = cache && (await cache.match(url));
   if (res) return new Uint8Array(await res.arrayBuffer());
   res = await fetch(url);
@@ -53,7 +53,7 @@ async function cached(url, onProgress) {
       }
       bytes.set(value, got);
       got += value.length;
-      onProgress(Math.min(got / total, 1));
+      onProgress(Math.min(got / total, 1), total);
     }
     bytes = bytes.subarray(0, got);
   } else {

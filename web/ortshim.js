@@ -27,12 +27,26 @@ function ort() {
   return lib;
 }
 
-/** A session for the model's bytes: {id, inputs, outputs} (their names). */
-export async function create(bytes) {
+/** What onnxruntime tells of an input or output: {name, type, shape}; a free dimension is its name or null. */
+const about = (names, metadata) => names.map((name, i) => {
+  const m = metadata?.[i];
+  return { name, type: m?.type ?? null, shape: m?.shape ? m.shape.map((d) => d ?? null) : null };
+});
+
+/** A session for the model's bytes: {id, inputs, outputs}. `durations`: a voice's
+ * sound lengths as its last output (onnx-split.js, #499). */
+export async function create(bytes, durations = false) {
   const o = await ort();
-  const s = await openSplit(o, bytes, { executionProviders: ["wasm"] });   // weights as external data
+  const s = await openSplit(o, bytes, { executionProviders: ["wasm"] }, { durations });   // weights as external data
   sessions.set(++ids, s);
-  return { id: ids, inputs: [...s.inputNames], outputs: [...s.outputNames] };
+  return { id: ids, inputs: about([...s.inputNames], s.inputMetadata), outputs: about([...s.outputNames], s.outputMetadata) };
+}
+
+/** Close session `id`: its memory goes back (a plugin dropped the model, e.g. another voice was chosen). */
+export async function release(id) {
+  const s = sessions.get(id);
+  sessions.delete(id);
+  await s?.release();
 }
 
 /** Run session `id`: feeds [{name, type, dims, data: bytes}] -> [{type, dims, data: bytes}]. */

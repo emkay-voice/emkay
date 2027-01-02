@@ -1,0 +1,19 @@
+{
+ "ev.title": "De stem en oren van Emkay",
+ "ev.intro": "Emkay spreekt met phoonnx van OpenVoiceOS, hier op dit apparaat. Als Emkay is het Miro, dezelfde man in elke taal; als Emkayla is het Dii. De eerste keer wordt de stem een tijdje gedownload. De oren van OpenVoiceOS kun je hieronder proberen.",
+ "ev.voice": "De stem",
+ "ev.ears": "De oren",
+ "ev.now": "Nu",
+ "ev.busy": "Wordt opgehaald. Dit duurt een minuut of twee.",
+ "ev.only": "In deze taal is er voorlopig alleen de stem van Emkay, niet die van Emkayla.",
+ "ev.failed": "Het is niet gelukt",
+ "ev.get": "Ophalen",
+ "ev.emkay": "Spreek als Emkay",
+ "ev.emkayla": "Spreek als Emkayla",
+ "ev.stt.what": "Haal het programma één keer op en kies dan om het te gebruiken.",
+ "ev.stt.use": "Hiermee luisteren",
+ "ev.stt.back": "Terug naar de vorige oren",
+ "ev.free": "Spreek met een vrije stem",
+ "ev.licence": "Licentie",
+ "ev.nc": "Miro en Dii zijn gratis voor privégebruik, en voor scholen en clubs die niets vragen. Wie er geld voor vraagt of het verkoopt, vraagt eerst TigreGotico, die ze gemaakt heeft. De vrije stemmen mag iedereen gebruiken."
+}

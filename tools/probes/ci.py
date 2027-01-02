@@ -38,6 +38,29 @@ PROBES = [
         r'broken: ok=false problems=\["Failed to load skill',
         r'unreadable: ok=false problems=\["__init__\.py, line 2: unterminated string literal',
     ]),
+    # not ready yet (#505): a sleepy face and what Emkay waits for until it can answer,
+    # "not quite ready" for a question asked before, and no long hold of the worker after the start
+    ("ready_browser.mjs", {"ASK": "what time is it", "WATCH_ALL": "1", "WATCH_S": "150", "HOLD_S": "12"}, [], [
+        r"waking: \S",
+        r'summary: early question got "I\'m not quite ready yet\.',
+        r'summary: readiness \{"done":true',
+        r"ok   nothing held the worker for 12 s or more",
+    ]),
+    # Emkay's voice is phoonnx (#490): Miro opens by itself on a fresh phone, in steps that
+    # leave room for a question, speaks with his sounds for the mouth, and shows his licence
+    ("voice_browser.mjs", {"PHONE": "1"}, [], [
+        r"ok   the voice is phoonnx, with nothing installed",
+        r"ok   and it is Miro",
+        r"ok   a question while the voice opens gets an answer",
+        r"ok   the voice opens by itself",
+        r"ok   the page said it was fetching the voice",
+        r"ok   no step of opening the voice held the worker",
+        r"ok   a sentence is spoken with it",
+        r"ok   with its sounds for the mouth",
+        r"ok   the voice page shows Miro's licence",
+        r"ok   no speech server was asked",
+        r"all ok",
+    ]),
     # ⚙ on the screen (#373, #383): the pinned pages, the whole menu with the OVOS control panel last,
     # a described page drawn, and the panel itself in a page without its own header
     ("settings_browser.mjs", {}, [], [
@@ -57,8 +80,8 @@ PROBES = [
         r"wake step shown: false",              # browser-honest wizard
         r"guide on the screen: true",           # the guide on the screen like the rest (#373)
         # Emkay as a distribution of the panel (boot.py DISTRIBUTION): its
-        # own recommendations (Whisper and Piper in the browser) and store
-        r"setup text:[\s\S]*ovos-stt-plugin-whisper-browser[\s\S]*ovos-tts-plugin-piper-browser",
+        # own recommendations (Whisper and phoonnx in the browser) and store
+        r"setup text:[\s\S]*ovos-stt-plugin-whisper-browser[\s\S]*ovos-tts-plugin-phoonnx",
         r'/api/stores: \{"stores":\[\{"name":"Emkay"',   # the panel shows a store by its name
     ]),
     ("lang_browser.mjs", {"PHONE_LANG": "da-DK"}, [], [
@@ -194,6 +217,83 @@ PROBES = [
         r'"ovos-audio-transformer-plugin-overheard-manners": \{"ready": true',
         r'"window_ms": [0-9]+, "pronunciations": [1-9]',     # its model really runs (one 1.5 s window, ms)
     ]),
+    # phoonnx (#490), OpenVoiceOS' TTS, is Emkay's voice: it speaks on the phone with
+    # onnxruntime-web, as Emkay (Miro) and Emkayla (Dii)
+    ("py_browser.mjs", {"ASYNC": "1", "PY": """
+import time, wave
+from emkay_mobile import boot, speech
+from ovos_config import Configuration
+assert Configuration()["tts"]["module"] == "ovos-tts-plugin-phoonnx"
+Configuration.reload(); speech.reload()
+def seconds(text):
+    speech._get_tts(text, "/tmp/phoonnx.wav", "en-US")
+    with wave.open("/tmp/phoonnx.wav") as w:
+        return w.getnframes() / w.getframerate()
+plain = seconds("A small cola. Anything else?")
+pause = seconds('<speak>A small cola.<break time="900ms"/>Anything else?</speak>')
+emkay = speech.tts().voice_info.voice_id
+boot.write_user_config({"tts": {"ovos-tts-plugin-phoonnx": {"who": "emkayla"}}})      # Emkayla (#494)
+Configuration.reload(); speech.reload()
+f"{type(speech.tts()).__name__} speaks: {1 < plain < 6}, a pause is longer: {pause > plain + 0.4}, {emkay}, {speech.tts().voice_info.voice_id}"
+"""}, [], [
+        r"PhoonnxTTSPlugin speaks: True, a pause is longer: True, OpenVoiceOS/pipertts_en-US_miro, OpenVoiceOS/pipertts_en-GB_dii",
+    ]),
+    # the mouth follows the sounds (#499): phoonnx tells how long each sound lasts (its
+    # durations as an output, web/onnx-split.js), the same audio as fast, and the mouth from it
+    ("mouth_browser.mjs", {}, [], [
+        r"ok   da-DK: the voice tells its sounds",
+        r"ok   da-DK: the sounds are as long as the audio",
+        r"ok   da-DK: the mouths end with the audio",
+        r"ok   da-DK: an o gives a round mouth",
+        r"ok   da-DK: the audio is the same with the durations output",
+        r"ok   da-DK: and not slower to make",
+        r"ok   da-DK: speaking sends the sounds' mouths to the screen",
+        # the sounds next to the codes, and the codes' timing (#503)
+        r"ok   da-DK: the soft d is there for the face",
+        r"ok   da-DK: the o mouth starts before its sound",
+        r"ok   da-DK: every mouth is held at least 70 ms",
+        r"ok   da-DK: and the sounds next to them",
+        r"ok   en-US: the voice tells its sounds",
+        r"ok   en-US: an o gives a round mouth",
+        r"ok   en-US: b gives the closed mouth",
+        r"ok   en-US: i, sh and th are there for the face",
+        r"ok   en-US: and their codes are as before",
+        r"ok   en-US: every mouth is held at least 70 ms",
+        r"ok   en-US: speaking sends the sounds' mouths to the screen",
+        r"ok   en-US: and the sounds next to them",
+        r"all ok",
+    ]),
+    # onnx-asr (#492): OpenVoiceOS' own STT plugin, installed here, hears
+    # Danish with NVIDIA's small Parakeet; English goes to Emkay's Whisper
+    ("py_browser.mjs", {"ASYNC": "1", "PY": """
+import asyncio, wave
+import js
+from pyodide.ffi import run_sync
+from emkay_mobile import boot, pip, speech, voice_page
+from ovos_config import Configuration
+pip.run(["install", "--pre", voice_page.PACKAGE["stt"]], print_logs=False)
+boot.write_user_config({"lang": "da-DK", "stt": {"module": "ovos-stt-plugin-onnx-asr"}})
+Configuration.reload(); speech.reload()
+while not run_sync(js.emkayPiper.ready("da_DK-talesyntese-medium")):
+    await asyncio.sleep(1)
+with open("/tmp/asked.wav", "wb") as f:
+    f.write(run_sync(js.emkayPiper.synth("fortæl en vittighed", "da_DK-talesyntese-medium", 0, 1.0)).to_bytes())
+with wave.open("/tmp/asked.wav") as w:
+    rate, pcm = w.getframerate(), bytes(w.getframerate()) + w.readframes(w.getnframes())
+try:
+    first = speech.transcribe(pcm, rate, "da-DK")
+except speech.SpeechNotReady as e:
+    first = "still downloading" if "still downloading" in str(e) else repr(e)
+for _ in range(300):
+    try:
+        heard = speech.transcribe(pcm, rate, "da-DK")
+        break
+    except speech.SpeechNotReady:
+        await asyncio.sleep(1)
+f"first: {first}; then {type(speech.stt()).__name__}: {heard}"
+"""}, [], [
+        r"first: still downloading; then OnnxASR: fortæl en vittighed",
+    ]),
     ("panel_mobile.mjs", {}, [], [
         r"after tapping Settings: /panel/config",       # the panel's menu by touch
     ]),
@@ -226,6 +326,16 @@ said = ("start karaoke", "start some breathing exercises", "play some jazz", "st
         r"start karaoke: a skill \| start some breathing exercises: a skill",
         r"play some jazz: media \| start the radio: media \| play the news: media \| play p3: media \| start playing music: media",
         r"put on some music: media \| turn on the light: a skill \| when does it start getting dark: a skill",      # #440
+    ]),
+    # its voice and ears in the control panel (emkay_voice): Emkay speaks, with Miro's licence;
+    # the ears are not fetched, so "Fetch it" is offered
+    ("py_browser.mjs", {"PY": """
+from emkay_mobile import voice_page
+import importlib.metadata
+s = voice_page.state()
+f"page {importlib.metadata.version('emkay-voice') != ''} get {s['stt_get']} emkayla {s['say_emkayla']} free {s['say_free']} now {s['tts_now']} licence {s['tts_licence']} nc {s['tts_nc']}"
+"""}, [], [
+        r"page True get True emkayla True free True now Emkay licence CC BY-NC-ND 4\.0 \(pipertts_en-US_miro\) nc True",
     ]),
     # taps (#279): the face and pages that only show something listen; a
     # page with controls of its own keeps its taps

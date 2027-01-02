@@ -97,7 +97,7 @@ try {
 
   // speech on a server: amber, and it says where
   await js(`window.emkay.privacy.route({ stt: { module: "ovos-stt-plugin-server", hosts: ["https://stt.openvoiceos.org"] },
-    tts: { module: "ovos-tts-plugin-piper-browser", hosts: [] } });
+    tts: { module: "ovos-tts-plugin-phoonnx", hosts: [] } });
     window.emkay.toScreen("ovos.listener.record.started"); true`);
   const ext = await chip();
   log(`listening, server STT: ${ext}`);
@@ -112,7 +112,7 @@ try {
   // a fallback while a model downloads, then the model is ready
   await js(`window.emkay.privacy.route({ stt: { module: "ovos-stt-plugin-whisper-browser", hosts: [] },
     stt_fallback: { module: "ovos-stt-plugin-server", hosts: [] },
-    tts: { module: "ovos-tts-plugin-piper-browser", hosts: [] } }); true`);
+    tts: { module: "ovos-tts-plugin-phoonnx", hosts: [] } }); true`);
   check(/listen device/.test(await chip()), "back on the device");
   await js(`window.emkay.privacy.interim({ what: "stt", using: "fallback", module: "ovos-stt-plugin-server" }); true`);
   const fb = await chip();

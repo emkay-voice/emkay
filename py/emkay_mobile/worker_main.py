@@ -92,6 +92,8 @@ def start(js_post, user_config=None) -> str:
     local_media.start(bus, lambda payload: _post("bus", json.dumps(payload)))
     # where it hears, speaks and thinks, and what it sent out: the privacy chip's page (privacy_page.py, emkay_privacy)
     privacy_page.start(bus, lambda payload: _post("bus", json.dumps(payload)))
+    from . import voice_page
+    voice_page.start(bus, _pip)     # its voice and ears in the control panel (emkay_voice)
     _start_media_service(bus)
     _ha_music_without_link(bus)
     from . import pipeline_place
@@ -117,7 +119,7 @@ def start(js_post, user_config=None) -> str:
     boot.report("boot.services", 0.85)
     _report_status(bus)
     remember_speech_settings()   # later changes apply without a restart (_settings_changed)
-    # a local STT/TTS (Whisper, Røst, Piper) starts loading its model now, from
+    # a local STT/TTS (Whisper, Røst, phoonnx) starts loading its model now, from
     # the phone's cache, so the first question does not wait for it; for
     # server plugins this does nothing
     speech.prewarm()
@@ -139,8 +141,18 @@ def start(js_post, user_config=None) -> str:
     # the control panel is built in the background, so it opens at once
     from . import panel
     panel.schedule_warm()
+    # what Emkay still waits for before it can answer: the page's sleepy face (settle.py, #505)
+    from . import settle
+    settle.post = lambda payload: _post("readiness", payload)
+    settle.start(bus)
     info["skipped_waits"] = browser.SKIPPED_WAITS[:]
     return json.dumps(info)
+
+
+def readiness() -> str:
+    """What Emkay still waits for before it can answer (settle.py), as JSON."""
+    from . import settle
+    return json.dumps(settle.state())
 
 
 def xray_turns() -> str:
@@ -337,23 +349,30 @@ def activity_setup() -> str:
 SPEECH_PLACES = {
     "stt": {"device": "ovos-stt-plugin-whisper-browser", "browser": "ovos-stt-plugin-browser",
             "servers": "ovos-stt-plugin-server"},
-    "tts": {"device": "ovos-tts-plugin-piper-browser", "browser": "ovos-tts-plugin-browser",
+    "tts": {"device": speech.PHOONNX, "browser": "ovos-tts-plugin-browser",
             "servers": "ovos-tts-plugin-server"},
 }
+#: OpenVoiceOS' own ears for a device, not shipped (#492): installed, they
+#: take the place "here on the device"
+SPEECH_TRIED = {"stt": speech.onnx_asr.PLUGIN}
 
 
 def speech_options() -> str:
     """Where Emkay listens and speaks now, and where it can (JSON), for
-    "Where should Emkay listen?" and "… speak?" (web/speech-choice.js):
+    "Where should Emkay listen?" and "… speak?" on the privacy page (privacy_page.py, #500):
     {"stt": {"now": module, "places": {place: module}}, "tts": …}."""
     from ovos_config import Configuration
     from ovos_plugin_manager.stt import find_stt_plugins
     from ovos_plugin_manager.tts import find_tts_plugins
     have = {"stt": set(find_stt_plugins()), "tts": set(find_tts_plugins())}
     cfg = Configuration()
-    return json.dumps({what: {"now": cfg.get(what, {}).get("module"),
-                              "places": {p: m for p, m in places.items() if m in have[what]}}
-                       for what, places in SPEECH_PLACES.items()})
+    out = {what: {"now": cfg.get(what, {}).get("module"),
+                  "places": {p: m for p, m in places.items() if m in have[what]}}
+           for what, places in SPEECH_PLACES.items()}
+    for what, module in SPEECH_TRIED.items():
+        if module in have[what]:
+            out[what]["places"]["device"] = module
+    return json.dumps(out)
 
 
 def set_speech(what: str, module: str) -> bool:
@@ -361,7 +380,7 @@ def set_speech(what: str, module: str) -> bool:
     written to the user's mycroft.conf as the control panel does, and
     announced the way it is (configuration.updated), so speech reloads and
     the listening icon follows (_settings_changed, _post_lang)."""
-    if module not in SPEECH_PLACES.get(what, {}).values():
+    if module not in (*SPEECH_PLACES.get(what, {}).values(), SPEECH_TRIED.get(what)):
         return False
     from ovos_bus_client.message import Message
     boot.write_user_config({what: {"module": module}})
@@ -645,6 +664,8 @@ def res_file(path: str):
 def say(text: str):
     """Typed input: handled exactly like a spoken utterance."""
     from .browser import hand_over
+    from . import settle
+    settle.busy_now()
     hand_over(lambda: boot.utterance(text))
 
 

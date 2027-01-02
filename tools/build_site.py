@@ -128,6 +128,24 @@ def short_hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()[:12]
 
 
+#: what Emkay offers to fetch, without shipping it (py/emkay_mobile/voice_page.py)
+OFFERED = ("ovos-stt-plugin-onnx-asr",)
+
+
+def offered_versions() -> dict:
+    """The newest version of each, alphas too, as for everything in the bundle. The build is
+    tested with these and its page fetches these, so what comes out after it can't break it,
+    and the next build has the next one."""
+    from pip._vendor.packaging.version import Version
+    out = {}
+    for name in OFFERED:
+        with urllib.request.urlopen(f"https://pypi.org/pypi/{name}/json", timeout=60) as r:
+            releases = json.load(r)["releases"]
+        out[name] = str(max(Version(v) for v, files in releases.items() if any(not f["yanked"] for f in files)))
+    print("offered:", ", ".join(f"{k} {v}" for k, v in out.items()))
+    return out
+
+
 def add_tree(zf, root: Path, arc_root: str):
     for f in sorted(root.rglob("*")):
         if f.is_file() and not SKIP_PARTS & set(f.relative_to(root).parts) and f.suffix != ".pyc":
@@ -173,6 +191,7 @@ def build_bundle(wheelhouse: Path, plan: dict) -> bytes:
                     seen.add(item.filename)
                     out.writestr(item.filename, whl.read(item))
         add_tree(out, REPO / "py/emkay_mobile", "emkay_mobile")
+        out.writestr("emkay_mobile/offered.json", json.dumps(offered_versions()))
         add_shim_distributions(out, plan["shimmed"])
         for name, top, eps, *root in OWN_DISTRIBUTIONS:
             add_tree(out, (root[0] if root else REPO / "py") / top, top)
@@ -188,6 +207,8 @@ OWN_DISTRIBUTIONS = [
      "[opm.media.provider]\nemkay-local = emkay_local_media:EmkayLocalMedia\n"),
     # where Emkay hears, speaks and thinks, and what it sent out: the privacy chip's page (emkay_privacy)
     ("emkay-privacy", "emkay_privacy", ""),
+    # its voice and ears: who speaks with phoonnx, and OpenVoiceOS' onnx-asr (emkay_voice)
+    ("emkay-voice", "emkay_voice", ""),
     # how the screen looks: ovos-gui-web's own control panel page, from its release (tools/fetch_gui_web.py)
     ("ovos-gui-web", "ovos_gui_web", "", REPO / "web" / "gui-web" / "python"),
 ]
@@ -302,7 +323,8 @@ def add_vision(out: Path) -> bool:
     return True
 
 
-#: piper-phonemize in WebAssembly (with espeak-ng's data), for web/piper.js
+#: piper-phonemize in WebAssembly (with espeak-ng's data), for web/piper.js: the voice of a phone
+#: whose brain is a house or Home Assistant. Emkay's own OVOS speaks with phoonnx (#490)
 PIPER_FILES = ["piper_phonemize.js", "piper_phonemize.wasm", "piper_phonemize.data"]
 
 

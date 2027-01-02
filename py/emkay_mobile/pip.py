@@ -310,6 +310,12 @@ def _install(spec, constraints, opts, log, top=False, extras=(), seen=None):
         # what is already here is taken as it is: the site leaves out a few
         # dependencies on purpose (native ones with no WebAssembly build)
         log(f"Requirement already satisfied: {req.name}=={have.version}")
+        # ... but an extra asked for now may need more, as with pip
+        if req.extras:
+            plain = {str(r) for r in _requirements(have.metadata, ())}
+            for dep in _requirements(have.metadata, req.extras):
+                if str(dep) not in plain:
+                    _install(dep, constraints, opts, log, seen=seen)
         return
     if req.url:
         raise PipError(f"{req}: installing from a URL is not possible in the browser")

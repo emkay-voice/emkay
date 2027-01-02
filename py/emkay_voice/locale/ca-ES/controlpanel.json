@@ -1,0 +1,19 @@
+{
+ "ev.title": "La veu i les orelles d'Emkay",
+ "ev.intro": "L'Emkay parla amb el phoonnx d'OpenVoiceOS, aquí en aquest dispositiu. Com a Emkay és en Miro, el mateix home en tots els idiomes; com a Emkayla és la Dii. La primera vegada, la veu triga una estona a baixar-se. A sota es poden provar les orelles d'OpenVoiceOS.",
+ "ev.voice": "La veu",
+ "ev.ears": "Les orelles",
+ "ev.now": "Ara",
+ "ev.busy": "S'està baixant. Triga un minut o dos.",
+ "ev.only": "En aquesta llengua de moment només hi ha la veu d'Emkay, no la d'Emkayla.",
+ "ev.failed": "No ha funcionat",
+ "ev.get": "Baixa-ho",
+ "ev.emkay": "Parla com a Emkay",
+ "ev.emkayla": "Parla com a Emkayla",
+ "ev.stt.what": "Baixa el programa una vegada i tria fer-lo servir.",
+ "ev.stt.use": "Escolta amb això",
+ "ev.stt.back": "Torna a les orelles d'abans",
+ "ev.free": "Parla amb una veu lliure",
+ "ev.licence": "Llicència",
+ "ev.nc": "En Miro i la Dii són gratuïts per a ús privat i per a escoles i clubs que no cobren. Qui en cobri o ho vengui, ho pregunta abans a TigreGotico, que els va crear. Les veus lliures les pot fer servir tothom."
+}
