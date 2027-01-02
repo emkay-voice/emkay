@@ -562,8 +562,10 @@ export function createHiveMindBrain({ ask = askHivemindSettings } = {}) {
     if (sp) {
       try { wav = await houseVoice(sp, text, l); } catch (e) { console.warn("[emkay] the house's voice – the phone's instead", e); }
     }
-    // the house's voice here too, when the house couldn't answer
-    const voice = voiceOf(settings.speech, l);
+    // the house's voice here too, when the house couldn't answer – if it is a Piper voice:
+    // a house with phoonnx names Emkay's (OpenVoiceOS/…_miro), which piper.js can't open
+    const house = voiceOf(settings.speech, l);
+    const voice = house && !house.includes("/") ? house : voiceFor(l) || voiceFor(lang);
     if (!wav && !voice) return console.warn(`[emkay] no Piper voice for ${l}`);
     try {
       if (!wav) wav = await (await import("../piper.js")).synth(text, voice);
