@@ -108,7 +108,7 @@ def _spans(timeline):
     return out
 
 
-def _timed(spans):
+def _timed(spans, rest=REST):
     """Each mouth LEAD before its sound, and held at least MIN_HOLD. Held mouths push the next
     one later, at most DRIFT; a short one that would start later than that is left out. The
     first starts with the audio and the last ends with it."""
@@ -124,7 +124,7 @@ def _timed(spans):
             if i != last and out[-1][2] - sound > DRIFT + 1e-9:
                 continue                               # too far behind its sound: leave it out
             start = out[-1][2]
-        if i != last and not (i == 0 and name == REST):   # the face starts closed: nothing to reach
+        if i != last and not (i == 0 and name == rest):   # the face starts closed: nothing to reach
             stop = min(max(stop, start + MIN_HOLD), end)
         if stop <= start and i != last:
             continue                                   # nothing left of it
@@ -179,5 +179,12 @@ def phonemes(timeline):
 
 
 def visemes(timeline):
-    """[(sound, seconds), ...] -> [[code, end], ...] for enclosure.mouth.viseme_list."""
-    return _pairs(_timed(_spans(timeline)), CODE.__getitem__)
+    """[(sound, seconds), ...] -> [[code, end], ...] for enclosure.mouth.viseme_list, timed on the codes."""
+    codes = []
+    for name, start, end in _spans(timeline):
+        code = CODE[name]
+        if codes and codes[-1][0] == code:
+            codes[-1][2] = end
+        else:
+            codes.append([code, start, end])
+    return _pairs(_timed(codes, rest=CODE[REST]), lambda code: code)
