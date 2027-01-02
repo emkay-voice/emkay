@@ -58,15 +58,18 @@ onLangChange(() => { apply(); bootStatus(lastStatus.key, undefined, lastStatus.v
  * what only Emkay knows about where things go.
  */
 let privacyTold = "";
+// what only the browser knows about speech in OVOS' language, told to the page with the rest (learnBrowserSpeech, #500)
+let browserSpeech = { stt: false, tts: false, stt_local: "", tts_local: false };
 const privacy = createPrivacy({ t, $, tell: (type, data) => toScreen(type, data),
   isLocked: () => { try { return lock.locked; } catch { return false; } },   // lock: made with the brain, below
   // how things stand, for the control panel's page (py/emkay_privacy): told when it changes
   onRender: (now) => {
-    const said = JSON.stringify(now);
+    const state = { ...now, browser: browserSpeech };
+    const said = JSON.stringify(state);
     try {
       if (said === privacyTold || brain.kind !== "local") return;   // brain and call: made below
       privacyTold = said;
-      call("privacy_page", { state: now }).catch(() => { privacyTold = ""; });
+      call("privacy_page", { state }).catch(() => { privacyTold = ""; });
     } catch { privacyTold = ""; }
   },
   /** Where `kind` is changed: Emkay's own choosers; `back` when they close (the page, or the old card). */
@@ -1183,6 +1186,17 @@ async function sttLocalInstall(lang = ovosLang) {
 async function browserSTTWhere() {
   sttLocal = (await sttLocalStatus()) === "available";
   privacy.hearLocal(sttLocal);
+  learnBrowserSpeech();
+}
+
+/** Can the browser hear and speak OVOS' language, and on the device? For the privacy page's places (#500). */
+async function learnBrowserSpeech() {
+  const stt = !!SpeechRecognitionAPI;
+  const tts = await browserVoice.canSpeak(ovosLang).catch(() => false);
+  const sttLocalNow = stt ? String((await sttLocalStatus()) || "") : "";
+  const ttsLocal = tts && !(await browserVoice.voiceOnNet(ovosLang, { localOnly: privacy.isLocalOnly }).catch(() => true));
+  browserSpeech = { stt, tts, stt_local: sttLocalNow, tts_local: ttsLocal };
+  privacy.render();
 }
 
 /**
@@ -2454,6 +2468,10 @@ lock.onChange(() => { lockBars(); privacy.render(); });
  * or the network log was cleared (what is not written yet goes too). */
 async function onPrivacyPage(data) {
   if (data.clear) await call("net_clear").catch(() => {});
+  // a place to hear or speak in was chosen on the page: kept in mycroft.conf for the next start
+  if (data.sync) await call("sync").catch(() => {});
+  // the browser downloads the language for recognition on the device; the page follows (learnBrowserSpeech)
+  if (data.install_stt) await sttLocalInstall();
   if (data.restart) {
     caption(t("light.restart"), null, 4000);
     await call("sync").catch(() => {});
