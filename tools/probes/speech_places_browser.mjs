@@ -101,8 +101,6 @@ try {
   check(Array.isArray(voice) && voice.some((r) => /^Here on the device/.test(r)), "speak: here on the device");
   // each place has the corner's icon beside it (the page's pictures, served by the panel)
   log(`picture: ${await panel("/pages/emkay-privacy/device.svg")}`);
-  log(`the list as the panel gives it: ${await js(`fetch("panel/api/cp/emkay-privacy/page?lang=en").then((r) => r.json())
-    .then((p) => JSON.stringify(p.page.blocks.find((b) => b.type === "list")))`)}`);
   const pics = await js(`[...document.querySelectorAll("#gui-web .page-area li .cp-picture")].map((i) =>
     i.tagName === "IMG" ? (i.naturalWidth ? "shown" : "broken " + i.src) : "none")`);
   log(`pictures: ${JSON.stringify(pics)}`);
@@ -127,7 +125,10 @@ try {
     const li = [...card.querySelectorAll("li")].find((l) => l.querySelector(".cp-title")?.textContent.trim() === ${JSON.stringify(place)});
     const b = [...li.querySelectorAll("button")].find((x) => x.textContent.trim() === "Use this");
     if (!b || b.disabled) return "no button" + (b ? " (disabled)" : ""); b.click(); return "tapped"; })()`);
+  log(`lock: ${await js(`JSON.stringify({ locked: window.emkay.lock.locked, unlocked: window.emkay.lock.unlocked })`)}`);
   log(`tap servers: ${await tap("OpenVoiceOS' servers")}`);
+  await sleep(5000);
+  log(`said on the page: ${await js(`JSON.stringify([...document.querySelectorAll("#gui-web .page-area .cp-msg")].filter((m) => !m.hidden).map((m) => m.textContent))`)}`);
   const moved = await until(`window.emkay.call("speech_options").then((o) => o.stt.now === "ovos-stt-plugin-server")`, 20, "stt on the servers").catch(() => false);
   check(moved, "Use this: Emkay listens with OpenVoiceOS' servers", `${before} → ${await sttNow()}`);
   await until(`[...document.querySelectorAll("#gui-web .page-area li")].some((li) => /OpenVoiceOS' servers/.test(li.textContent) && /In use now/.test(li.textContent))`,

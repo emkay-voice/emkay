@@ -538,6 +538,18 @@ f"page {importlib.metadata.version('emkay-voice') != ''} get {s['stt_get']} emka
     ]),
     # the menus (#339): Backup & share in ⚙, About only about with a visible
     # Emkay Dev switch, Emkay Dev in ⚙ only when on (a dev Emkay turns it on)
+    # where Emkay hears and speaks, chosen on the privacy page itself (#500): the places with their icons, locked
+    # until there is a code, and "Use this" changes where it listens – also after the panel saved something
+    ("speech_places_browser.mjs", {}, [], [
+        r"ok   listen: here on the device, in use, says nothing is sent",
+        r"ok   listen: OpenVoiceOS' servers, says what is sent, can be chosen",
+        r"ok   every place has its icon",
+        r"ok   no more buttons to Emkay's own cards",
+        r"ok   no code yet: Use this waits for one",
+        r"ok   Use this: Emkay listens with OpenVoiceOS' servers",
+        r"ok   the page follows",
+        r"ok   and back on the device",
+    ]),
     ("menus_browser.mjs", {}, [], [
         r"ok   ⚙ has Backup & share",
         r"ok   no Emkay Dev in ⚙ at first",
